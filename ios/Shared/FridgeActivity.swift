@@ -37,7 +37,7 @@ nonisolated struct ShoppingAttributes: ActivityAttributes {
     let nickname: String
 }
 
-nonisolated struct RequestGroceryIntent: LiveActivityIntent {
+struct RequestGroceryIntent: LiveActivityIntent {
     static var title: LocalizedStringResource { "Request a grocery" }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     @Parameter(title: "Grocery") var label: String
@@ -85,7 +85,7 @@ nonisolated struct FridgeSnapshot: Codable, Equatable {
 }
 
 // LiveActivityIntent executes in the app process, never in a second SwiftData store.
-nonisolated struct FinishGroceryIntent: LiveActivityIntent {
+struct FinishGroceryIntent: LiveActivityIntent {
     static var title: LocalizedStringResource { "Finish this grocery" }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     @Parameter(title: "Shelf revision") var revision: String
@@ -102,7 +102,7 @@ nonisolated struct FinishGroceryIntent: LiveActivityIntent {
     }
 }
 
-nonisolated struct CookedIntent: LiveActivityIntent {
+struct CookedIntent: LiveActivityIntent {
     static var title: LocalizedStringResource { "I cooked this" }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     @Parameter(title: "Cooking session") var session: String
