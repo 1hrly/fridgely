@@ -43,7 +43,7 @@ jobs:
             -destination 'generic/platform=iOS' -onlyUsePackageVersionsFromResolvedFile \
             -derivedDataPath "$RUNNER_TEMP/ios-build" \
             CODE_SIGNING_ALLOWED=NO build
-      - name: Package offline iPhone preview for local signing
+      - name: Package tester iPhone preview for local signing
         if: env.IPHONE_PREVIEW == 'true'
         run: |
           xcodebuild -project Fridgely.xcodeproj -scheme Fridgely -configuration Release \

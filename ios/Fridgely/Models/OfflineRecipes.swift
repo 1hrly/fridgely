@@ -1,6 +1,6 @@
 import Foundation
 
-// Small hand-written recipes for the unsigned, offline preview. Use exact names:
+// Small hand-written recipes for local examples and suggestions. Use exact names:
 // "chicken salad" isn't a salad green, and "egg whites" aren't whole eggs.
 nonisolated enum OfflineRecipes {
     static func ideas(stock: [AssistantFood], brief: RecipeBrief) -> [RecipeSuggestion] {

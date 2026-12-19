@@ -29,6 +29,9 @@ struct FridgelyApp: App {
             KitchenStore.shared.perform(.bootstrap, in: context)
         }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+            #if IPHONE_PREVIEW
+            APIClient.importTesterPairing()
+            #endif
             NotificationManager.shared.configure(context: context)
             CookActivity.closeOrphans()
         }

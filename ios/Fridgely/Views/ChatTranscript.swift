@@ -21,14 +21,7 @@ struct ChatTranscript: View {
                     Text("Fridgely").font(FridgeType.label)
                     Spacer(minLength: 0)
                     KitCopyButton(text: turn.answer)
-                    #if IPHONE_PREVIEW
-                    Link(destination: FridgelyLinks.support) {
-                        FridgeIcon(.kitWarning, size: 20).frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Report a problem to support")
-                    #else
                     ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
-                    #endif
                 }
                 KitMarkdown(text: turn.answer)
                     .accessibilityIdentifier("chatReply-\(index)")
@@ -69,13 +62,8 @@ struct ChatTranscript: View {
                 Text(kitchen.diet == .any ? kitchen.goal.rawValue : "\(kitchen.goal.rawValue) / \(kitchen.diet.rawValue)")
                     .kitBadge(.info)
             }
-            #if IPHONE_PREVIEW
-            Text(PreviewChat.unavailableReason ?? "On-device chat can answer questions but can't change your fridge.")
-                .font(FridgeType.detail).foregroundStyle(Palette.muted)
-            #else
             Text("You can review any changes before they're saved.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
-            #endif
         }
         .multilineTextAlignment(.center)
         .foregroundStyle(Palette.ink)

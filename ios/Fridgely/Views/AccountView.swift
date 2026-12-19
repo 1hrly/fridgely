@@ -8,6 +8,9 @@ import SwiftUI
     static func disconnect() {
         guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
         KeychainStore.set(nil, for: APIClient.assistantKey)
+        #if IPHONE_PREVIEW
+        KeychainStore.set(nil, for: APIClient.pairingKey)
+        #endif
         KeychainStore.set(nil, for: APIClient.tokenKey)
         Household.shared.disconnect()
     }
