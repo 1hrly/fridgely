@@ -4,7 +4,7 @@ struct KitchenPreferences: View {
     @Binding var kitchen: Kitchen
 
     var body: some View {
-        Stepper("Cooking for \(kitchen.people)", value: $kitchen.people, in: 1...24)
+        KitStepper("Cooking for \(kitchen.people)", value: $kitchen.people, in: 1...24)
         LabeledContent("Goal") {
             Picker("Goal", selection: $kitchen.goal) {
                 ForEach(KitchenGoal.allCases, id: \.self) { Text($0.rawValue) }

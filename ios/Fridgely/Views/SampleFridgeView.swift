@@ -9,12 +9,12 @@ struct SampleFridgeButton: View {
         Button { showing = true } label: {
             Label("Try Sample Fridge", fridgeIcon: .iconBasket).font(FridgeType.label).frame(minHeight: 44)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(KitButtonStyle(variant: .ghost))
         .sheet(isPresented: $showing) { SampleFridgeView(profile: profile) }
     }
 }
 
-private struct SampleFridgeView: View {
+struct SampleFridgeView: View {
     let profile: UserProfile?
     @Environment(\.dismiss) private var dismiss
     @State private var stock = examples
@@ -53,7 +53,7 @@ private struct SampleFridgeView: View {
                         Button("Scan sample and suggest recipes with AI") {
                             Task { await scan(profile) }
                         }
-                        .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+                        .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery, loading: activity != nil))
                         .disabled(activity != nil)
                     }
                     if let activity { KitLoading(label: activity, kind: .generation) }
@@ -88,7 +88,7 @@ private struct SampleFridgeView: View {
         return List {
             Text("Sample kitchen only. Check ingredients and allergens before cooking.")
             if ideas.isEmpty {
-                Button("No matches. Show offline examples") { stock = Self.examples; generated = nil }
+                Button("No matches. Show offline examples") { stock = Self.examples; generated = nil }.buttonStyle(KitButtonStyle(variant: .soft))
             }
             ForEach(ideas.indices, id: \.self) { index in
                 let idea = ideas[index]

@@ -294,9 +294,7 @@ struct KitRadioGroup<Value: Hashable>: View {
                     selection = option.1
                 } label: {
                     HStack(spacing: 10) {
-                        Circle()
-                            .strokeBorder(selected ? Palette.violetFill : Palette.muted, lineWidth: selected ? 6 : 1)
-                            .frame(width: 20, height: 20)
+                        KitRadio(selected: selected)
                         Text(option.0).font(FridgeType.body)
                     }
                     .foregroundStyle(Palette.ink)
@@ -308,5 +306,63 @@ struct KitRadioGroup<Value: Hashable>: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct KitRadio: View {
+    let selected: Bool
+
+    var body: some View {
+        Circle()
+            .strokeBorder(selected ? Palette.violetFill : Palette.muted, lineWidth: selected ? 6 : 1)
+            .frame(width: 20, height: 20)
+            .accessibilityHidden(true)
+    }
+}
+
+// Paired SDK icon buttons retain the native adjustable control for VoiceOver.
+struct KitStepper<Value: Numeric & Comparable & Strideable>: View where Value.Stride: SignedNumeric {
+    let label: String
+    @Binding var value: Value
+    let bounds: ClosedRange<Value>
+    let step: Value.Stride
+
+    init(_ label: String, value: Binding<Value>, in bounds: ClosedRange<Value>, step: Value.Stride = 1) {
+        self.label = label
+        _value = value
+        self.bounds = bounds
+        self.step = step
+    }
+
+    var body: some View {
+        FittingRow {
+            Text(label).font(FridgeType.body).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Button { value = max(bounds.lowerBound, value.advanced(by: -step)) } label: {
+                    FridgeIcon(.kitMinus, size: 20)
+                }
+                .disabled(value <= bounds.lowerBound)
+                .accessibilityLabel("Decrease")
+                Button { value = min(bounds.upperBound, value.advanced(by: step)) } label: {
+                    FridgeIcon(.kitPlus, size: 20)
+                }
+                .disabled(value >= bounds.upperBound)
+                .accessibilityLabel("Increase")
+            }
+            .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
+            .buttonRepeatBehavior(.enabled)
+        }
+        .accessibilityRepresentation { Stepper(label, value: $value, in: bounds, step: step) }
+    }
+}
+
+struct KitPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

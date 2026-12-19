@@ -59,7 +59,7 @@ struct OnboardingWelcomeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SetupPressStyle())
+            .buttonStyle(KitPressStyle())
             .accessibilityLabel("Make the skater flip")
             .accessibilityHidden(reduceMotion)
             .frame(maxWidth: 300, maxHeight: .infinity)

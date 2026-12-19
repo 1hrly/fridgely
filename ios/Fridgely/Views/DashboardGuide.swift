@@ -23,7 +23,7 @@ struct DashboardGuide: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitPressStyle())
         .accessibilityLabel("Fridgely guide")
         .accessibilityHint("Get help with groceries, expiry dates and check-ins.")
         .accessibilityIdentifier("dashboardGuide")
@@ -44,7 +44,7 @@ struct DashboardGuide: View {
     }
 }
 
-private struct GuideSheet: View {
+struct GuideSheet: View {
     private enum Question: String, CaseIterable {
         case add = "How do I add groceries?"
         case expiry = "What should I use first?"

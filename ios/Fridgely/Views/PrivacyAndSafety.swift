@@ -65,7 +65,7 @@ struct SourcesButton: View {
             Label("Sources & Methodology", fridgeIcon: .kitHelp, size: 20)
                 .font(FridgeType.detail).foregroundStyle(Palette.blue).frame(minHeight: 44)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(KitButtonStyle(variant: .ghost))
         .sheet(isPresented: $showing) { FoodSourcesView() }
     }
 }
@@ -80,7 +80,7 @@ struct FreshnessNotice: View {
     }
 }
 
-private struct FoodSourcesView: View {
+struct FoodSourcesView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

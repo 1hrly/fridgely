@@ -87,7 +87,7 @@ struct DashboardView: View {
                                 try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
                             } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
                             notifications.widgetChange = nil
-                        }
+                        }.buttonStyle(KitButtonStyle(variant: .soft))
                     }
                     if !items.isEmpty {
                         ShelfPreview(items: items, profile: profile, pulse: { isCheckingStock = true }, inspect: { inspecting = $0 })
@@ -99,7 +99,7 @@ struct DashboardView: View {
                                 Haptics.tap()
                             } catch { errorMessage = "The item changed. Your newer edit was kept." }
                             self.shelfChange = nil
-                        }.font(FridgeType.label)
+                        }.buttonStyle(KitButtonStyle(variant: .soft))
                     }
                     if !urgent.isEmpty { useFirstCard }
                     KitchenDashboard(profile: profile, items: items.filter { $0.frozenAt == nil }, energy: $energy, remix: remix)

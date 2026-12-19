@@ -68,7 +68,7 @@ struct ItemEditorView: View {
                         HStack(spacing: 6) {
                             quantityControls
                         }
-                        .buttonStyle(SetupPressStyle())
+                        .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
                     } label: {
                         Text("Quantity")
                     }
@@ -170,7 +170,7 @@ struct ItemEditorView: View {
         } label: {
             Text(title).kitSegment(selected: selected)
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

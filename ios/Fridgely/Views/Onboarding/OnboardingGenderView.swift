@@ -26,10 +26,7 @@ struct OnboardingGenderView: View {
                                 .font(selected ? FridgeType.label : FridgeType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
-                            Circle()
-                                .strokeBorder(selected ? Palette.violetFill : KitToken.gray500, lineWidth: selected ? 5 : 1)
-                                .frame(width: 18, height: 18)
-                                .accessibilityHidden(true)
+                            KitRadio(selected: selected)
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
@@ -38,7 +35,7 @@ struct OnboardingGenderView: View {
                         .softSurface(fill: selected ? Palette.lilac : Palette.surface)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(SetupPressStyle())
+                    .buttonStyle(KitPressStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }

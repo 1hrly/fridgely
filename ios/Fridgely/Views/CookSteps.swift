@@ -30,7 +30,7 @@ struct CookSteps: View {
         }
         .fridgeActionBar {
             FittingRow {
-                Button("Previous", action: previous).frame(minHeight: 44).disabled(step == 0)
+                Button("Previous", action: previous).buttonStyle(KitButtonStyle(variant: .ghost)).disabled(step == 0)
                 if step + 1 < recipe.steps.count {
                     Button(action: next) {
                         Text("Next step").frame(maxWidth: .infinity)
@@ -60,7 +60,7 @@ struct CookSteps: View {
 
     private var instructions: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Button("Back to ingredients", action: back)
+            Button("Back to ingredients", action: back).buttonStyle(KitButtonStyle(variant: .ghost))
             Text(recipe.title).fridgeHeading(FridgeType.heading)
             Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted)
             if warnAllergens {
@@ -124,9 +124,9 @@ struct CookSteps: View {
                         }
                     }
                     if elapsed.contains(timer.id) {
-                        Button("Dismiss") { cancel(timer) }
+                        Button("Dismiss") { cancel(timer) }.buttonStyle(KitButtonStyle(variant: .ghost))
                     } else {
-                        Button("Cancel") { cancel(timer) }.accessibilityLabel("Cancel \(timer.name) timer")
+                        Button("Cancel") { cancel(timer) }.buttonStyle(KitButtonStyle(variant: .ghost)).accessibilityLabel("Cancel \(timer.name) timer")
                     }
                 }
                 .task(id: timer.id) {
@@ -136,7 +136,7 @@ struct CookSteps: View {
             }
             if timers.count - elapsed.count < 3 {
                 TextField("Timer name, e.g. onions", text: $name).kitInput()
-                Stepper("Timer · \(minutes) min", value: $minutes, in: 1...180)
+                KitStepper("Timer · \(minutes) min", value: $minutes, in: 1...180)
                 Button("Start timer") { _ = start(name, seconds: minutes * 60); name = "" }
                     .buttonStyle(KitButtonStyle())
                     .accessibilityIdentifier("startCookTimer")
@@ -147,7 +147,7 @@ struct CookSteps: View {
                         alerts = await NotificationManager.shared.requestAuthorization()
                         if alerts { timers.forEach(schedule) }
                     }
-                }
+                }.buttonStyle(KitButtonStyle(variant: .soft))
             }
             Text(alerts ? "Timers alert while locked. Leaving Cook mode cancels them." :
                     "No background alerts. Leaving Cook mode cancels timers.")

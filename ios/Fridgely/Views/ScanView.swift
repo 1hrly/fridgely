@@ -62,7 +62,7 @@ struct ScanView: View {
             if available, authorization == .authorized {
                 CameraCapture(onCapture: onCapture).ignoresSafeArea()
             } else {
-                Button("Camera unavailable. Go back") { camera = false }
+                Button("Camera unavailable. Go back") { camera = false }.buttonStyle(KitButtonStyle(variant: .ghost))
             }
         }
         .sheet(isPresented: $manual) { ItemEditorView() }

@@ -180,7 +180,7 @@ struct KitchenSettingsView: View {
                 DatePicker("Leave", selection: trip.departure,
                            in: min(trip.wrappedValue.start, Calendar.current.startOfDay(for: .now))...,
                            displayedComponents: .date)
-                Stepper("Away for \(trip.wrappedValue.days) days", value: trip.days, in: 1...365)
+                KitStepper("Away for \(trip.wrappedValue.days) days", value: trip.days, in: 1...365)
                 LabeledContent("Back", value: trip.wrappedValue.end.formatted(date: .abbreviated, time: .omitted))
             }
         } footer: {
@@ -202,10 +202,10 @@ struct KitchenSettingsView: View {
                 set(enabled ? .init(threshold: low, target: low * 4) : nil)
             }))
             if let rule = kitchen.staples?[id] {
-                Stepper("At \(Int(rule.threshold)) \(suffix)", value: Binding(get: { rule.threshold }, set: {
+                KitStepper("At \(Int(rule.threshold)) \(suffix)", value: Binding(get: { rule.threshold }, set: {
                     set(.init(threshold: $0, target: rule.target))
                 }), in: 0...(rule.target - step), step: step)
-                Stepper("Fill to \(Int(rule.target)) \(suffix)", value: Binding(get: { rule.target }, set: {
+                KitStepper("Fill to \(Int(rule.target)) \(suffix)", value: Binding(get: { rule.target }, set: {
                     set(.init(threshold: rule.threshold, target: $0))
                 }), in: (rule.threshold + step)...(step * 200), step: step)
             }

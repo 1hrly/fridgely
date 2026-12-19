@@ -118,7 +118,7 @@ struct InventoryView: View {
             .fixedSize()
             .kitSegment(selected: selected, block: false)
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitPressStyle())
         .accessibilityLabel(title)
         .accessibilityIdentifier("freshness-\(key)")
         .accessibilityAddTraits(selected ? .isSelected : [])

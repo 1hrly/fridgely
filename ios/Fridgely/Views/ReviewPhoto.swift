@@ -55,7 +55,7 @@ struct ReviewPhoto: View {
                 .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitPressStyle())
         .accessibilityLabel(edit.after?.food.name ?? "Grocery \(number)")
         .accessibilityIdentifier("scanMarker-\(number)")
         .accessibilityAddTraits(selected ? .isSelected : [])

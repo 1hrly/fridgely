@@ -37,7 +37,16 @@ struct FridgelyApp: App {
     var body: some Scene {
         WindowGroup {
             if let container {
+                #if IPHONE_PREVIEW
+                if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
+                    ProcessInfo.processInfo.arguments.contains("-screenCheck") {
+                    PreviewScreenCheck().modelContainer(container)
+                } else {
+                    RootView().modelContainer(container)
+                }
+                #else
                 RootView().modelContainer(container)
+                #endif
             } else {
                 KitEmptyMessage(title: "Couldn't open your fridge", detail: "Close Fridgely and try again.", mascot: .fridgeScout)
                     .frame(maxHeight: .infinity)
