@@ -305,7 +305,7 @@ struct SavedMealsView: View {
                         Text("Saved for reference. Check dates, ingredients and allergens before cooking.").font(FridgeType.caption)
                     } else { Text("This recipe doesn't match your current kitchen.") }
                     ReportMenu(recipe: recipe)
-                    Button("Remove bookmark") { profile.memory.bookmarks.removeAll { $0.key == recipe.key } }
+                    Button("Remove bookmark") { profile.memory.bookmarks.removeAll { $0.key == recipe.key } }.buttonStyle(KitButtonStyle(variant: .ghost))
                 }
             }
             if !memory.tastes.likes.isEmpty {

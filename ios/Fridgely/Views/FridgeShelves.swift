@@ -40,7 +40,7 @@ struct ShelfPreview: View {
                                 return max(labelWidth, (width - 8 * (count - 1)) / count)
                             }
                         }
-                        .buttonStyle(SetupPressStyle())
+                        .buttonStyle(KitPressStyle())
                         .accessibilityLabel("Check \(item.name), \(item.expiryLabel)")
                     }
                 }
@@ -94,7 +94,7 @@ private struct ShelfArt: View {
     }
 }
 
-private struct FridgeShelves: View {
+struct FridgeShelves: View {
     let profile: UserProfile
     @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
     @Environment(\.modelContext) private var context
@@ -136,11 +136,11 @@ private struct FridgeShelves: View {
             if !selection.isEmpty || lastChange != nil {
                 VStack(spacing: 10) {
                     if lastChange != nil {
-                        Button("Undo amount change") { undo() }.font(FridgeType.label)
+                        Button("Undo amount change") { undo() }.buttonStyle(KitButtonStyle(variant: .soft))
                     }
                     if !selection.isEmpty {
                         FittingRow {
-                            Button("Clear") { selection.removeAll() }
+                            Button("Clear") { selection.removeAll() }.buttonStyle(KitButtonStyle(variant: .ghost))
                             Button { cooking = true } label: {
                                 Label("Cook with \(selection.count)", fridgeIcon: .kitBookOpen)
                             }.buttonStyle(KitButtonStyle())
@@ -207,7 +207,7 @@ private struct FridgeShelves: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(SetupPressStyle())
+            .buttonStyle(KitPressStyle())
             .accessibilityIdentifier("shelf-\(item.name)")
             .simultaneousGesture(DragGesture(minimumDistance: 22, coordinateSpace: .global).onEnded { swipe in
                 guard swipe.translation.width < -55, abs(swipe.translation.height) < 32,

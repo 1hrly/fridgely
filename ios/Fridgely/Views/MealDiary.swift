@@ -62,7 +62,7 @@ struct PlateReview: View {
         }
         .fridgeActionBar {
             FittingRow {
-                Button("Retake photo", action: retake).frame(minHeight: 44)
+                Button("Retake photo", action: retake).buttonStyle(KitButtonStyle(variant: .ghost))
                 logButton
             }
         }
@@ -165,7 +165,7 @@ struct MealDiary: View {
                 DatePicker("Day", selection: $date, in: ...Date.now, displayedComponents: .date)
                 if meals.isEmpty {
                     KitEmptyMessage(title: "No plates logged on this day. Use Snap plate to add a meal.", mascot: .fridgePlate)
-                    Button("Snap plate for today") { adding = true }
+                    Button("Snap plate for today") { adding = true }.buttonStyle(KitButtonStyle(variant: .soft))
                 } else {
                     if let total = NutritionEstimate.total(meals.compactMap(\.nutrition)) { MacroLabel(macros: total) }
                 }

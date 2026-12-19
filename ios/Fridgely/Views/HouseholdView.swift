@@ -74,7 +74,7 @@ struct HouseholdView: View {
             submit(.init(action: invite.isEmpty ? .create : .join, nickname: nick, code: invite.isEmpty ? nil : invite))
         }
         .disabled(nick.isEmpty || nick.count > 30 || (!invite.isEmpty && UUID(uuidString: invite) == nil))
-        Button("Disconnect this iPhone") { sharing.disconnect() }
+        Button("Disconnect this iPhone") { sharing.disconnect() }.buttonStyle(KitButtonStyle(variant: .ghost))
     }
 
     @ViewBuilder private func joined(_ me: HouseholdState.Member) -> some View {
@@ -128,7 +128,7 @@ struct HouseholdView: View {
                             Spacer()
                             Text(state.author(of: item)).font(FridgeType.caption)
                         }
-                    }.buttonStyle(.borderless).accessibilityHint("Check off for everyone without changing stock")
+                    }.buttonStyle(KitButtonStyle(variant: .ghost)).accessibilityHint("Check off for everyone without changing stock")
                     if item.author != me.id { reportControl(item) }
                 }
             }
@@ -147,7 +147,7 @@ struct HouseholdView: View {
             }
         }
         Section {
-            Button("Create a single-use invite") { submit(.init(action: .invite)) }
+            Button("Create a single-use invite") { submit(.init(action: .invite)) }.buttonStyle(KitButtonStyle(variant: .soft))
             if let invite = sharing.invite {
                 ShareLink(item: invite) { Label("Share invite code", fridgeIcon: .kitShare) }
                 Text(invite).font(FridgeType.detail).textSelection(.enabled)

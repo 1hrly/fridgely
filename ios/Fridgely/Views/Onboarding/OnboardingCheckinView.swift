@@ -70,7 +70,7 @@ struct CheckinTimePicker<Settings: View>: View {
         } label: {
             Text(label).kitSegment(selected: selected)
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(UserProfile.label(forHour: hour))
     }

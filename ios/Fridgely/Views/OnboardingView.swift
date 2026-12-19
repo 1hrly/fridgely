@@ -41,7 +41,7 @@ struct OnboardingView: View {
         self.replay = replay
     }
 
-    #if DEBUG
+    #if DEBUG || IPHONE_PREVIEW
     init(previewing step: Step) {
         replay = false
         _step = State(initialValue: step)
@@ -73,8 +73,7 @@ struct OnboardingView: View {
                 closePreview.frame(maxWidth: .infinity, alignment: .trailing)
             } else if step == .welcome {
                 Button("Skip tour", action: finish)
-                    .font(FridgeType.label)
-                    .frame(minHeight: 44)
+                    .buttonStyle(KitButtonStyle(variant: .ghost))
                     .padding(.trailing, 20)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -102,7 +101,7 @@ struct OnboardingView: View {
             dismiss()
         } label: { FridgeIcon(.kitX) }
         .accessibilityLabel("Close preview")
-        .setupIconButton()
+        .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
         .padding(.trailing, 20)
         .padding(.vertical, 6)
     }
@@ -112,7 +111,7 @@ struct OnboardingView: View {
         return HStack(spacing: 16) {
             Button(action: goBack) { FridgeIcon(.kitArrowLeft, size: 20) }
                 .accessibilityLabel("Back")
-                .setupIconButton()
+                .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
                 .disabled(isRequesting)
             Spacer(minLength: 0)
             HStack(spacing: 6) {
@@ -144,8 +143,7 @@ struct OnboardingView: View {
             .accessibilityIdentifier("primaryButton")
             if step == .notifications {
                 Button("Not now") { go(to: .done) }
-                    .font(FridgeType.label)
-                    .frame(minHeight: 44)
+                    .buttonStyle(KitButtonStyle(variant: .ghost))
                     .disabled(isRequesting)
             } else if step == .welcome {
                 Label("No account needed to get started", fridgeIcon: .kitLock, size: 17)

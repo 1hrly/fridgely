@@ -1,0 +1,95 @@
+#if IPHONE_PREVIEW
+import SwiftUI
+import SwiftData
+import UIKit
+
+// Only mounted with the in-memory test container. Capture this app's window only.
+struct PreviewScreenCheck: View {
+    @Environment(\.modelContext) private var context
+    @State private var profile = UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18)
+    @State private var item = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 6,
+                                        unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var current = "Preparing"
+    private let screens = ["Dashboard", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
+                           "Amount", "Pulse", "Checkin", "Guide", "Sources", "Chat", "Consent",
+                           "Recipes", "Cook", "Diary", "Store", "Sample", "Demo", "Loading"]
+
+    var body: some View {
+        ZStack { screen.id(current) }
+            .allowsHitTesting(false)
+            .task { await run() }
+    }
+
+    @ViewBuilder private var screen: some View {
+        if let step = OnboardingView.Step.allCases.first(where: { String(describing: $0) == current }) {
+            OnboardingView(previewing: step)
+        } else {
+            switch current {
+            case "Dashboard": DashboardView(profile: profile)
+            case "Profile": ProfileView(profile: profile)
+            case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
+            case "Inventory": NavigationStack { InventoryView() }
+            case "Add": ItemEditorView()
+            case "Edit": ItemEditorView(item: item)
+            case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
+            case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
+            case "Pulse": FridgePulseView(profile: profile, items: [item])
+            case "Checkin":
+                CheckinEditorView(checkinHour: .constant(18), remindersEnabled: .constant(false),
+                                  smartTiming: .constant(false), learnedTime: "6 PM")
+            case "Guide": GuideSheet(items: [item], checkinTime: "6 PM") { _ in }
+            case "Sources": FoodSourcesView()
+            case "Chat": AssistantView(profile: profile, mode: .ask)
+            case "Consent": AIConsentView(profile: profile)
+            case "Recipes": AssistantView(profile: profile, mode: .recipes)
+            case "Cook":
+                CookSteps(recipe: RecipeSuggestion(title: "Eggs", minutes: 10, ingredients: [],
+                                                   steps: ["Crack the eggs into a bowl.", "Whisk."]),
+                          available: [item], back: {}, finish: {}, errorMessage: nil, warnAllergens: false)
+            case "Diary": NavigationStack { MealDiary(profile: profile) }
+            case "Store": StoreCheckView(profile: profile)
+            case "Sample": SampleFridgeView(profile: nil)
+            case "Demo": DemoScanView()
+            case "Loading":
+                VStack(spacing: 24) {
+                    KitLoading(label: "Thinking", kind: .reply)
+                    KitLoading(label: "Generating recipes", kind: .generation)
+                    KitLoading(label: "Updating shared kitchen")
+                }
+            default: Text(current)
+            }
+        }
+    }
+
+    private func run() async {
+        guard current == "Preparing" else { return }
+        context.insert(profile)
+        context.insert(item)
+        do {
+            try context.save()
+            KitchenStore.shared.perform(.bootstrap, in: context)
+            let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
+            for name in tour + screens {
+                current = name
+                try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
+                guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                    .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+                    current = "No active window"
+                    return
+                }
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                }
+                try image.pngData()?.write(to: folder.appending(path: name + ".png"), options: .atomic)
+            }
+            current = "Screen check complete"
+        } catch {
+            current = error.localizedDescription
+        }
+    }
+}
+#endif

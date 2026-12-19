@@ -1,27 +1,5 @@
 import SwiftUI
 
-struct SetupPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
-    }
-}
-
-extension View {
-    func setupIconButton() -> some View {
-        buttonStyle(.plain)
-            .font(.body)
-            .foregroundStyle(Palette.ink)
-            .frame(width: 44, height: 44)
-            .background(Palette.surface.opacity(0.75), in: Circle())
-            .contentShape(Circle())
-    }
-}
-
 struct OnboardingPage<Artwork: View, Accessory: View>: View {
     let title: String
     let message: String

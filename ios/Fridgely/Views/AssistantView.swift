@@ -276,7 +276,7 @@ struct AssistantView: View {
             .disabled(isWorking)
             if let activity { KitLoading(label: activity.label) }
             SampleFridgeButton()
-            Button("Add manually") { adding = true }.frame(minHeight: 44)
+            Button("Add manually") { adding = true }.buttonStyle(KitButtonStyle(variant: .ghost))
         }
     }
 
@@ -435,6 +435,7 @@ struct AssistantView: View {
                 Button { save(batch, undo: true) } label: {
                     Label("Undo changes", fridgeIcon: .kitUndo)
                 }
+                .buttonStyle(KitButtonStyle(variant: .soft))
                 .accessibilityIdentifier("undoChanges")
             }
         }
@@ -467,11 +468,11 @@ struct AssistantView: View {
         let bookmarked = profile.memory.bookmarks.contains { $0.key == recipe.key }
         return FittingRow {
             HStack(spacing: 12) {
-                Button("Skip") { skip(recipe) }.frame(minWidth: 44, minHeight: 44)
+                Button("Skip") { skip(recipe) }.buttonStyle(KitButtonStyle(variant: .ghost))
                 Button { bookmark(recipe) } label: {
                     Label(bookmarked ? "Saved" : "Save", fridgeIcon: bookmarked ? .kitCheckCircle : .kitSparkles)
                         .frame(minHeight: 44)
-                }.accessibilityLabel("Save recipe")
+                }.buttonStyle(KitButtonStyle(variant: .soft)).accessibilityLabel("Save recipe")
             }
             Button(action: startCooking) {
                 Text("Cook mode").frame(maxWidth: .infinity)
@@ -637,7 +638,7 @@ struct AssistantView: View {
                     swaps.removeAll()
                     maxMinutes = nil
                     if focus == nil { Task { await loadRecipes() } } else { focus = nil }
-                }
+                }.buttonStyle(KitButtonStyle(variant: .ghost))
             }.padding(.top, 12)
         }.font(FridgeType.label)
     }
