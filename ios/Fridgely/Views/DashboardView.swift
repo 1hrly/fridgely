@@ -33,12 +33,13 @@ struct DashboardView: View {
 
     private var firstName: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
 
-    private var summary: String {
-        if items.isEmpty { return "Add your first grocery to get started." }
-        if count(.expired) > 0 { return "\(count(.expired)) expired, \(count(.soon)) expiring soon" }
-        if count(.soon) > 0 { return "\(count(.soon)) expiring in the next 2 days" }
-        if items.contains(where: { $0.expiresAt == nil }) { return "No upcoming expiry dates" }
-        return "Everything is fresh"
+    private var summary: (text: String, mascot: ImageResource) {
+        if items.isEmpty { return ("Add your first grocery to get started.", .fridgeBasket) }
+        let expired = count(.expired), soon = count(.soon)
+        if expired > 0 { return ("\(expired) expired, \(soon) expiring soon", .fridgeCalendar) }
+        if soon > 0 { return ("\(soon) expiring in the next 2 days", .fridgeSoon) }
+        if items.contains(where: { $0.expiresAt == nil }) { return ("No upcoming expiry dates", .sproutFridge) }
+        return ("Everything is fresh", .fridgeFresh)
     }
 
     var body: some View {
@@ -97,7 +98,8 @@ struct DashboardView: View {
     }
 
     private var fridgeCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let status = summary
+        return VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: "all") {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -112,12 +114,13 @@ struct DashboardView: View {
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        Text(summary)
+                        Text(status.text)
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    FridgeMark()
+                    FridgeMark(image: status.mascot)
+                        .frame(width: 104, height: 108)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.7)
@@ -126,7 +129,7 @@ struct DashboardView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("In your fridge, \(stockCount) \(stockCount == 1 ? "item" : "items")")
-            .accessibilityValue(summary)
+            .accessibilityValue(status.text)
             .accessibilityIdentifier("fridgeSummary")
 
             #if !IPHONE_PREVIEW

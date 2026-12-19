@@ -33,8 +33,11 @@ struct AssistantView: View {
                     if !signedIn {
                         signIn
                     } else if isWorking {
-                        ProgressView("Checking your fridge...")
-                            .frame(maxWidth: .infinity, minHeight: 140)
+                        VStack(spacing: 8) {
+                            FridgeMark(image: .fridgeScout).frame(height: 110)
+                            ProgressView("Checking your fridge...")
+                        }
+                        .frame(maxWidth: .infinity)
                     } else if let update {
                         changes(update)
                     } else if !answer.isEmpty {
@@ -88,8 +91,7 @@ struct AssistantView: View {
 
     private var signIn: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.accentColor)
-            Text("Tell me what changed.").font(.title2.bold())
+            assistantHeading("Tell me what changed.")
             Text("Try \"I bought six eggs and used two.\" I'll update your fridge and keep the count for you.")
             Text("Continue with Apple to use the assistant. Mistral processes your message and grocery list or the photo you choose. Photo results are yours to review before saving.")
                 .font(.callout).foregroundStyle(.secondary)
@@ -110,9 +112,17 @@ struct AssistantView: View {
         }
     }
 
+    private func assistantHeading(_ title: LocalizedStringKey) -> some View {
+        HStack(spacing: 12) {
+            FridgeMark(image: mode == .scan ? .fridgeCamera : .fridgeAssistant)
+                .frame(width: 76, height: 76)
+            Text(title).font(.system(.title2, design: .rounded, weight: .bold))
+        }
+    }
+
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("What changed in your fridge?").font(.title2.bold())
+            assistantHeading("What changed in your fridge?")
             Text("Tell me what you bought or used, or ask for a meal idea.").foregroundStyle(.secondary)
             ForEach(["I bought 6 eggs. They expire tomorrow.", "What should I use first?", "Move my check-in to 7 PM."], id: \.self) { example in
                 Button {

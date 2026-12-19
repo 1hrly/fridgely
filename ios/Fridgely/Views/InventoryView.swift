@@ -90,16 +90,20 @@ struct InventoryView: View {
 
     @ViewBuilder private var emptyState: some View {
         if !query.isEmpty {
-            ContentUnavailableView.search(text: query)
+            ContentUnavailableView {
+                emptyLabel("No results for \"\(query)\"", mascot: .fridgeScout)
+            } description: {
+                Text("Try another name or category.")
+            }
         } else if let filter, !items.isEmpty {
             ContentUnavailableView {
-                Label("No \(filter.label.lowercased()) items", systemImage: "checkmark.circle")
+                emptyLabel("No \(filter.label.lowercased()) items", mascot: filter == .fresh ? .fridgeBasket : .fridgeFresh)
             } actions: {
                 Button("Show all items") { self.filter = nil }
             }
         } else {
             ContentUnavailableView {
-                Label("Nothing here yet", systemImage: "refrigerator")
+                emptyLabel("Nothing here yet", mascot: .fridgeBasket)
             } description: {
                 Text("Add a grocery to start tracking it on this iPhone.")
             } actions: {
@@ -107,6 +111,14 @@ struct InventoryView: View {
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
             }
+        }
+    }
+
+    private func emptyLabel(_ title: LocalizedStringKey, mascot: ImageResource) -> some View {
+        VStack(spacing: 8) {
+            FridgeMark(image: mascot)
+                .frame(height: query.isEmpty ? 148 : 104)
+            Text(title).font(.system(.title2, design: .rounded, weight: .bold))
         }
     }
 }

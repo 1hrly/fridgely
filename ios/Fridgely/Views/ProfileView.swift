@@ -16,11 +16,16 @@ struct ProfileView: View {
             List {
                 Section {
                     VStack(spacing: 12) {
-                        Text(profile.initials)
-                            .font(.largeTitle.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 88, height: 88)
-                            .background(Color.accentColor, in: Circle())
+                        FridgeMark(image: profile.gender.mascot)
+                            .frame(width: 134, height: 134)
+                            .overlay(alignment: .bottomTrailing) {
+                                Text(profile.initials)
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 38, height: 38)
+                                    .background(Setup.green, in: Circle())
+                                    .accessibilityHidden(true)
+                            }
                         Text(profile.name)
                             .font(.title2.bold())
                     }
