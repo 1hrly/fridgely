@@ -65,7 +65,10 @@ struct ItemEditorView: View {
                         Text("Quantity")
                         Spacer()
                         Button("Decrease quantity", systemImage: "minus.circle.fill") {
-                            if let amount { quantity = Self.format(amount - 1) }
+                            if let amount {
+                                quantity = Self.format(amount - 1)
+                                Haptics.tick()
+                            }
                         }
                         .disabled((amount ?? 0) <= 1)
                         TextField("Quantity", text: $quantity)
@@ -76,6 +79,7 @@ struct ItemEditorView: View {
                             .accessibilityIdentifier("itemQuantity")
                         Button("Increase quantity", systemImage: "plus.circle.fill") {
                             quantity = Self.format((amount ?? 0) + 1)
+                            Haptics.tick()
                         }
                         .disabled((amount ?? 0) >= 1_000_000)
                     }
@@ -106,6 +110,8 @@ struct ItemEditorView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of: category) { Haptics.tick() }
+            .onChange(of: unit) { Haptics.tick() }
             .navigationTitle(item == nil ? "Add Item" : "Edit Item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -139,6 +145,7 @@ struct ItemEditorView: View {
             isNameFocused = false
             expiresAt = date
             hasExpiry = true
+            Haptics.tap()
         } label: {
             Text(title)
                 .font(.subheadline.weight(.medium))
@@ -166,9 +173,11 @@ struct ItemEditorView: View {
             if item == nil { modelContext.insert(entry) }
             try modelContext.save()
             onSave(entry)
+            Haptics.notify(.success)
             dismiss()
         } catch {
             modelContext.rollback()
+            Haptics.notify(.error)
             showSaveError = true
         }
     }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="sun" x2="0.4" y2="1">
+      <stop stop-color="#ffea7c"/><stop offset="0.5" stop-color="#ffbb39"/><stop offset="1" stop-color="#fe8122"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#153d30" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 49C145 36 188 65 188 114Q188 192 100 192Q12 192 12 114C12 68 52 35 100 49Z" fill="url(#sun)"/>
+    <path d="M24 139Q103 207 178 136Q165 185 100 186Q39 185 24 139Z" fill="#f58625" stroke="none"/>
+    <path d="M30 103Q35 79 58 70" stroke="#fff6b0" stroke-width="10" fill="none"/>
+    <path d="M97 56Q85 26 63 14M95 45Q103 4 158 12Q151 49 95 45Z" fill="#6fc758"/>
+    <path d="M101 41Q112 31 133 24" stroke-width="3"/>
+    <path d="M51 113Q61 93 73 113M128 113Q140 93 150 113" fill="none" stroke-width="7"/>
+    <path d="M85 120H116Q115 144 100 144Q86 144 85 120Z" fill="#153d30" stroke-width="3"/>
+    <path d="M91 135Q100 128 110 135Q101 149 91 135Z" fill="#ff927d" stroke="none"/>
+    <path d="M42 128H54M146 128H158" stroke="#ff8661" stroke-width="10"/>
+    <path d="M147 76L147 77M160 83L160 84M150 89V90M61 150V151M73 157V158M54 160V161" stroke="#e37e2c" stroke-width="4"/>
+  </g>
+</svg>

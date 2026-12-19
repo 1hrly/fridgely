@@ -12,6 +12,10 @@ struct DashboardView: View {
     @State private var isEditingCheckin = false
     @State private var errorMessage: String?
 
+    private var presentingSheet: Bool {
+        isShowingProfile || isAdding || isEditingCheckin || editing != nil || assistantMode != nil
+    }
+
     private var stockCount: Int { items.reduce(0) { $0 + $1.stockCount } }
 
     private func count(_ freshness: Freshness) -> Int {
@@ -55,6 +59,7 @@ struct DashboardView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Hi, \(firstName)")
+            .onChange(of: presentingSheet) { if presentingSheet { Haptics.tap() } }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { isShowingProfile = true } label: {

@@ -8,21 +8,43 @@ struct OnboardingCompletionView: View {
 
     var body: some View {
         OnboardingPage(
-            symbol: "checkmark.seal.fill",
             title: "You're all set, \(name)!",
-            message: "Your profile is ready."
+            message: "Start with one thing in your fridge. We'll help you keep track of the rest."
         ) {
-            VStack(spacing: 0) {
-                LabeledContent("Name", value: name)
-                Divider().padding(.vertical, 10)
-                LabeledContent("Age", value: "\(age)")
-                Divider().padding(.vertical, 10)
-                LabeledContent("Gender", value: gender.label)
-                Divider().padding(.vertical, 10)
-                LabeledContent("Daily check-in", value: UserProfile.label(forHour: checkinHour))
+            GroceryArt(mascot: .fridgeChampion)
+        } accessory: {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(name)
+                            .font(.system(.title2, design: .rounded, weight: .heavy))
+                        Text("\(age) years old, \(gender.label)")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    Spacer()
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.largeTitle)
+                        .foregroundStyle(Setup.lime)
+                        .accessibilityHidden(true)
+                }
+                Rectangle()
+                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 6]))
+                    .frame(height: 1)
+                    .foregroundStyle(.white.opacity(0.3))
+                LabeledContent {
+                    Text(UserProfile.label(forHour: checkinHour))
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(Setup.lime)
+                } label: {
+                    Label("Daily check-in", systemImage: "clock")
+                        .font(.subheadline.weight(.medium))
+                }
             }
-            .padding()
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .padding(22)
+            .foregroundStyle(.white)
+            .background(LinearGradient(colors: [Setup.green, Setup.ink], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 28))
         }
     }
 }

@@ -5,7 +5,11 @@ struct ProfileView: View {
     let profile: UserProfile
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @AppStorage(Haptics.preferenceKey) private var hapticsEnabled = true
     @State private var isConfirmingReset = false
+    #if IPHONE_PREVIEW || DEBUG
+    @State private var replaying = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -31,6 +35,20 @@ struct ProfileView: View {
                     #if IPHONE_PREVIEW
                     if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
                         LabeledContent("Offline preview", value: "Build \(build)")
+                    }
+                    #endif
+                }
+                Section {
+                    Toggle(isOn: $hapticsEnabled) {
+                        Label("App haptics", systemImage: "waveform")
+                    }
+                    #if IPHONE_PREVIEW || DEBUG
+                    Button("Replay onboarding", systemImage: "arrow.counterclockwise") {
+                        Haptics.tap()
+                        replaying = true
+                    }
+                    .fullScreenCover(isPresented: $replaying) {
+                        OnboardingView(replay: true)
                     }
                     #endif
                 }

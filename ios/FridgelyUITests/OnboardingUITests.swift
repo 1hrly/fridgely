@@ -31,6 +31,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Snap your fridge"].waitForExistence(timeout: 5))
         primary.tap()
         XCTAssertTrue(app.staticTexts["Waste less food"].waitForExistence(timeout: 5))
+        app.buttons["Used"].tap()
+        XCTAssertTrue(app.staticTexts["Used today"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Expires today"].waitForExistence(timeout: 5))
+        snapshot("freshness-demo")
         primary.tap()
 
         XCTAssertTrue(app.staticTexts["What's your name?"].waitForExistence(timeout: 5))
@@ -42,7 +47,7 @@ final class OnboardingUITests: XCTestCase {
         nameField.typeText("\n")
 
         XCTAssertTrue(app.staticTexts["How old are you?"].waitForExistence(timeout: 5))
-        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "31")
+        app.buttons["Increase age"].tap()
         snapshot("age")
         primary.tap()
 
@@ -53,12 +58,15 @@ final class OnboardingUITests: XCTestCase {
         primary.tap()
 
         XCTAssertTrue(app.staticTexts["Pick your check-in time"].waitForExistence(timeout: 5))
+        app.buttons["Morning"].tap()
+        XCTAssertTrue(app.buttons["Morning"].isSelected)
+        snapshot("check-in")
         primary.tap()
         XCTAssertTrue(app.staticTexts["Answer in one tap"].waitForExistence(timeout: 5))
         app.buttons["Not now"].tap()
 
         XCTAssertTrue(app.staticTexts["You're all set, Rahul Sharma!"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "31")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "26 years old")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Male")).firstMatch.exists)
         snapshot("done")
         primary.tap()
@@ -91,6 +99,40 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts["Member since"].waitForExistence(timeout: 5))
         snapshot("profile")
+    }
+
+    @MainActor
+    func testReplayLeavesSavedProfileAlone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        let primary = app.buttons["primaryButton"]
+        XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 10))
+        app.buttons["Profile"].tap()
+        app.buttons["Replay onboarding"].tap()
+
+        for title in ["Welcome to Fridgely", "Snap your fridge", "Waste less food"] {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            primary.tap()
+        }
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Sam\n")
+        XCTAssertTrue(app.buttons["Increase age"].waitForExistence(timeout: 5))
+        primary.tap()
+        app.buttons["Female"].tap()
+        primary.tap()
+        app.buttons["Noon"].tap()
+        primary.tap()
+        XCTAssertTrue(app.staticTexts["Answer in one tap"].waitForExistence(timeout: 5))
+        primary.tap()
+        XCTAssertTrue(app.staticTexts["You're all set, Sam!"].waitForExistence(timeout: 5))
+        XCTAssertEqual(primary.label, "Finish preview")
+        primary.tap()
+        XCTAssertTrue(app.staticTexts["Taylor"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Hi, Taylor"].waitForExistence(timeout: 5))
     }
 
     @MainActor

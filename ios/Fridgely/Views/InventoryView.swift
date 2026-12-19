@@ -26,7 +26,10 @@ struct InventoryView: View {
     var body: some View {
         let results = visible
         VStack(spacing: 0) {
-            Picker("Freshness", selection: $filter) {
+            Picker("Freshness", selection: Binding(get: { filter }, set: { value in
+                if filter != value { Haptics.tick() }
+                filter = value
+            })) {
                 Text("All").tag(nil as Freshness?)
                 Text("Fresh").tag(Freshness.fresh)
                 Text("Soon").tag(Freshness.soon)
@@ -47,11 +50,17 @@ struct InventoryView: View {
                     ItemMenu(item: item) { editing = item }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button(item.tossLabel, systemImage: "trash", role: .destructive) { modelContext.delete(item) }
+                    Button(item.tossLabel, systemImage: "trash", role: .destructive) {
+                        modelContext.delete(item)
+                        Haptics.notify(.warning)
+                    }
                 }
                 .swipeActions(edge: .leading) {
-                    Button(item.useLabel, systemImage: "checkmark") { item.useOne(in: modelContext) }
-                        .tint(.accentColor)
+                    Button(item.useLabel, systemImage: "checkmark") {
+                        item.useOne(in: modelContext)
+                        Haptics.confirm()
+                    }
+                    .tint(.accentColor)
                 }
             }
             .animation(.snappy, value: results.map(\.id))
@@ -60,6 +69,9 @@ struct InventoryView: View {
             }
         }
         .background(Color(.systemGroupedBackground))
+        .onChange(of: isAdding || editing != nil) { _, opened in
+            if opened { Haptics.tap() }
+        }
         .navigationTitle("Fridge")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by name or category")
         .toolbar {
@@ -109,9 +121,11 @@ struct ItemMenu: View {
             Button("Edit", systemImage: "pencil", action: edit)
             Button(item.useLabel, systemImage: "checkmark") {
                 withAnimation { item.useOne(in: modelContext) }
+                Haptics.confirm()
             }
             Button(item.tossLabel, systemImage: "trash", role: .destructive) {
                 withAnimation { modelContext.delete(item) }
+                Haptics.notify(.warning)
             }
         } label: {
             Image(systemName: "ellipsis.circle")
