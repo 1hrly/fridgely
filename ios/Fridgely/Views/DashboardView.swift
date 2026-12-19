@@ -14,6 +14,7 @@ struct DashboardView: View {
     @State private var energy = CookingEnergy.automatic
     enum Section: String { case fridge = "Fridge", list = "List", scan = "Scan", meals = "Meals" }
     @Namespace private var tabMotion
+    @State private var iconBeats: [String: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var listDraft = ""
     @State var section: Section = .fridge
@@ -103,7 +104,7 @@ struct DashboardView: View {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { catching = false }
             }
             .onChange(of: section) { catching = false }
-            .fridgeBackground()
+            .fridgeBackground(framing: section == .fridge && items.isEmpty ? .onboarding : .header)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
                 profile.memory.record(KitchenEvent(kind: .opened))
@@ -180,7 +181,10 @@ struct DashboardView: View {
             tab(.list, .iconBasket, "groceryList")
             tab(.scan, .iconCamera, "scanTab")
             tab(.meals, .iconRecipes, "mealsTab")
-            Button { assistantMode = .ask } label: {
+            Button {
+                iconBeats["Ask", default: 0] += 1
+                assistantMode = .ask
+            } label: {
                 tabLabel("Ask", .fridgeAssistant, selected: false)
             }
             .accessibilityLabel("Ask Fridgely")
@@ -189,7 +193,7 @@ struct DashboardView: View {
         .buttonStyle(KitPressStyle())
         .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: section)
         .padding(DS.small)
-        .background(Palette.surface, in: Capsule())
+        .background(.regularMaterial, in: Capsule())
         .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
         .padding(.horizontal, DS.itemSpacing)
         .padding(.vertical, DS.itemSpacing)
@@ -199,6 +203,7 @@ struct DashboardView: View {
 
     private func tab(_ destination: Section, _ icon: ImageResource, _ identifier: String) -> some View {
         Button {
+            iconBeats[destination.rawValue, default: 0] += 1
             guard section != destination else { return }
             Haptics.tick()
             section = destination
@@ -211,18 +216,12 @@ struct DashboardView: View {
 
     private func tabLabel(_ label: String, _ icon: ImageResource, selected: Bool) -> some View {
         VStack(spacing: DS.small) {
-            Group {
-                if icon == .fridgeAssistant {
-                    FridgeMark(image: icon).frame(width: 30, height: 30)
-                } else {
-                    FridgeIcon(icon, size: 28)
-                }
-            }
-            .frame(height: 30)
-            .scaleEffect(selected && !reduceMotion ? 1.1 : 1)
-            .accessibilityHidden(true)
+            DashboardIcon(icon: icon, beat: iconBeats[label, default: 0])
+                .frame(width: DS.chipHeight, height: DS.chipHeight)
+                .accessibilityHidden(true)
             Text(label).font(FridgeType.caption).lineLimit(1).minimumScaleFactor(0.75)
         }
+        .padding(.vertical, DS.small)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .foregroundStyle(selected ? Palette.violetFill : Palette.ink)
         .frame(maxWidth: .infinity, minHeight: DS.ctaHeight)
@@ -314,7 +313,8 @@ struct DashboardView: View {
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, DS.itemSpacing)
+                .padding(.top, DS.sectionSpacing)
+                .padding(.bottom, DS.sectionSpacing)
             } else {
                 NavigationLink(value: "all") {
                     HStack(spacing: 10) {
@@ -343,6 +343,8 @@ struct DashboardView: View {
                     }
 
                     .frame(minHeight: DS.scanMascotHeight)
+                    .padding(.horizontal, DS.cardPadding)
+                    .softSurface(fill: Palette.sky.opacity(0.85))
                     .opacity(showCatch ? 0 : 1)
                     .overlay { if showCatch { basket } }
                     .contentShape(Rectangle())
@@ -361,7 +363,6 @@ struct DashboardView: View {
             if items.contains(where: { $0.available }) { dinnerDeck }
         }
         .foregroundStyle(Palette.ink)
-        .card()
     }
 
     @ViewBuilder private var groceryActions: some View {
@@ -567,6 +568,58 @@ struct DashboardView: View {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// Animate only the artwork, leaving the labels and touch targets stationary.
+private struct DashboardIcon: View {
+    let icon: ImageResource
+    let beat: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    private var angle: Double {
+        switch icon {
+        case .iconApple: -24
+        case .iconBasket: 17
+        case .iconRecipes: -13
+        case .iconCamera: 0
+        default: 12
+        }
+    }
+
+    var body: some View {
+        Group {
+            if icon == .fridgeAssistant {
+                FridgeMark(image: icon).frame(width: 32, height: 32)
+            } else {
+                Image(icon).resizable().scaledToFit().frame(width: 28, height: 28)
+            }
+        }
+        .keyframeAnimator(initialValue: CGFloat.zero, trigger: appeared ? beat : -1) { artwork, value in
+            let progress = reduceMotion ? 0 : value
+            artwork
+                .scaleEffect(1 + progress * (icon == .iconCamera ? 0.28 : 0.12))
+                .rotationEffect(.degrees(angle * Double(progress)))
+                .offset(y: -progress * (icon == .iconApple ? 9 : 5))
+                .overlay {
+                    if icon == .iconCamera {
+                        Circle().fill(.white).opacity(max(0, Double(progress) - 0.3))
+                            .frame(width: 14, height: 14)
+                    }
+                }
+        } keyframes: { _ in
+            CubicKeyframe(1, duration: 0.18)
+            CubicKeyframe(-0.28, duration: 0.14)
+            CubicKeyframe(0.15, duration: 0.12)
+            CubicKeyframe(0, duration: 0.14)
+        }
+        .task {
+            let order = [ImageResource.iconApple, .iconBasket, .iconCamera, .iconRecipes, .fridgeAssistant]
+            let index = order.firstIndex(of: icon) ?? 0
+            try? await Task.sleep(for: .milliseconds(100 * index))
+            appeared = true
         }
     }
 }
