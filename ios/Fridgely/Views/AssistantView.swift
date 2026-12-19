@@ -57,11 +57,10 @@ struct AssistantView: View {
     @State private var activity: Activity?
     private struct Conversation: Identifiable, Codable {
         // Never serialize executable proposals, snapshots or undo handles.
-        enum CodingKeys: CodingKey { case id, draft, turns, style }
+        enum CodingKeys: CodingKey { case id, draft, turns }
         var id = UUID()
         var draft = ""
         var turns: [ChatTurn] = []
-        var style = ChatRequest.ReplyStyle.balanced
         var result: (kind: String, text: String)?
         var review: AssistantUpdate?
         var excluded = Set<String>()
@@ -78,7 +77,9 @@ struct AssistantView: View {
     @State private var confirmingDelete = false
     @State private var message = ""
     @State private var searchingStock = false
-    @State private var replyStyle = ChatRequest.ReplyStyle.balanced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var chatMotion: Bool { !reduceMotion && !voiceOver }
     @State private var animatedTurn: Int?
     @State private var history: [ChatTurn] = []
     @State private var replyTask: Task<AssistantPlan, Error>?
@@ -131,7 +132,7 @@ struct AssistantView: View {
     private var hasConversation: Bool { !history.isEmpty || !message.isEmpty }
 
     private var currentChat: Conversation {
-        Conversation(id: conversationID, draft: pendingQuestion ?? message, turns: history, style: replyStyle,
+        Conversation(id: conversationID, draft: pendingQuestion ?? message, turns: history,
                      result: output, review: update, excluded: skipped, applied: saved)
     }
 
@@ -191,7 +192,6 @@ struct AssistantView: View {
         message = next.draft
         animatedTurn = nil
         history = next.turns
-        replyStyle = next.style
         output = next.result
         update = next.review
         skipped = next.excluded
@@ -256,7 +256,6 @@ struct AssistantView: View {
                 .onAppear { restoreChats() }
                 .onDisappear { persistChats() }
                 .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
-                .onChange(of: replyStyle) { persistChats() }
                 .task(id: message) {
                     guard mode == .ask, restored, pendingQuestion == nil else { return }
                     do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -265,16 +264,20 @@ struct AssistantView: View {
                 #if IPHONE_PREVIEW
                 .task {
                     if archiveCheck { await verifySavedChats(); return }
+                    let args = ProcessInfo.processInfo.arguments
+                    if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
+                        await captureBubbleMotion()
+                        return
+                    }
                     guard let chatCheck else { return }
                     restoreChats()
                     history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
                     message = "What about tomatoes?"
-                    replyStyle = .brief
                     openChat(Conversation())
                     guard history.isEmpty, message.isEmpty, let first = otherChats.first else { chatCheck(false); return }
                     message = "Second draft"
                     openChat(first)
-                    guard history.first?.answer == "6 eggs.", replyStyle == .brief,
+                    guard history.first?.answer == "6 eggs.",
                           message == "What about tomatoes?" else { chatCheck(false); return }
                     openChat(Conversation(), discardCurrent: true)
                     try? await Task.sleep(for: .milliseconds(650))
@@ -308,6 +311,32 @@ struct AssistantView: View {
     }
 
     #if IPHONE_PREVIEW
+    // Offline fixture in the in-memory screen check. No chat requests or live profile edits.
+    private func captureBubbleMotion() async {
+        do {
+            history = [ChatTurn(question: "Eggs?", answer: "Six.")]
+            message = "What can I make with eggs and the vegetables in my fridge?"
+            try await Task.sleep(for: .milliseconds(650))
+            try LiveMistralCheck.capture("draft")
+            let question = message
+            pendingQuestion = question
+            message = ""
+            activity = .reply
+            for (name, delay) in [("sending", 95), ("rising", 130), ("waiting", 520)] {
+                try await Task.sleep(for: .milliseconds(delay))
+                try LiveMistralCheck.capture(name)
+            }
+            animatedTurn = history.count
+            history.append(ChatTurn(question: question, answer: "Try a **vegetable omelet**. Soften the vegetables in a pan, add the beaten eggs and cook until set."))
+            pendingQuestion = nil
+            activity = nil
+            try await Task.sleep(for: .milliseconds(260))
+            try LiveMistralCheck.capture("arriving")
+            try await Task.sleep(for: .milliseconds(850))
+            try LiveMistralCheck.capture("settled")
+        } catch { return }
+    }
+
     // Uses only the isolated temporary store selected by -uiTesting -archiveCheck.
     private func verifySavedChats() async {
         restoreChats()
@@ -535,10 +564,12 @@ struct AssistantView: View {
         .id(conversationID)
         .scrollPosition($chatPosition)
         .onChange(of: pendingQuestion) {
-            if pendingQuestion == nil, update != nil, !saved {
-                chatPosition.scrollTo(id: "review", anchor: .top)
-            } else {
-                chatPosition.scrollTo(edge: .bottom)
+            withAnimation(chatMotion ? .smooth(duration: 0.32) : nil) {
+                if pendingQuestion == nil, update != nil, !saved {
+                    chatPosition.scrollTo(id: "review", anchor: .top)
+                } else {
+                    chatPosition.scrollTo(edge: .bottom)
+                }
             }
         }
         .onChange(of: typing) { if typing { chatPosition.scrollTo(edge: .bottom) } }
@@ -555,15 +586,6 @@ struct AssistantView: View {
     private var composer: some View {
         let tooLong = message.utf16.count > 1000
         return VStack(alignment: .trailing, spacing: 8) {
-            if chatting && !isWorking {
-                Picker("Reply style", selection: $replyStyle) {
-                    ForEach(ChatRequest.ReplyStyle.allCases, id: \.self) { style in
-                        Text(style.rawValue.capitalized).tag(style)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("chatStyle")
-            }
             if tooLong {
                 KitAlert(message: "Use 1,000 characters or fewer.")
             }
@@ -596,6 +618,9 @@ struct AssistantView: View {
                     FridgeIcon(.kitArrowUpLg, size: 24)
                 }
                 .buttonStyle(KitButtonStyle(variant: .solid, uniform: true, loading: isWorking))
+                .phaseAnimator([1.0, 0.78, 1.08], trigger: pendingQuestion != nil && chatMotion) { button, scale in
+                    button.scaleEffect(scale)
+                } animation: { _ in .spring(duration: 0.16, bounce: 0.15) }
                 .accessibilityLabel(isWorking ? "Sending" : "Send")
                 .accessibilityIdentifier("sendChat")
                 .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || tooLong)
@@ -812,7 +837,7 @@ struct AssistantView: View {
                 plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent, checkFridge: true)
             } else {
                 let input = ChatRequest(message: question, history: history, user: profile, inventory: original.map(\.food),
-                                        expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy, replyStyle: replyStyle)
+                                        expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy)
                 let task = Task { try await APIClient.shared.chat(input, consent: consent) }
                 replyTask = task
                 defer { replyTask = nil }

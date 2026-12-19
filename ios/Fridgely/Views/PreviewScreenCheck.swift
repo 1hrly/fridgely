@@ -197,6 +197,10 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-chatMotionCheck") {
+                current = "Chat"
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("-layoutCheck") {
                 context.insert(sliderItem)
                 try await captureTransitions(in: folder)

@@ -14,47 +14,57 @@ struct ChatTranscript: View {
         if history.isEmpty && pending == nil {
             welcome
         }
-        ForEach(history.indices, id: \.self) { index in
-            let turn = history[index]
-            question(turn.question)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 4) {
-                    FridgeMark(image: .fridgeAssistant).frame(width: 36, height: 36)
-                    Text("Wherearound AI").font(FridgeType.label).minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                    KitCopyButton(text: turn.answer)
-                    ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
-                }
-                ChatReply(text: turn.answer, animate: index == animatedTurn)
-                    .accessibilityIdentifier("chatReply-\(index)")
-                if let outcome = turn.outcome {
-                    Text(status(outcome))
-                        .kitBadge(outcome == .applied || outcome == .partial ? .discovery : .secondary)
-                        .padding(.top, 6)
+        // Keep the outgoing bubble mounted when its request becomes a completed turn.
+        ForEach(0..<(history.count + (pending == nil ? 0 : 1)), id: \.self) { index in
+            let turn = history.indices.contains(index) ? history[index] : nil
+            VStack(alignment: .leading, spacing: DS.inset) {
+                question(turn?.question ?? pending ?? "")
+                    .modifier(BubbleEntrance(enabled: turn == nil, outgoing: true))
+                if let turn {
+                    reply(turn, at: index)
+                } else {
+                    thinking
                 }
             }
-            .padding(.horizontal, DS.screenPadding)
-            .padding(.top, 6)
-            .padding(.bottom, 16)
-            .foregroundStyle(Palette.ink)
-            .softSurface()
-            .modifier(BubbleEntrance(enabled: index == animatedTurn, outgoing: false))
         }
-        if let pending {
-            question(pending)
-                .modifier(BubbleEntrance(enabled: true, outgoing: true))
-            HStack(spacing: 10) {
-                FridgeMark(image: .fridgeThinking, looping: true).frame(width: 48, height: 48)
-                KitLoading(label: "Thinking", kind: .reply)
-                    .accessibilityIdentifier("chatGenerating")
-                Button("Stop", action: stop)
-                    .buttonStyle(KitButtonStyle(variant: .ghost))
-                    .accessibilityLabel("Stop reply")
+    }
+
+    private func reply(_ turn: ChatTurn, at index: Int) -> some View {
+        VStack(alignment: .leading, spacing: DS.small) {
+            HStack(spacing: DS.small) {
+                FridgeMark(image: .fridgeAssistant).frame(width: 32, height: 32)
+                Text("Wherearound AI").font(FridgeType.label)
+                KitCopyButton(text: turn.answer)
+                ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
             }
-            .padding(10)
-            .softSurface()
-            .modifier(BubbleEntrance(enabled: true, outgoing: false, delay: 0.16))
+            ChatReply(text: turn.answer, animate: index == animatedTurn)
+                .accessibilityIdentifier("chatReply-\(index)")
+                .padding(.horizontal, DS.itemSpacing)
+                .padding(.vertical, DS.inset)
+                .softSurface()
+                .padding(.trailing, 32)
+            if let outcome = turn.outcome {
+                Text(status(outcome))
+                    .kitBadge(outcome == .applied || outcome == .partial ? .discovery : .secondary)
+            }
         }
+        .foregroundStyle(Palette.ink)
+        .modifier(BubbleEntrance(enabled: index == animatedTurn, outgoing: false))
+    }
+
+    private var thinking: some View {
+        HStack(spacing: DS.inset) {
+            FridgeMark(image: .fridgeThinking, looping: true).frame(width: 36, height: 36)
+            KitLoading(label: "Thinking", kind: .reply)
+                .accessibilityIdentifier("chatGenerating")
+            Button("Stop", action: stop)
+                .buttonStyle(KitButtonStyle(variant: .ghost))
+                .accessibilityLabel("Stop reply")
+        }
+        .padding(.horizontal, DS.inset)
+        .padding(.vertical, DS.small)
+        .softSurface()
+        .modifier(BubbleEntrance(enabled: true, outgoing: false, delay: 0.12))
     }
 
     private var welcome: some View {
@@ -82,9 +92,11 @@ struct ChatTranscript: View {
         Text(text)
             .lineSpacing(3)
             .textSelection(.enabled)
-            .padding(14)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, DS.itemSpacing)
+            .padding(.vertical, DS.inset)
             .foregroundStyle(Palette.ink)
-            .background(Palette.lilac, in: RoundedRectangle(cornerRadius: KitToken.radius3XL))
+            .softSurface(fill: Palette.lilac)
             .padding(.leading, 32)
             .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -110,12 +122,12 @@ private struct BubbleEntrance: ViewModifier {
     func body(content: Content) -> some View {
         let visible = arrived || !enabled || reduceMotion || voiceOver
         content
-            .scaleEffect(visible ? 1 : outgoing ? 0.92 : 0.8, anchor: outgoing ? .bottomTrailing : .topLeading)
+            .scaleEffect(visible ? 1 : outgoing ? 0.72 : 0.88, anchor: outgoing ? .bottomTrailing : .topLeading)
             .opacity(visible ? 1 : 0)
-            .offset(y: visible ? 0 : outgoing ? 42 : 14)
+            .offset(x: visible ? 0 : outgoing ? 12 : -12, y: visible ? 0 : outgoing ? 64 : 12)
             .onAppear {
                 guard !visible else { return }
-                withAnimation(.spring(duration: 0.46, bounce: 0.22).delay(delay)) { arrived = true }
+                withAnimation(.spring(duration: 0.5, bounce: 0.18).delay(delay)) { arrived = true }
             }
     }
 }
@@ -135,9 +147,10 @@ private struct ChatReply: View {
                     LinearGradient(stops: [
                         .init(color: .black, location: 0.8),
                         .init(color: .clear, location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
-                    .frame(height: size.size.height * 1.25)
-                    .offset(y: !animate || shown || reduceMotion || voiceOver ? 0 : -size.size.height * 1.25)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .frame(width: size.size.width * 1.25, height: size.size.height * 1.25)
+                    .offset(x: !animate || shown || reduceMotion || voiceOver ? 0 : -size.size.width * 1.25,
+                            y: !animate || shown || reduceMotion || voiceOver ? 0 : -size.size.height * 1.25)
                 }
             }
             .onAppear {
