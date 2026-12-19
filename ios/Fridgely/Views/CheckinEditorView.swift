@@ -5,35 +5,26 @@ struct CheckinEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                DaylightScene(hour: checkinHour)
-                    .frame(maxWidth: 420, maxHeight: 152)
-                    .padding(.horizontal)
-                Picker("Check-in time", selection: $checkinHour) {
-                    ForEach(0..<24, id: \.self) { Text(UserProfile.label(forHour: $0)).tag($0) }
-                }
-                .pickerStyle(.wheel)
-                .frame(height: 164)
-                .clipped()
+        VStack(spacing: 0) {
+            CheckinTimePicker(checkinHour: $checkinHour, title: "Daily check-in")
+                .padding(.top, 48)
+            Button {
+                Haptics.confirm()
+                dismiss()
+            } label: {
+                Text("Done").frame(maxWidth: .infinity, minHeight: 32)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .fridgeBackground()
-            .fridgeNavigationTitle(Text("Daily check-in"))
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        Haptics.confirm()
-                        dismiss()
-                    }
-                }
-            }
+            .buttonStyle(PrimaryActionStyle())
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
         }
-        .presentationDetents([.height(380)])
+        .foregroundStyle(Palette.ink)
+        .background { DaylightScene(hour: checkinHour) }
     }
 }
 
-#Preview(traits: .fixedLayout(width: 390, height: 380)) {
+#Preview {
     @Previewable @State var hour = 18
     CheckinEditorView(checkinHour: $hour)
 }

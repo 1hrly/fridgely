@@ -1,31 +1,54 @@
 import SwiftUI
 
-struct OnboardingCheckinView: View {
+struct CheckinTimePicker: View {
     @Binding var checkinHour: Int
+    let title: LocalizedStringKey
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OnboardingPage(
-            title: "Pick your check-in time",
-            message: "When do you usually look in the fridge to plan your next meal?",
-            artHeight: 155
-        ) {
-            DaylightScene(hour: checkinHour)
-        } accessory: {
-            VStack(spacing: 8) {
-                Picker("Check-in time", selection: $checkinHour) {
-                    ForEach(0..<24, id: \.self) { Text(UserProfile.label(forHour: $0)).tag($0) }
+        GeometryReader { proxy in
+            let scene = CheckinLandscape(hour: checkinHour)
+            let size = min(proxy.size.width * 0.68, proxy.size.height * 0.42)
+            ScrollView {
+                VStack(spacing: 0) {
+                    GroceryArt(mascot: scene.mascot)
+                        .frame(width: size, height: size)
+                        .offset(x: (0.5 - scene.sunPosition) * size * 0.27)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
+                    VStack(spacing: 10) {
+                        Text(title)
+                            .fridgeHeading()
+                            .accessibilityAddTraits(.isHeader)
+                        Text("When do you usually look in the fridge to plan your next meal?")
+                            .font(FridgeType.body)
+                            .foregroundStyle(Palette.muted)
+                            .lineSpacing(4)
+                            .frame(maxWidth: 330)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+                    Spacer(minLength: 8)
+                    Picker("Check-in time", selection: $checkinHour) {
+                        ForEach(0..<24, id: \.self) { hour in
+                            Text(UserProfile.label(forHour: hour)).font(FridgeType.heading).tag(hour)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(height: min(182, max(134, proxy.size.height * 0.26)))
+                    .clipped()
+                    Spacer(minLength: 12)
+                    ViewThatFits(in: .horizontal) {
+                        HStack { presets }
+                        VStack { presets }
+                    }
                 }
-                .pickerStyle(.wheel)
-                .frame(height: 144)
-                .clipped()
-                ViewThatFits(in: .horizontal) {
-                    HStack { presets }
-                    VStack { presets }
-                }
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-            .padding(14)
-            .softSurface()
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -49,55 +72,101 @@ struct OnboardingCheckinView: View {
     }
 }
 
+private struct CheckinLandscape {
+    let mascot: ImageResource
+    let sky: Color
+    let horizon: Color
+    let sunPosition: CGFloat
+    let night: Bool
+
+    init(hour: Int) {
+        night = !(6...18).contains(hour)
+        sunPosition = night ? 0.85 : CGFloat(hour - 6) / 12
+        switch hour {
+        case 6...9:
+            mascot = .fridgeMorning
+            sky = Color(light: 0xD5ECEE, dark: 0x203948)
+            horizon = Color(light: 0xFFF0D4, dark: 0x86655A)
+        case 10...15:
+            mascot = .fridgeNoon
+            sky = Color(light: 0xC6E6FA, dark: 0x1B374E)
+            horizon = Color(light: 0xE8FBFF, dark: 0x4F8696)
+        case 16...18:
+            mascot = .fridgeEvening
+            sky = Color(light: 0xF1DEDF, dark: 0x3F303F)
+            horizon = Color(light: 0xFFE2C3, dark: 0x9D605B)
+        default:
+            mascot = .fridgeNight
+            sky = Color(light: 0xCAD8F0, dark: 0x131F3B)
+            horizon = Color(light: 0x9EB4D7, dark: 0x3C527C)
+        }
+    }
+}
+
+// Lives behind the page chrome, not in the picker's padded scroll content.
 struct DaylightScene: View {
     let hour: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var night: Bool { !(6...18).contains(hour) }
-    private var scene: (sky: [Color], mascot: ImageResource) {
-        switch hour {
-        case 6...9: ([Color(hex: 0xCFEAF0), Color(hex: 0xFFF1D7)], .fridgeMorning)
-        case 10...15: ([Color(hex: 0xBADFF4), Color(hex: 0xE9F8F6)], .fridgeNoon)
-        case 16...18: ([Color(hex: 0xEFD9D9), Color(hex: 0xFFEAD5)], .fridgeEvening)
-        default: ([Color(hex: 0x516D92), Color(hex: 0x99B5CC)], .fridgeNight)
-        }
-    }
-
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let progress = night ? 0.65 : Double(hour - 6) / 12
+            let scene = CheckinLandscape(hour: hour)
+            let width = geo.size.width
+            let height = geo.size.height
+            let progress = scene.sunPosition
+            let hill = scene.night ? Color(light: 0x9AB6CE, dark: 0x344866) : Color(light: 0xA9DACC, dark: 0x275456)
             ZStack {
-                LinearGradient(colors: scene.sky, startPoint: .top, endPoint: .bottom)
-                Image(systemName: night ? "moon.stars.fill" : "circle.fill")
-                    .font(.system(size: h * 0.32))
-                    .foregroundStyle(night ? .white : Color(hex: 0xFFFBEB))
-                    .shadow(color: .white.opacity(0.7), radius: 14)
-                    .position(x: w * (0.18 + progress * 0.64), y: h * (0.55 - sin(progress * .pi) * 0.24))
-                Group {
-                    Image(systemName: night ? "sparkles" : "cloud.fill")
-                        .position(x: w * 0.17, y: h * 0.2)
-                    Image(systemName: night ? "sparkles" : "cloud.fill")
-                        .position(x: w * 0.84, y: h * 0.28)
-                }
-                .font(.system(size: h * 0.17))
-                .foregroundStyle(.white.opacity(0.8))
-                Ellipse()
-                    .fill(night ? Color(hex: 0x628B9B) : Color(hex: 0xC1E5D6))
-                    .frame(width: w * 1.3, height: h * 0.9)
-                    .position(x: w * 0.88, y: h * 1.03)
-                Ellipse()
-                    .fill(night ? Color(hex: 0x42677D) : Color(hex: 0x9DD3C7))
-                    .frame(width: w * 1.4, height: h * 0.68)
-                    .position(x: w * 0.21, y: h * 0.99)
-                GroceryArt(mascot: scene.mascot)
-                    .frame(width: h, height: h * 0.94)
-                    .position(x: w * (progress < 0.5 ? 0.68 : 0.32), y: h * 0.52)
+                LinearGradient(colors: [scene.sky, scene.horizon], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4))
+                Image(systemName: scene.night ? "moon.fill" : "circle.fill")
+                    .font(.system(size: min(width * 0.19, height * 0.1)))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .white.opacity(0.65), radius: 28)
+                    .position(x: width * (0.14 + progress * 0.72), y: height * (0.29 - sin(progress * .pi) * 0.12))
+                Image(systemName: scene.night ? "sparkles" : "cloud.fill")
+                    .font(.system(size: scene.night ? 24 : 44))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .position(x: width * 0.1, y: height * 0.21)
+                Image(systemName: scene.night ? "sparkles" : "cloud.fill")
+                    .font(.system(size: scene.night ? 16 : 32))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .position(x: width * 0.88, y: height * 0.18)
+                Hills()
+                    .fill(hill.opacity(0.55))
+                Hills()
+                    .fill(LinearGradient(
+                        colors: [hill, Palette.surface, scene.night ? Palette.sky : Palette.mint],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .scaleEffect(x: -1, y: 1)
+                    .offset(y: height * 0.04)
+                LinearGradient(stops: [
+                    .init(color: Palette.surface.opacity(0), location: 0.33),
+                    .init(color: Palette.surface.opacity(0.89), location: 0.47),
+                    .init(color: Palette.surface.opacity(0.42), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: hour)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: hour)
         }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private struct Hills: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        return Path { path in
+            path.move(to: CGPoint(x: 0, y: h * 0.38))
+            path.addCurve(
+                to: CGPoint(x: w, y: h * 0.31),
+                control1: CGPoint(x: w * 0.44, y: h * 0.43),
+                control2: CGPoint(x: w * 0.63, y: h * 0.26)
+            )
+            path.addLine(to: CGPoint(x: w, y: h))
+            path.addLine(to: CGPoint(x: 0, y: h))
+            path.closeSubpath()
+        }
     }
 }
 

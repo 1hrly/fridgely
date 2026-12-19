@@ -94,7 +94,7 @@ struct DashboardView: View {
             .sheet(isPresented: $isShowingProfile) { ProfileView(profile: profile) }
             .sheet(isPresented: $isAdding) { ItemEditorView() }
             .sheet(item: $editing) { ItemEditorView(item: $0) }
-            .sheet(isPresented: $isEditingCheckin) { CheckinEditorView(checkinHour: $profile.checkinHour) }
+            .fullScreenCover(isPresented: $isEditingCheckin) { CheckinEditorView(checkinHour: $profile.checkinHour) }
             .sheet(item: $assistantMode) { mode in
                 AssistantView(profile: profile, mode: mode)
                     .presentationDetents([.medium, .large])

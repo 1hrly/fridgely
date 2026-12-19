@@ -154,6 +154,11 @@ extension View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(selected ? Palette.mint : Palette.ink.opacity(0.045), in: Capsule())
+            .overlay(alignment: .bottom) {
+                if selected {
+                    Circle().fill(Color.accentColor).frame(width: 4, height: 4).padding(.bottom, 4)
+                }
+            }
     }
 }
 

@@ -65,7 +65,14 @@ struct OnboardingView: View {
             }
         }
         .foregroundStyle(Palette.ink)
-        .fridgeBackground()
+        .font(FridgeType.body)
+        .background {
+            if step == .checkin {
+                DaylightScene(hour: checkinHour)
+            } else {
+                Palette.canvas.ignoresSafeArea()
+            }
+        }
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -218,7 +225,7 @@ struct OnboardingView: View {
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .checkin:
-            OnboardingCheckinView(checkinHour: $checkinHour)
+            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time")
         case .notifications:
             OnboardingNotificationsView(checkinHour: checkinHour)
         case .done:
