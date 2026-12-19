@@ -14,8 +14,8 @@ struct OnboardingWelcomeView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     let height = max(248, proxy.size.height * 0.57)
-                    let side = min(300, proxy.size.width, height - 32)
-                    let limit = max(0, (proxy.size.width - side * 0.84) / 2)
+                    let side = min(300, proxy.size.width * 0.74, height - 32)
+                    let limit = max(0, (proxy.size.width - side * 0.96) / 2)
                     hero
                         .frame(width: side, height: side)
                         .modifier(SkateArrival(travel: stage >= 3 ? ride * limit : -(proxy.size.width + side) / 2,
@@ -78,7 +78,7 @@ struct OnboardingWelcomeView: View {
         guard ride != position else { return }
         ride = position
         lastMove = .now
-        withAnimation(.easeOut(duration: 0.07)) {
+        withAnimation(speed * breeze < 0 ? nil : .easeOut(duration: 0.07)) {
             breeze = min(1, max(-1, speed / 400))
         }
     }
