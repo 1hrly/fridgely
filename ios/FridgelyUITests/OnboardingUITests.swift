@@ -532,6 +532,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Choose a photo"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
     func testScanMarkersReviewBeforeApplyingStock() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
