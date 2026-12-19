@@ -47,7 +47,11 @@ struct RecipeIdeasView: View {
                 HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(GroceryIcon.image(for: ingredient.name, category: edit.before?.food.category), size: 36)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(amount) \(ingredient.name)")
+                        GroceryLine {
+                            Text(ingredient.name).font(FridgeType.label)
+                        } amount: {
+                            Text(amount).font(FridgeType.label)
+                        }
                         if current?.batch != edit.before?.batch {
                             KitAlert(message: "Stock changed. Refresh recipes before cooking.", tone: .warning)
                         } else {

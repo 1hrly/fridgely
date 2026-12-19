@@ -12,6 +12,7 @@ struct PreviewScreenCheck: View {
     @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
                                               unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var sliderFraction = 1.0
+    @State private var keyboardTarget: CGFloat?
     @State private var showingInspector = false
     @State private var motionHour = 8
     @State private var current = "Preparing"
@@ -26,6 +27,9 @@ struct PreviewScreenCheck: View {
                 ShelfInspector(item: sliderItem, profile: profile, applied: { _ in }, checkFraction: sliderFraction)
                     .presentationDetents([.height(DS.inspectorHeight)])
                     .allowsHitTesting(false)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                keyboardTarget = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.minY
             }
             .task { await run() }
     }
@@ -144,13 +148,13 @@ struct PreviewScreenCheck: View {
             return nil
         }
         guard let bar = searchBar(in: window) else { throw CocoaError(.fileNoSuchFile) }
-        var log = "sample,searchY,keyboardTop,focused\n"
+        var log = "sample,searchY,keyboardTargetY,focused\n"
         for i in 0..<26 {
             if i == 1 { bar.becomeFirstResponder() }
             if i == 14 { bar.resignFirstResponder() }
             try await Task.sleep(for: .milliseconds(55))
             let frame = bar.convert(bar.bounds, to: window)
-            let top = window.keyboardLayoutGuide.layoutFrame.minY
+            let top = keyboardTarget ?? window.bounds.maxY
             log += "\(i),\(frame.minY),\(top),\(bar.searchTextField.isFirstResponder)\n"
             try capture("Keyboard-\(i)")
         }
@@ -159,12 +163,12 @@ struct PreviewScreenCheck: View {
         try await Task.sleep(for: .milliseconds(400))
         showingInspector = true
         try await Task.sleep(for: .milliseconds(800))
-        for value in [100, 99, 50, 10, 9, 1, 0, 9, 10, 99, 100] {
+        for (index, value) in [100, 99, 50, 10, 9, 1, 0, 9, 10, 99, 100].enumerated() {
             sliderFraction = Double(value) / 100
             try await Task.sleep(for: .milliseconds(80))
-            try capture("Moving-\(value)")
+            try capture("Moving-\(index)-\(value)")
             try await Task.sleep(for: .milliseconds(350))
-            try capture("Slider-\(value)")
+            try capture("Slider-\(index)-\(value)")
         }
         showingInspector = false
         try await Task.sleep(for: .milliseconds(600))
@@ -190,7 +194,7 @@ struct PreviewScreenCheck: View {
             }
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
-                ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile"] : tour + screens
+                ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
             for name in checks {
                 current = name
                 try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))

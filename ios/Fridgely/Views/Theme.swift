@@ -174,6 +174,28 @@ extension View {
     }
 }
 
+/// Give changing amounts a stable trailing edge. Stack at accessibility sizes.
+struct GroceryLine<Details: View, Amount: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @ViewBuilder var details: () -> Details
+    @ViewBuilder var amount: () -> Amount
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.small))
+            : AnyLayout(HStackLayout(spacing: DS.inset))
+        layout {
+            details()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            amount()
+                .monospacedDigit()
+                .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+                .layoutPriority(1)
+        }
+    }
+}
+
 struct ItemRow: View {
     let item: FridgeItem
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -181,24 +203,13 @@ struct ItemRow: View {
     var body: some View {
         HStack(spacing: 10) {
             FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: 44)
-            Group {
-                if !typeSize.isAccessibilitySize {
-                    HStack {
-                        details
-                        Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: DS.small) { amount }
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(width: DS.amountWidth, alignment: .trailing)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: DS.small) {
-                        details
-                        amount
-                    }
-                }
+            GroceryLine {
+                details
+            } amount: {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: DS.small) { amount }
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : DS.amountWidth, alignment: .trailing)
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: DS.inventoryHeight)
         .contentShape(Rectangle())

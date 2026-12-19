@@ -305,6 +305,47 @@ struct ShelfInspector: View {
         return whole ? (amount * fraction).rounded() : amount * fraction
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private func actionRow(_ title: String, icon: ImageResource, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.itemSpacing) {
+                FridgeIcon(icon, size: 20).foregroundStyle(color)
+                Text(title).font(FridgeType.label).foregroundStyle(Palette.ink)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: DS.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(KitPressStyle())
+    }
+
+    private var stockActions: some View {
+        VStack(spacing: 0) {
+            if item.openedAt == nil {
+                actionRow("Mark opened", icon: .kitCheckCircle, color: Palette.blue) {
+                    guard KitchenStore.shared.perform(.open(item), in: context) else { failed = true; return }
+                    dismiss()
+                }
+                Divider()
+            }
+            actionRow(item.reserved ? "Release reservation" : "Save for tonight", icon: .kitClock, color: Palette.violetFill) {
+                guard KitchenStore.shared.perform(.reserve(item), in: context) else { failed = true; return }
+                dismiss()
+            }
+            Divider()
+            actionRow(item.frozenAt == nil ? "Move to freezer" : "Return to fridge", icon: .kitArrowRight, color: Palette.blue) {
+                guard KitchenStore.shared.perform(.move(item, item.frozenAt == nil ? .freezer : .fridge), in: context) else { failed = true; return }
+                Haptics.confirm()
+                dismiss()
+            }
+            .disabled(item.frozenAt == nil && item.freshness == .expired)
+            .opacity(item.frozenAt == nil && item.freshness == .expired ? 0.5 : 1)
+        }
+        .padding(.horizontal, DS.cardPadding)
+        .softSurface()
+    }
+
     var body: some View {
         ScrollView {
             if let original {
@@ -312,51 +353,45 @@ struct ShelfInspector: View {
                 let amount = food.quantity ?? 1
                 let whole = AssistantFood.isCount(food.unit) && amount.rounded() == amount
                 let left = remaining(food)
-                VStack(spacing: DS.itemSpacing) {
-                    HStack(spacing: DS.itemSpacing) {
-                        ShelfArt(item: item, size: DS.rowHeight)
-                        VStack(alignment: .leading, spacing: DS.small) {
-                            Text(food.name).fridgeHeading(FridgeType.heading)
-                            Text(item.expiryLabel).foregroundStyle(item.freshness.color)
+                VStack(alignment: .leading, spacing: DS.sectionSpacing) {
+                    VStack(spacing: DS.itemSpacing) {
+                        GroceryLine {
+                            HStack(spacing: DS.inset) {
+                                ShelfArt(item: item, size: DS.rowHeight)
+                                VStack(alignment: .leading, spacing: DS.small) {
+                                    Text(food.name).fridgeHeading(FridgeType.heading)
+                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                    Text(item.expiryLabel).font(FridgeType.caption).foregroundStyle(item.freshness.color)
+                                }
+                            }
+                        } amount: {
+                            VStack(alignment: .trailing, spacing: DS.small) {
+                                Text([left.formatted(), food.unit, "left"].compactMap { $0 }.joined(separator: " "))
+                                    .font(FridgeType.heading).liveValue()
+                                    .animation(.snappy, value: left)
+                                Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
+                                    .liveValue().font(FridgeType.caption).foregroundStyle(Palette.muted)
+                            }
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                            .frame(width: typeSize.isAccessibilitySize ? nil : DS.amountWidth + DS.rowHeight, alignment: .trailing)
                         }
-                        .multilineTextAlignment(.leading)
+                        Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
+                            .kitSlider()
+                            .accessibilityLabel("Amount left")
+                            .onChange(of: left) { Haptics.tick() }
+                        HStack {
+                            Text("Empty")
+                            Spacer()
+                            Text("Current amount")
+                        }.font(FridgeType.caption)
                     }
-                    Text("\(left.formatted()) \(food.unit ?? "") left").font(FridgeType.heading).liveValue()
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                        .animation(.snappy, value: left)
-                    Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original").liveValue()
-                        .font(FridgeType.caption)
-                    Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
-                        .kitSlider()
-                        .accessibilityLabel("Amount left")
-                        .onChange(of: left) { Haptics.tick() }
-                    HStack {
-                        Text("Empty")
-                        Spacer()
-                        Text("Current amount")
-                    }.font(FridgeType.caption)
-                    if item.openedAt == nil {
-                        Button("Mark opened") {
-                            guard KitchenStore.shared.perform(.open(item), in: context) else { failed = true; return }
-                            dismiss()
-                        }.buttonStyle(KitButtonStyle(variant: .soft))
-                    }
+                    .padding(DS.cardPadding)
+                    .softSurface()
+                    stockActions
                     if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
-                    Button(item.reserved ? "Release reservation" : "Save for tonight") {
-                        guard KitchenStore.shared.perform(.reserve(item), in: context) else { failed = true; return }
-                        dismiss()
-                    }.buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
-                    Button(item.frozenAt == nil ? "Move to freezer" : "Return to fridge") {
-                        guard KitchenStore.shared.perform(.move(item, item.frozenAt == nil ? .freezer : .fridge), in: context) else { failed = true; return }
-                        Haptics.confirm()
-                        dismiss()
-                    }.buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
-                        .disabled(item.frozenAt == nil && item.freshness == .expired)
                     ClaimControl(item: item)
                     FreshnessNotice()
                 }
-                .multilineTextAlignment(.center)
                 .padding(DS.screenPadding)
             }
         }

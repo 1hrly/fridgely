@@ -649,15 +649,20 @@ struct AssistantView: View {
                             FridgeIcon(GroceryIcon.image(for: food?.name ?? "", category: food?.category), size: 32)
                             VStack(alignment: .leading, spacing: 3) {
                                 let prefix = !saved && scanPreview != nil && edit.bounds != nil ? "\(index + 1). " : ""
-                                Text(prefix + (food?.name ?? "")).font(FridgeType.label)
-                                Text(detail(edit)).font(FridgeType.detail).foregroundStyle(Palette.muted)
+                                GroceryLine {
+                                    Text(prefix + (food?.name ?? "")).font(FridgeType.label)
+                                } amount: {
+                                    Text(changeLabel(edit)).font(FridgeType.detail)
+                                }
+                                if let date = dateLabel(edit) {
+                                    Text(date).font(FridgeType.caption).foregroundStyle(Palette.muted)
+                                }
                             }
-                            Spacer()
                             if !saved {
                                 KitCheckbox(checked: !skipped.contains(edit.id))
                             }
                         }
-                        .padding(14)
+                        .padding(DS.cardPadding)
                         .foregroundStyle(Palette.ink)
                         .softSurface()
                     }
@@ -726,13 +731,21 @@ struct AssistantView: View {
         .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
     }
 
-    private func detail(_ edit: AssistantUpdate.Edit) -> String {
+    private func changeLabel(_ edit: AssistantUpdate.Edit) -> String {
         guard let after = edit.after else { return "Remove from fridge" }
         let amount = after.food.amount
-        let change = edit.before.map { "\($0.food.amount.isEmpty ? "1" : $0.food.amount) to \(amount.isEmpty ? "1" : amount)" } ?? "Add \(amount)"
+        return edit.before.map { "\($0.food.amount.isEmpty ? "1" : $0.food.amount) to \(amount.isEmpty ? "1" : amount)" } ?? "Add \(amount.isEmpty ? "1" : amount)"
+    }
+
+    private func dateLabel(_ edit: AssistantUpdate.Edit) -> String? {
+        guard let after = edit.after else { return nil }
         let date = after.expiresAt?.formatted(date: .abbreviated, time: .omitted)
         let prefix = after.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
-        return change + (date.map { " - \(prefix) \($0)" } ?? " - No expiry date")
+        return date.map { "\(prefix) \($0)" } ?? "No expiry date"
+    }
+
+    private func detail(_ edit: AssistantUpdate.Edit) -> String {
+        [changeLabel(edit), dateLabel(edit)].compactMap { $0 }.joined(separator: " - ")
     }
 
     #if !IPHONE_PREVIEW

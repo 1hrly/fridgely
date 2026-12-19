@@ -22,7 +22,7 @@ nonisolated enum DS {
     static let scanPhotoHeight: CGFloat = 160
     static let scanMascotHeight: CGFloat = 120
     static let scanMessageHeight: CGFloat = 144
-    static let inspectorHeight: CGFloat = 560
+    static let inspectorHeight: CGFloat = 720
     static let cardRadius: CGFloat = 20
     static let innerRadius: CGFloat = 12
     static let pillRadius: CGFloat = 999

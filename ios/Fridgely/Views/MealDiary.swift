@@ -105,16 +105,15 @@ struct PlateReview: View {
                             if !excluded.insert(position).inserted { excluded.remove(position) }
                             Haptics.tick()
                         } label: {
-                            HStack {
-                                KitCheckbox(checked: enabled)
-                                VStack(alignment: .leading, spacing: 3) {
+                            GroceryLine {
+                                HStack(spacing: DS.inset) {
+                                    KitCheckbox(checked: enabled)
                                     Text(match.name).font(FridgeType.label)
-                                    Text("Have \(food.amount.isEmpty ? "1" : food.amount)").font(FridgeType.detail)
                                 }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
+                            } amount: {
+                                Text("Have \(food.amount.isEmpty ? "1" : food.amount)").font(FridgeType.detail)
                             }
-                            .frame(minHeight: 44)
+                            .frame(minHeight: DS.rowHeight)
                         }
                         .accessibilityAddTraits(enabled ? .isSelected : [])
                         if enabled {
@@ -127,7 +126,8 @@ struct PlateReview: View {
                             }.kitInput(invalid: amount(at: position) == nil)
                             if let used = amount(at: position) {
                                 let remaining = Decimal(food.quantity ?? 1) - Decimal(used)
-                                Text("\(remaining.formatted()) \(match.unit) left").font(FridgeType.caption)
+                                Text("\(remaining.formatted()) \(match.unit) left").font(FridgeType.caption).liveValue()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
                             } else {
                                 KitAlert(message: "Enter an available amount in the original unit.")
                             }
