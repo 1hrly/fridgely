@@ -150,6 +150,7 @@ struct OnboardingView: View {
                 KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
                     .accessibilityHidden(true)
                 Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
+                    .contentTransition(.numericText())
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -167,10 +168,11 @@ struct OnboardingView: View {
         VStack(spacing: 10) {
             Button(action: advance) {
                 HStack(spacing: 10) {
-                    Text(primaryTitle)
-                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight).id(step)
+                    Text(primaryTitle).contentTransition(.identity)
+                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight)
                 }
                 .frame(maxWidth: .infinity, minHeight: 32)
+                .animation(nil, value: primaryTitle)
             }
             .buttonStyle(KitButtonStyle(loading: isRequesting))
             .disabled(!canAdvance)

@@ -79,6 +79,7 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
     let title: String
     var hideTitle = false
     var ownsScrollView = false
+    var pageOffset: CGFloat = 0
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
@@ -87,7 +88,7 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
         VStack(spacing: 0) {
             AppScreenHeader(title: title, hideTitle: hideTitle, leading: leading, trailing: trailing)
             if ownsScrollView {
-                content()
+                content().offset(x: pageOffset)
             } else {
                 ScrollView {
                     VStack(spacing: DS.sectionSpacing, content: content)
@@ -96,6 +97,7 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
                         .padding(.bottom, DS.sectionSpacing)
                 }
                 .scrollBounceBehavior(.always, axes: .vertical)
+                .offset(x: pageOffset)
             }
         }
         .toolbar(.hidden, for: .navigationBar)

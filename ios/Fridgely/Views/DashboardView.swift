@@ -79,7 +79,8 @@ struct DashboardView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 ZStack {
-                    AppScreenShell(title: screenTitle, hideTitle: catchVisible, ownsScrollView: section == .list) {
+                    AppScreenShell(title: screenTitle, hideTitle: catchVisible, ownsScrollView: section == .list,
+                                   pageOffset: pageOffset) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
                         Button { isShowingProfile = true } label: {
@@ -101,7 +102,8 @@ struct DashboardView: View {
                     .allowsHitTesting(!asking)
                     .accessibilityHidden(asking)
                     if openedChat {
-                        AssistantView(profile: profile, mode: .ask, closeChat: { requestPage(section) }, chatActive: asking)
+                        AssistantView(profile: profile, mode: .ask, closeChat: { requestPage(section) },
+                                      chatActive: asking, pageOffset: pageOffset)
                             .transformPreference(MascotBounds.self) { $0 = nil }
                             .opacity(asking ? 1 : 0)
                             .allowsHitTesting(asking)
@@ -109,7 +111,6 @@ struct DashboardView: View {
                     }
                 }
                 .opacity(pageOpacity)
-                .offset(x: pageOffset)
                 .task(id: pageRequest) {
                     if let pageRequest { await changePage(pageRequest) }
                 }

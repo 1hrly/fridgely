@@ -38,6 +38,7 @@ struct AssistantView: View {
     let mode: Mode
     var closeChat: (() -> Void)? = nil
     var chatActive = true
+    var pageOffset: CGFloat = 0
     var mood: Craving?
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
@@ -280,6 +281,7 @@ struct AssistantView: View {
                         }
                     }
                     content.scrollDismissesKeyboard(.interactively)
+                        .offset(x: pageOffset)
                 }
                 .toolbar(.hidden, for: .navigationBar)
                 .onChange(of: chatActive) {
