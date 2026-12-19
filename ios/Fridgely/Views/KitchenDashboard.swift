@@ -11,36 +11,6 @@ struct KitchenDashboard: View {
         let kitchen = profile.kitchen
         let snapshot = KitchenStore.shared.snapshot
         let insights = KitchenInsights(kitchen: kitchen, memory: profile.memory, stock: items.map(\.food), rates: snapshot.rates)
-        if let trip = kitchen.trip, trip.end > .now {
-            VStack(alignment: .leading, spacing: DS.itemSpacing) {
-                NavigationLink {
-                    KitchenSettingsView(profile: profile)
-                } label: {
-                    HStack {
-                        Label(trip.away(on: .now) ? "Away until \(trip.end.formatted(date: .abbreviated, time: .omitted))" : "Clear the fridge", fridgeIcon: .kitCalendar)
-                        Spacer()
-                        FridgeIcon(.kitEdit)
-                    }
-                }
-                if !trip.away(on: .now) {
-                    Text("Due by your return on \(trip.end.formatted(date: .abbreviated, time: .omitted))").font(FridgeType.detail)
-                    if insights.rescue.isEmpty { Text("No upcoming dates to rescue.").font(FridgeType.detail) }
-                    ForEach(insights.rescue.indices, id: \.self) { index in
-                        let food = insights.rescue[index]
-                        HStack {
-                            FridgeIcon(GroceryIcon.image(for: food.name, category: food.category))
-                            Text(food.name)
-                            Spacer()
-                            Text(food.freezerCandidate ? "Use or freeze" : "Use first").foregroundStyle(Palette.cherry)
-                        }.font(FridgeType.detail)
-                    }
-                    if !insights.rescue.isEmpty {
-                        Text("Only freeze fresh food before its use-by date. Check the package first.").font(FridgeType.caption)
-                        Button("Find use-it-up recipes") { remix(nil) }.buttonStyle(KitButtonStyle())
-                    }
-                }
-            }.card()
-        }
         if items.contains(where: { $0.available }) {
             VStack(alignment: .leading, spacing: 10) {
                 ViewThatFits(in: .horizontal) {
@@ -317,5 +287,47 @@ struct SavedMealsView: View {
         }
         .fridgeNavigationTitle(Text("Saved recipes"))
         .fridgeBackground(framing: .list)
+    }
+}
+
+struct TripNotice: View {
+    let profile: UserProfile
+    let items: [FridgeItem]
+    let remix: (Craving?) -> Void
+
+    var body: some View {
+        let kitchen = profile.kitchen
+        let snapshot = KitchenStore.shared.snapshot
+        let insights = KitchenInsights(kitchen: kitchen, memory: profile.memory, stock: items.map(\.food), rates: snapshot.rates)
+        if let trip = kitchen.trip, trip.end > .now {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
+                NavigationLink {
+                    KitchenSettingsView(profile: profile)
+                } label: {
+                    HStack {
+                        Label(trip.away(on: .now) ? "Away until \(trip.end.formatted(date: .abbreviated, time: .omitted))" : "Clear the fridge", fridgeIcon: .kitCalendar)
+                        Spacer()
+                        FridgeIcon(.kitEdit)
+                    }
+                }
+                if !trip.away(on: .now) {
+                    Text("Due by your return on \(trip.end.formatted(date: .abbreviated, time: .omitted))").font(FridgeType.detail)
+                    if insights.rescue.isEmpty { Text("No upcoming dates to rescue.").font(FridgeType.detail) }
+                    ForEach(insights.rescue.indices, id: \.self) { index in
+                        let food = insights.rescue[index]
+                        HStack {
+                            FridgeIcon(GroceryIcon.image(for: food.name, category: food.category))
+                            Text(food.name)
+                            Spacer()
+                            Text(food.freezerCandidate ? "Use or freeze" : "Use first").foregroundStyle(Palette.cherry)
+                        }.font(FridgeType.detail)
+                    }
+                    if !insights.rescue.isEmpty {
+                        Text("Only freeze fresh food before its use-by date. Check the package first.").font(FridgeType.caption)
+                        Button("Find use-it-up recipes") { remix(nil) }.buttonStyle(KitButtonStyle())
+                    }
+                }
+            }.card()
+        }
     }
 }

@@ -57,7 +57,7 @@ struct PreviewScreenCheck: View {
             case "Motion":
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
-            case "Dashboard": DashboardView(profile: profile)
+            case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
                                   remindersEnabled: .constant(false), smartTiming: .constant(false), learnedTime: "6 PM")
@@ -196,7 +196,8 @@ struct PreviewScreenCheck: View {
     private func run() async {
         guard current == "Preparing" else { return }
         context.insert(profile)
-        context.insert(item)
+        let dashboardOnly = ProcessInfo.processInfo.arguments.contains("-dashboardCheck")
+        if !dashboardOnly { context.insert(item) }
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
@@ -221,7 +222,13 @@ struct PreviewScreenCheck: View {
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            for name in checks + iconChecks {
+            let sequence = dashboardOnly ? ["EmptyDashboard", "Dashboard"] : checks + iconChecks
+            for name in sequence {
+                if dashboardOnly && name == "Dashboard" {
+                    context.insert(item)
+                    try context.save()
+                    KitchenStore.shared.refresh(in: context)
+                }
                 if name.hasPrefix("Icons-"), let offset = Int(name.dropFirst(6)) {
                     iconPage = Array(samples.dropFirst(offset).prefix(48))
                     current = "Icons"

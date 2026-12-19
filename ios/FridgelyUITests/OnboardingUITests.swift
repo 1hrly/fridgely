@@ -2,6 +2,20 @@ import XCTest
 
 final class OnboardingUITests: XCTestCase {
     @MainActor
+    private func openTool(_ name: String, in app: XCUIApplication) {
+        let tools = app.buttons["moreTools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 5))
+        if !app.buttons[name].exists {
+            if !tools.isHittable { app.swipeUp() }
+            tools.tap()
+        }
+        let button = app.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !button.isHittable { app.swipeUp() }
+        button.tap()
+    }
+
+    @MainActor
     private func snapshot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
@@ -86,7 +100,7 @@ final class OnboardingUITests: XCTestCase {
             app.buttons["Tossed"].tap()
             XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
         }
-        app.buttons["groceryList"].tap()
+        openTool("groceryList", in: app)
         XCTAssertTrue(app.staticTexts["Tossed 2 times. Try frozen portions."].waitForExistence(timeout: 5))
     }
 
@@ -162,10 +176,11 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Hi, Rahul"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dashboardGuide"].waitForExistence(timeout: 5))
-        let expiryStatus = app.otherElements["expiryStatus"]
-        XCTAssertTrue(expiryStatus.waitForExistence(timeout: 5))
-        let emptyFrame = expiryStatus.frame
-        XCTAssertEqual(emptyFrame.height, 96, accuracy: 0.5)
+        XCTAssertTrue(app.staticTexts["Add your first grocery"].exists)
+        XCTAssertFalse(app.otherElements["expiryStatus"].exists)
+        XCTAssertFalse(app.buttons["mealDiary"].exists)
+        XCTAssertTrue(app.buttons["moreTools"].exists)
+        XCTAssertTrue(app.buttons["Add item"].isHittable)
         let addFrame = app.buttons["Add item"].frame
         XCTAssertEqual(addFrame.height, 54, accuracy: 0.5)
         snapshot("dashboard-empty")
@@ -177,8 +192,8 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["fridgeSummary"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["fridgeSummary"].label.contains("1"))
-        XCTAssertEqual(expiryStatus.frame, emptyFrame)
-        XCTAssertEqual(app.buttons["Add item"].frame, addFrame)
+        XCTAssertFalse(app.staticTexts["Add your first grocery"].exists)
+        XCTAssertTrue(app.buttons["findRecipes"].exists)
         snapshot("dashboard-one-item")
 
         app.buttons["fridgeSummary"].tap()
@@ -190,7 +205,7 @@ final class OnboardingUITests: XCTestCase {
         snapshot("inventory-after-used")
         app.navigationBars.buttons.firstMatch.tap()
 
-        app.buttons["checkinCard"].tap()
+        openTool("checkinCard", in: app)
         XCTAssertTrue(app.staticTexts["Daily check-in"].waitForExistence(timeout: 5))
         let done = app.buttons["saveCheckin"]
         XCTAssertTrue(done.isHittable)
@@ -213,7 +228,8 @@ final class OnboardingUITests: XCTestCase {
 
         let demo = app.buttons["demoScan"]
         XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        let summary = app.buttons["fridgeSummary"]
+        let summary = app.staticTexts["Add your first grocery"]
+        XCTAssertTrue(summary.exists)
         let original = summary.label
         demo.tap()
 
@@ -471,7 +487,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(first.exists)
         snapshot("chat-follow-up")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
+        XCTAssertTrue(app.staticTexts["Add your first grocery"].waitForExistence(timeout: 5))
         ask.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertTrue(first.waitForExistence(timeout: 5))
@@ -501,7 +517,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Crisp tomato salad"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
+        XCTAssertTrue(app.staticTexts["Add your first grocery"].waitForExistence(timeout: 5))
         addEggs(2, in: app)
         scan.tap()
         allowAI(in: app)
@@ -586,9 +602,7 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "-testProfile"]
         app.launch()
         addEggs(4, in: app)
-        let list = app.buttons["groceryList"]
-        if !list.isHittable { app.swipeUp() }
-        list.tap()
+        openTool("groceryList", in: app)
         let check = app.buttons["storeCheck"]
         XCTAssertTrue(check.waitForExistence(timeout: 5))
         check.tap()
@@ -700,7 +714,7 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
         addEggs(3, in: app)
         for undo in [true, false] {
-            app.buttons["snapPlate"].tap()
+            openTool("snapPlate", in: app)
             if undo { allowAI(in: app) }
             let log = app.buttons["logPlate"]
             XCTAssertTrue(log.waitForExistence(timeout: 5))
@@ -712,7 +726,7 @@ final class OnboardingUITests: XCTestCase {
             app.buttons["Done"].tap()
             let count = undo ? "3 items" : "1 item"
             XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, \(count)", timeout: 5))
-            app.buttons["mealDiary"].tap()
+            openTool("mealDiary", in: app)
             let title = undo ? "No plates logged on this day. Use Snap plate to add a meal." : "Omelet"
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
             app.navigationBars.buttons.firstMatch.tap()
@@ -742,7 +756,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Done"].tap()
         let summary = app.buttons["fridgeSummary"]
         XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
-        app.buttons["snapPlate"].tap()
+        openTool("snapPlate", in: app)
         let log = app.buttons["logPlate"]
         XCTAssertTrue(log.waitForExistence(timeout: 5))
         if !log.isHittable { app.swipeUp() }
