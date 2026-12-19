@@ -2,14 +2,17 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    init(hex: UInt32) {
+    nonisolated init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
-    init(light: UInt32, dark: UInt32) {
+    nonisolated init(light: UInt32, dark: UInt32) {
         let day = UIColor(Color(hex: light))
         let night = UIColor(Color(hex: dark))
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
+        // SwiftUI can resolve this provider on its background rendering thread.
+        self.init(uiColor: UIColor { @Sendable traits in
+            traits.userInterfaceStyle == .dark ? night : day
+        })
     }
 }
 
