@@ -253,7 +253,7 @@ struct PreviewScreenCheck: View {
                 }
                 let delays: [Int]
                 if welcomeOnly {
-                    delays = [260, 430, 330, 180, 420, 480, 820, 860, 1560, 65, 125, 260]
+                    delays = [260, 430, 330, 180, 420, 480, 820, 860, 1560, 78, 78, 180, 480, 65, 125, 260]
                 } else if name == "welcome" {
                     delays = [5500]
                 } else if name.hasSuffix("Catch") {
@@ -262,8 +262,8 @@ struct PreviewScreenCheck: View {
                     delays = [name == "Demo" ? 3000 : 850]
                 }
                 for (index, delay) in delays.enumerated() {
-                    if welcomeOnly && index == 9 {
-                        NotificationCenter.default.post(name: InteractionCheck.press, object: "Start")
+                    if welcomeOnly, let action = [9: "Left", 10: "Right", 11: "Release", 13: "Start"][index] {
+                        NotificationCenter.default.post(name: InteractionCheck.press, object: action)
                     }
                     try await Task.sleep(for: .milliseconds(delay))
                     guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
