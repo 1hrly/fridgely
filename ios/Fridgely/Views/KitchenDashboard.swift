@@ -10,7 +10,6 @@ struct KitchenDashboard: View {
     var body: some View {
         let kitchen = profile.kitchen
         let snapshot = KitchenStore.shared.snapshot
-        let insights = KitchenInsights(kitchen: kitchen, memory: profile.memory, stock: items.map(\.food), rates: snapshot.rates)
         if items.contains(where: { $0.available }) {
             VStack(alignment: .leading, spacing: 10) {
                 ViewThatFits(in: .horizontal) {
@@ -30,34 +29,6 @@ struct KitchenDashboard: View {
                 .scrollIndicators(.hidden)
             }
         }
-        NavigationLink {
-            GroceryListView(profile: profile)
-        } label: {
-            HStack(spacing: DS.itemSpacing) {
-                if !items.isEmpty {
-                    VStack(spacing: 0) {
-                        Text("\(insights.score)").liveValue().frame(minWidth: DS.amountWidth).fridgeHeading(FridgeType.title, color: Palette.blue)
-                        Text("of 100").font(FridgeType.caption)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Fridge score \(insights.score) out of 100")
-                } else { FridgeIcon(.iconBasket, size: 44) }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Grocery list").font(FridgeType.label)
-                    if !snapshot.groceries.isEmpty {
-                        Text("\(KitchenStore.shared.groceries(for: profile).count) on your list").font(FridgeType.detail)
-                    }
-                    if let waste = insights.waste.first {
-                        Text("\(waste.name): \(waste.reason)").font(FridgeType.detail)
-                    } else {
-                        Text(items.isEmpty ? "Plan your next shop" : "\(kitchen.goal.rawValue) · \(insights.summary)").font(FridgeType.detail)
-                    }
-                }
-                Spacer(minLength: 0)
-                FridgeIcon(.kitChevronRight, size: 16)
-            }
-            .card(fill: Palette.sky)
-        }.buttonStyle(.plain).accessibilityIdentifier("groceryList")
         if snapshot.pool.calories > 0 || snapshot.rescued > 0 || snapshot.wasted > 0 || !snapshot.rescueIds.isEmpty {
             KitchenTotals(snapshot: snapshot, kitchen: kitchen, items: items, saved: profile.memory.bookmarks)
         }
@@ -147,7 +118,7 @@ private struct KitchenTotals: View {
 struct GroceryListView: View {
     let profile: UserProfile
     @Query(sort: \FridgeItem.name) private var items: [FridgeItem]
-    @State private var input = ""
+    @Binding var input: String
 
     var body: some View {
         let kitchen = profile.kitchen

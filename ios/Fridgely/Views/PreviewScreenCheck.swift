@@ -65,6 +65,9 @@ struct PreviewScreenCheck: View {
             // Pick produce artwork, then show it where the initials used to be.
             case "Avatar": AvatarPicker(profile: profile).onAppear { profile.avatarIcon = "Pomegranate" }
             case "AvatarProfile": ProfileView(profile: profile)
+            case "ListTab": DashboardView(profile: profile, section: .list)
+            case "ScanTab": DashboardView(profile: profile, section: .scan)
+            case "MealsTab": DashboardView(profile: profile, section: .meals)
             case "AvatarDashboard": DashboardView(profile: profile)
             case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
             case "Inventory": NavigationStack { InventoryView() }
@@ -92,7 +95,7 @@ struct PreviewScreenCheck: View {
                 ]), original: [.init(item)], thumbnail: nil, recentlyCooked: [],
                             confirm: { _, _ in }, retake: {}, errorMessage: nil)
             case "Saved": NavigationStack { SavedMealsView(profile: profile) }
-            case "Shopping": NavigationStack { GroceryListView(profile: profile) }
+            case "Shopping": NavigationStack { GroceryListView(profile: profile, input: .constant("")) }
             case "Store": StoreCheckView(profile: profile)
             case "Sample": SampleFridgeView(profile: nil)
             case "Demo": DemoScanView()
@@ -222,7 +225,7 @@ struct PreviewScreenCheck: View {
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            let sequence = dashboardOnly ? ["EmptyDashboard", "Dashboard"] : checks + iconChecks
+            let sequence = dashboardOnly ? ["EmptyDashboard", "Dashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
