@@ -133,6 +133,6 @@ struct WelcomeLettering: View {
         case ".": stroke((9, 60), (9, 68))
         default: break
         }
-        return (advance, outline, pen)
+        return (CGFloat(advance), outline, pen)
     }
 }
