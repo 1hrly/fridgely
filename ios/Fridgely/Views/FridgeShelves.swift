@@ -316,6 +316,7 @@ struct ShelfInspector: View {
                     Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
                         .font(FridgeType.caption)
                     Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
+                        .kitSlider()
                         .accessibilityLabel("Amount left")
                         .onChange(of: left) { Haptics.tick() }
                     HStack {

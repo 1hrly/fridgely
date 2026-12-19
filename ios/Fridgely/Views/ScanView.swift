@@ -27,7 +27,7 @@ struct ScanView: View {
                 KitAlert(message: "Choose a single photo instead or add groceries by hand.", tone: .info,
                          title: authorization == .denied ? "Camera is off" : "Camera unavailable")
                 if authorization == .denied {
-                    Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+                    Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!).kitTextLink()
                 }
             } else {
                 Text(plate ? "Snap your plate" : "Scan your fridge").fridgeHeading()

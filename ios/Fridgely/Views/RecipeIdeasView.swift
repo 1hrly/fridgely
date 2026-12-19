@@ -28,7 +28,7 @@ struct RecipeIdeasView: View {
         }
         if recovery { Label("Protein picks first after today's workout", fridgeIcon: .kitSparkles) }
         if let weather {
-            Link("\(weather.capitalized) today · Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+            Link("\(weather.capitalized) today · Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!).kitTextLink()
                 .font(FridgeType.detail)
         }
         if !profile.kitchen.avoid.isEmpty {

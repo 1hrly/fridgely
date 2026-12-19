@@ -25,8 +25,8 @@ struct HouseholdView: View {
                     Text("Only your nickname, shared list, claims and shopping status go to your household. Your fridge, photos, personal list and health data stay separate.")
                     if sharing.signedIn { setup }
                     else {
-                        Link("Terms of Use (EULA)", destination: FridgelyLinks.terms)
-                        Link("Privacy Policy", destination: FridgelyLinks.privacy)
+                        Link("Terms of Use (EULA)", destination: FridgelyLinks.terms).kitTextLink()
+                        Link("Privacy Policy", destination: FridgelyLinks.privacy).kitTextLink()
                         Toggle("I accept the Terms of Use and kitchen rules: no abuse, threats, harassment or objectionable content.", isOn: $acceptedTerms)
                             .tint(Palette.violetFill)
                         SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
@@ -41,7 +41,7 @@ struct HouseholdView: View {
                     }
                 }
             }
-            Link("Contact Support", destination: FridgelyLinks.support)
+            Link("Contact Support", destination: FridgelyLinks.support).kitTextLink()
         }
         .disabled(sharing.busy)
         .safeAreaInset(edge: .bottom) {

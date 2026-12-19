@@ -33,7 +33,7 @@ struct AccountView: View {
         List {
             Section {
                 Text("Your local fridge works without an account. Use the same Apple Account you used for the assistant or Shared kitchen to delete your Fridgely account.")
-                Link("Privacy Policy", destination: FridgelyLinks.privacy)
+                Link("Privacy Policy", destination: FridgelyLinks.privacy).kitTextLink()
             }
             Section("Inventory sync") {
                 Text("Optional: sync this fridge and its stock history with Cloudflare, including names, quantities, dates, zones and use or waste. Photos, diary and reservations stay on this iPhone.")
@@ -84,7 +84,7 @@ struct AccountView: View {
                 }
                 if let failure { KitAlert(message: failure) }
             }
-            Link("Contact Support", destination: FridgelyLinks.support)
+            Link("Contact Support", destination: FridgelyLinks.support).kitTextLink()
         }
         .fridgeBackground(hour: 12, framing: .list)
         .fridgeNavigationTitle(Text("Account"))

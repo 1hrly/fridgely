@@ -357,8 +357,8 @@ struct AssistantView: View {
                 } label: {
                     FridgeIcon(.kitArrowUpLg, size: 24)
                 }
-                .buttonStyle(KitButtonStyle(variant: .solid, uniform: true))
-                .accessibilityLabel("Send")
+                .buttonStyle(KitButtonStyle(variant: .solid, uniform: true, loading: isWorking))
+                .accessibilityLabel(isWorking ? "Sending" : "Send")
                 .accessibilityIdentifier("sendChat")
                 .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || tooLong)
             }
@@ -624,13 +624,14 @@ struct AssistantView: View {
                        in: 5...30, step: 1, onEditingChanged: { editing in
                     if !editing { Task { await loadRecipes() } }
                 })
+                .kitSlider()
                 .accessibilityLabel("Maximum cooking time")
                 .onChange(of: maxMinutes) { Haptics.tick() }
                 Picker("Focus", selection: $focus) {
                     Text("Usual").tag(nil as String?)
                     Text("More protein").tag("More protein" as String?)
                     Text("Lighter").tag("Lighter" as String?)
-                }.pickerStyle(.menu)
+                }.kitSelectControl()
                     .onChange(of: focus) { Task { await loadRecipes() } }
                 Button("Reset remix") {
                     swaps.removeAll()

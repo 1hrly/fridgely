@@ -90,10 +90,8 @@ struct KitchenSettingsView: View {
                 TextField("Your name (optional)", text: $name)
                     .kitInput()
                 KitchenPreferences(kitchen: $kitchen)
-                Picker("Skill", selection: $kitchen.confident) {
-                    Text("Beginner").tag(false)
-                    Text("Confident").tag(true)
-                }
+                KitRadioGroup(title: "Skill", selection: $kitchen.confident,
+                              options: [("Beginner", false), ("Confident", true)])
             }
             Section {
                 FoodListField(title: "Allergies or exclusions", values: $kitchen.avoid)
@@ -128,7 +126,7 @@ struct KitchenSettingsView: View {
             Section {
                 Picker("Freshness", selection: $kitchen.freshness) {
                     ForEach(FreshnessMode.allCases, id: \.self) { Text($0.rawValue) }
-                }
+                }.kitSelectControl()
                 Toggle("Learn my check-in time", isOn: $kitchen.smartTiming)
                 Toggle("Include recipe ideas", isOn: $kitchen.recipeAlerts)
             } header: {
@@ -140,7 +138,7 @@ struct KitchenSettingsView: View {
             #if !IPHONE_PREVIEW
             Section {
                 TextField("City for weather (optional)", text: $kitchen.weatherCity).kitInput()
-                Link("Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                Link("Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!).kitTextLink()
                 // Swift 6.3 crashes during code generation with a direct method reference here.
                 Toggle("Apple Health workouts", isOn: Binding(get: { kitchen.useWorkouts }, set: { enableHealth($0) }))
                     .disabled(authorizing)
