@@ -55,7 +55,10 @@ struct AssistantView: View {
     @State private var adding = false
     @State private var activity: Activity?
     @State private var message = ""
+    @State private var searchingStock = false
+    @State private var replyStyle = ChatRequest.ReplyStyle.balanced
     @State private var history: [ChatTurn] = []
+    @State private var replyTask: Task<AssistantPlan, Error>?
     @State private var pendingQuestion: String?
     @State private var requestingChatAccess = false
     @State private var chatPosition = ScrollPosition(edge: .top)
@@ -105,7 +108,11 @@ struct AssistantView: View {
                 .fridgeNavigationTitle(Text(title))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        if let recipe = recipes?.first?.recipe {
+                        if chatting && !requestingChatAccess {
+                            Button { searchingStock = true } label: { FridgeIcon(.kitSearch) }
+                                .accessibilityLabel("Search fridge")
+                                .accessibilityIdentifier("chatSearch")
+                        } else if let recipe = recipes?.first?.recipe {
                             ReportMenu(recipe: recipe).id(recipe.key)
                         } else if let output, !chatting {
                             ReportMenu(kind: output.kind, content: output.text)
@@ -116,6 +123,9 @@ struct AssistantView: View {
                     }
                 }
                 .interactiveDismissDisabled(isWorking)
+                .sheet(isPresented: $searchingStock) {
+                    ChatStockSearch(items: chatStock)
+                }
                 .sheet(isPresented: $adding) { ItemEditorView() }
                 .sheet(isPresented: $photoOptions, onDismiss: { signedIn = APIClient.hasAssistantSession }) {
                     AssistantView(profile: profile, mode: .scan)
@@ -291,7 +301,9 @@ struct AssistantView: View {
     private var chat: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text)
+                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text) {
+                    replyTask?.cancel()
+                }
                 if let update, !isWorking {
                     changes(update).id("review")
                 }
@@ -321,6 +333,15 @@ struct AssistantView: View {
     private var composer: some View {
         let tooLong = message.utf16.count > 1000
         return VStack(alignment: .trailing, spacing: 8) {
+            if chatting && !isWorking {
+                Picker("Reply style", selection: $replyStyle) {
+                    ForEach(ChatRequest.ReplyStyle.allCases, id: \.self) { style in
+                        Text(style.rawValue.capitalized).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("chatStyle")
+            }
             if tooLong {
                 KitAlert(message: "Use 1,000 characters or fewer.")
             }
@@ -423,6 +444,12 @@ struct AssistantView: View {
                     .disabled(saved)
                 }
             }
+            if let settings = batch.settings {
+                Text("My kitchen").font(FridgeType.label)
+                ForEach(settings.summary, id: \.self) { line in
+                    Text(verbatim: line)
+                }
+            }
             if batch.newHour != batch.oldHour {
                 Label("Daily check-in: \(UserProfile.label(forHour: batch.newHour))", fridgeIcon: .kitClock)
             }
@@ -454,7 +481,7 @@ struct AssistantView: View {
                 Text("Apply changes").frame(maxWidth: .infinity)
             }
             .buttonStyle(KitButtonStyle())
-            .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour)
+            .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour && batch.settings == nil)
         }
         .padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial)
     }
@@ -505,6 +532,10 @@ struct AssistantView: View {
         }
     }
 
+    private var chatStock: [FridgeItem] {
+        items.filter { $0.frozenAt == nil && !$0.reserved && $0.claimedBy == nil }
+    }
+
     private func ask(photo: Data? = nil) async {
         guard !isWorking else { return }
         typing = false
@@ -526,9 +557,10 @@ struct AssistantView: View {
             if errorMessage != nil, let pendingQuestion { message = pendingQuestion }
             pendingQuestion = nil
         }
-        let stock = items.filter { $0.frozenAt == nil && (photo != nil || (!$0.reserved && $0.claimedBy == nil)) }
+        let stock = photo == nil ? chatStock : items.filter { $0.frozenAt == nil }
         let original = stock.map(AssistantUpdate.Snapshot.init)
         let hour = profile.checkinHour
+        let kitchen = profile.kitchen
         do {
             let consent = try AIConsent(profile)
             let plan: AssistantPlan
@@ -536,11 +568,25 @@ struct AssistantView: View {
                 plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent)
             } else {
                 let input = ChatRequest(message: question, history: history, user: profile, inventory: original.map(\.food),
-                                        expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy)
-                plan = try await APIClient.shared.chat(input, consent: consent)
+                                        expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy, replyStyle: replyStyle)
+                let task = Task { try await APIClient.shared.chat(input, consent: consent) }
+                replyTask = task
+                defer { replyTask = nil }
+                do {
+                    plan = try await task.value
+                } catch {
+                    guard task.isCancelled else { throw error }
+                    message = question
+                    return
+                }
+                if task.isCancelled {
+                    message = question
+                    return
+                }
             }
             guard !needsConsent else { throw APIError.permissionRequired }
-            let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: profile.kitchen.smartTiming,
+            let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: kitchen.smartTiming,
+                                            kitchen: photo == nil ? kitchen : nil,
                                             source: photo == nil ? .manualScrub : .scanIn)
             skipped.removeAll()
             saved = false
@@ -555,7 +601,7 @@ struct AssistantView: View {
                 let name = edit.after?.food.name ?? edit.before?.food.name ?? ""
                 return "\(name): \(detail(edit))"
             }
-            output = (photo == nil ? "answer" : "scan", ([plan.message] + details).joined(separator: "\n"))
+            output = (photo == nil ? "answer" : "scan", ([plan.message] + details + (batch.settings?.summary ?? [])).joined(separator: "\n"))
         } catch APIError.unauthorized {
             KeychainStore.set(nil, for: APIClient.assistantKey)
             signedIn = false

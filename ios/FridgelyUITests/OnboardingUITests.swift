@@ -374,6 +374,49 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatReviewsKitchenAndGroceriesTogether() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_CHAT"] = """
+        [{"message":"Review milk and your kitchen settings.","checkinHour":19,
+          "changes":[{"index":-1,"item":{"name":"Milk","quantity":1}}],
+          "kitchenEdits":{"people":4,"addEquipment":["Oven"],"addPantry":["Oil"],"addAvoid":["Walnuts"]}}]
+        """
+        app.launch()
+        let ask = app.buttons["askFridgely"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 8))
+        ask.tap()
+        let composer = app.descendants(matching: .any)["chatMessage"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
+        composer.typeText("Forgot milk. Save cooking for four, oven, oil, avoid walnuts and check in at 7pm.")
+        app.buttons["sendChat"].tap()
+        allowAI(in: app)
+        let apply = app.buttons["Apply changes"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cooking for 4"].exists)
+        XCTAssertTrue(app.staticTexts["Avoid: Walnuts"].exists)
+        func checkMilk(_ present: Bool) {
+            app.buttons["chatSearch"].tap()
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["Milk"].exists, present)
+            app.buttons["Done"].firstMatch.tap()
+        }
+        checkMilk(false)
+        apply.tap()
+        let undo = app.buttons["undoChanges"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        checkMilk(true)
+        if !undo.isHittable { app.swipeUp() }
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["Changes undone"].waitForExistence(timeout: 5))
+        checkMilk(false)
+        app.buttons["Done"].tap()
+        ask.tap()
+        XCTAssertTrue(app.staticTexts["Cooking for 1"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testChatOpensComposerAndKeepsFollowUpsThroughReview() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]

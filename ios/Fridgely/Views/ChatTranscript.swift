@@ -7,6 +7,7 @@ struct ChatTranscript: View {
     let history: [ChatTurn]
     let pending: String?
     let latestResult: String?
+    let stop: () -> Void
 
     var body: some View {
         if history.isEmpty && pending == nil {
@@ -23,7 +24,7 @@ struct ChatTranscript: View {
                     KitCopyButton(text: turn.answer)
                     ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
                 }
-                KitMarkdown(text: turn.answer)
+                ChatReply(text: turn.answer)
                     .accessibilityIdentifier("chatReply-\(index)")
                 if let outcome = turn.outcome {
                     Text(status(outcome))
@@ -43,6 +44,9 @@ struct ChatTranscript: View {
                 FridgeMark(image: .fridgeThinking, looping: true).frame(width: 48, height: 48)
                 KitLoading(label: "Thinking", kind: .reply)
                     .accessibilityIdentifier("chatGenerating")
+                Button("Stop", action: stop)
+                    .buttonStyle(KitButtonStyle(variant: .ghost))
+                    .accessibilityLabel("Stop reply")
             }
             .padding(10)
             .softSurface()
@@ -55,7 +59,7 @@ struct ChatTranscript: View {
         return VStack(spacing: 14) {
             FridgeMark(image: .fridgeAssistant).frame(height: 134)
             Text(name.map { "Hi, \($0)!" } ?? "Hi there!").fridgeHeading()
-            Text("What's on your mind? I'll use your kitchen settings and what's in your fridge to help.")
+            Text("Ask about dinner, log forgotten groceries or update your kitchen settings.")
                 .lineSpacing(4)
             FittingRow(spacing: 8) {
                 Text("Cooking for \(kitchen.people)").kitBadge(.discovery)
@@ -87,6 +91,76 @@ struct ChatTranscript: View {
         case .partial: "Selected changes applied"
         case .discarded: "Changes discarded"
         case .undone: "Changes undone"
+        }
+    }
+}
+
+// Reveal the checked answer without repeatedly parsing Markdown or shifting line breaks.
+private struct ChatReply: View {
+    let text: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var shown = false
+
+    var body: some View {
+        KitMarkdown(text: text)
+            .mask {
+                GeometryReader { size in
+                    LinearGradient(stops: [
+                        .init(color: .black, location: 0.8),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .frame(height: size.size.height * 1.25)
+                    .offset(y: shown || reduceMotion || voiceOver ? 0 : -size.size.height * 1.25)
+                }
+            }
+            .onAppear {
+                guard !shown else { return }
+                let duration = min(0.85, 0.24 + Double(text.count) * 0.0015)
+                withAnimation(reduceMotion || voiceOver ? nil : .easeOut(duration: duration)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+struct ChatStockSearch: View {
+    let items: [FridgeItem]
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let matches = items.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(matches) { item in
+                        VStack(alignment: .leading) {
+                            Text(verbatim: item.name).font(FridgeType.label)
+                            if let quantity = item.quantity {
+                                Text("\(quantity.formatted()) \(item.unit ?? "")")
+                            }
+                            Text(item.freshness.rawValue.capitalized)
+                                .foregroundStyle(item.freshness == .expired ? Palette.cherry : Palette.muted)
+                        }
+                    }
+                    if matches.isEmpty { Text("No matching groceries") }
+                } header: {
+                    Text("Groceries visible to chat")
+                } footer: {
+                    Text("Search stays on this phone. Frozen, reserved and claimed items are excluded.")
+                }
+            }
+            .font(FridgeType.body)
+            .scrollContentBackground(.hidden)
+            .fridgeBackground(hour: 15)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Grocery name")
+            .fridgeNavigationTitle(Text("Search fridge"))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }

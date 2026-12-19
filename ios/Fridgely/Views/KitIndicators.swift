@@ -90,7 +90,7 @@ struct KitLoading: View {
                 KitLoadingIndicator()
                 Text(label)
             case .reply:
-                Text(label)
+                KitShimmerText(label: label)
                 KitLoadingDots()
             case .generation:
                 KitShimmerText(label: label)

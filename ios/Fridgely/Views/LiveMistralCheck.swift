@@ -8,6 +8,8 @@ struct LiveMistralCheck: View {
     @Environment(\.modelContext) private var context
     @State private var lines: [String] = []
     @State private var running = "Starting"
+    @State private var sample: UserProfile?
+    @State private var turns: [ChatTurn] = []
     private let api = APIClient.shared
 
     var body: some View {
@@ -18,7 +20,27 @@ struct LiveMistralCheck: View {
                 Text(lines[i]).font(.footnote).foregroundStyle(lines[i].hasPrefix("FAIL") ? Color.red : Color.primary)
             }
             Text(running).bold()
-        }.padding().task { await run() }
+        }.padding().overlay {
+            if let sample {
+                VStack(alignment: .leading, spacing: 18) {
+                    ChatTranscript(profile: sample, history: turns,
+                                   pending: turns.isEmpty ? "How many eggs do I have?" : nil, latestResult: nil) {}
+                }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.surface)
+            }
+        }.task { await run() }
+    }
+
+    private func capture(_ name: String) throws {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { throw APIError.http(409) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "ChatCheck")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try image.pngData()?.write(to: folder.appending(path: name + ".png"), options: .atomic)
     }
 
     private func record(_ status: String) {
@@ -72,6 +94,37 @@ struct LiveMistralCheck: View {
             guard reply.message.contains("6") || reply.message.lowercased().contains("six") else { throw APIError.http(422) }
             return reply.message
         }
+        await check("Chat frames") {
+            guard !history.isEmpty else { throw APIError.http(422) }
+            sample = user
+            defer { sample = nil }
+            try await Task.sleep(for: .milliseconds(250))
+            try capture("thinking")
+            try await Task.sleep(for: .milliseconds(600))
+            try capture("dots")
+            turns = history
+            try await Task.sleep(for: .milliseconds(65))
+            try capture("early")
+            try await Task.sleep(for: .milliseconds(400))
+            try capture("reply")
+            return "captured"
+        }
+        await check("Forgotten grocery and settings") {
+            let prompt = "Forgot to add one carton of milk. Add it. Save my kitchen preferences: cook for 4, add oven, avoid walnuts, keep oil as a pantry staple, vegetarian diet. Change daily check-in to 7 pm."
+            let reply = try await api.chat(ChatRequest(message: prompt, history: [], user: user, inventory: stock, expired: [], energy: .automatic, replyStyle: .brief), consent: consent)
+            let before = user.kitchen
+            let batch = try AssistantUpdate(reply, original: original, hour: 18, kitchen: before)
+            guard batch.edits.first?.after?.food.name.lowercased().contains("milk") == true else { throw APIError.http(422) }
+            try KitchenStore.shared.dispatch(.review(batch), in: context)
+            let updated = user.kitchen
+            let hour = user.checkinHour
+            try KitchenStore.shared.dispatch(.review(batch, undo: true), in: context)
+            guard updated.people == 4, updated.diet == .vegetarian, updated.equipment.contains(.oven),
+                  updated.avoid.joined().lowercased().contains("walnut"), updated.pantry.joined().lowercased().contains("oil"),
+                  hour == 19, user.kitchen == before, user.checkinHour == 18,
+                  try context.fetchCount(FetchDescriptor<FridgeItem>()) == 3 else { throw APIError.http(422) }
+            return "milk, settings, hour and undo"
+        }
         await check("Follow-up and undo") {
             let reply = try await api.chat(ChatRequest(message: "I used two of those eggs. Update my fridge.", history: history, user: user, inventory: stock, expired: [], energy: .automatic), consent: consent)
             let batch = try AssistantUpdate(reply, original: original, hour: 18)
@@ -79,6 +132,24 @@ struct LiveMistralCheck: View {
             try review(batch)
             guard items[0].quantity == 6 else { throw APIError.http(422) }
             return "6 to 4 to 6"
+        }
+        await check("Correct, toss and date") {
+            let prompt = "Correct eggs to 5 pieces, I threw away 2 tomatoes, and the bread expires tomorrow. Update all three."
+            let reply = try await api.chat(ChatRequest(message: prompt, history: [], user: user, inventory: stock, expired: [], energy: .automatic), consent: consent)
+            let batch = try AssistantUpdate(reply, original: original, hour: 18)
+            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date.now)?.formatted(AssistantFood.dateFormat)
+            guard batch.edits.count == 3,
+                  batch.edits.contains(where: { $0.id == original[0].id && $0.after?.food.quantity == 5 }),
+                  batch.edits.contains(where: { $0.id == original[1].id && $0.after?.food.quantity == 4 && $0.activity.first?.kind == .toss }),
+                  batch.edits.contains(where: { $0.id == original[2].id && $0.after?.food.expiry == tomorrow }) else { throw APIError.http(422) }
+            try review(batch)
+            return "three changes and undo"
+        }
+        await check("One-off meal") {
+            let reply = try await api.chat(ChatRequest(message: "Suggest steps for cooking for four just tonight.", history: [], user: user, inventory: stock, expired: [], energy: .automatic, replyStyle: .steps), consent: consent)
+            guard try AssistantUpdate(reply, original: original, hour: 18, kitchen: user.kitchen).isEmpty,
+                  !reply.message.lowercased().contains("taylor") else { throw APIError.http(422) }
+            return "no saved changes or repeated name"
         }
         await check("Check-in") {
             let reply = try await api.chat(ChatRequest(message: "Change my daily check-in to 7 PM.", history: [], user: user, inventory: stock, expired: [], energy: .automatic), consent: consent)

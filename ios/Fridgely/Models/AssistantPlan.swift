@@ -53,6 +53,18 @@ nonisolated struct AssistantPlan: Decodable, Sendable {
     let message: String
     let changes: [Change]
     let checkinHour: Int?
+    var kitchenEdits: KitchenEdits? = nil
+
+    nonisolated struct KitchenEdits: Decodable, Sendable {
+        let people: Int?
+        let goal: KitchenGoal?
+        let diet: Diet?
+        let confident: Bool?
+        let freshness: FreshnessMode?
+        let addEquipment: [Appliance]
+        let addPantry: [String]
+        let addAvoid: [String]
+    }
 }
 
 nonisolated struct RecipeSuggestion: Codable, Sendable {

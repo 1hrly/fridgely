@@ -25,7 +25,7 @@ struct AIConsentView: View {
                 }.card()
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Messages and recipes", fridgeIcon: .kitBookOpen).cardCaption()
-                    Text("Chat shares your message, up to six recent exchanges, first name, age and gender if provided, check-in time and reminder settings.")
+                    Text("Chat shares your message, up to six recent exchanges, reply style, age and gender if provided, check-in time and reminder settings.")
                     Text("Chat and recipes use groceries, amounts, dates, servings, goals, diet, allergies and exclusions, equipment, pantry, cooking skill, tastes, usual portions and priority foods. Recipes can also use weather conditions.")
                 }.card()
                 Text("Workout data and voice commands stay on your iPhone. Turn off AI anytime in Profile. You can add groceries manually without sharing.")
