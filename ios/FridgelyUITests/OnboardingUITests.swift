@@ -413,7 +413,7 @@ final class OnboardingUITests: XCTestCase {
         checkMilk(false)
         app.buttons["Done"].tap()
         ask.tap()
-        XCTAssertTrue(app.staticTexts["Cooking for 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Changes undone"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -466,7 +466,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
         ask.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        XCTAssertFalse(first.exists)
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
     }
 
     @MainActor

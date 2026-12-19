@@ -1,7 +1,7 @@
 import Foundation
 
-nonisolated struct ChatTurn: Encodable, Sendable {
-    enum Outcome: String, Encodable, Sendable {
+nonisolated struct ChatTurn: Codable, Sendable {
+    enum Outcome: String, Codable, Sendable {
         case applied, partial, discarded, undone
     }
 
@@ -24,7 +24,7 @@ nonisolated struct ChatRequest: Encodable, Sendable {
         let kitchen: RecipeBrief
     }
 
-    enum ReplyStyle: String, Encodable, CaseIterable, Sendable {
+    enum ReplyStyle: String, Codable, CaseIterable, Sendable {
         case brief, balanced, steps
     }
 

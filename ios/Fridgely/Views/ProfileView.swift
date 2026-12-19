@@ -100,7 +100,7 @@ struct ProfileView: View {
                 Section {
                     Button("Delete Profile", role: .destructive) { isConfirmingReset = true }
                 } footer: {
-                    Text("Removes your profile, groceries, meal diary and saved meal photos from this iPhone and restarts setup.")
+                    Text("Removes your profile, saved chats, groceries, meal diary and saved meal photos from this iPhone and restarts setup.")
                     #if !IPHONE_PREVIEW
                     Text("This doesn't delete your online account. For both, choose Account > Delete Account.")
                     #endif

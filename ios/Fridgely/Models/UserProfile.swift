@@ -30,6 +30,7 @@ final class UserProfile {
     // Optional attributes keep existing profiles eligible for lightweight migration.
     private var kitchenData: Data?
     private var memoryData: Data?
+    @Attribute(.externalStorage) var chatArchive: Data?
 
     var kitchen: Kitchen {
         get { kitchenData.flatMap { try? JSONDecoder().decode(Kitchen.self, from: $0) } ?? Kitchen() }

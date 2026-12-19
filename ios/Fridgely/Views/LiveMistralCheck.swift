@@ -30,13 +30,13 @@ struct LiveMistralCheck: View {
             } else if let sample {
                 VStack(alignment: .leading, spacing: 18) {
                     ChatTranscript(profile: sample, history: turns,
-                                   pending: turns.isEmpty ? "How many eggs are in my fridge? Give the number in digits." : nil, latestResult: nil) {}
+                                   pending: turns.isEmpty ? "How many eggs are in my fridge? Give the number in digits." : nil, latestResult: nil, animatedTurn: 0) {}
                 }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.surface)
             }
         }.task { await run() }
     }
 
-    private func capture(_ name: String) throws {
+    static func capture(_ name: String) throws {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { throw APIError.http(409) }
         let format = UIGraphicsImageRendererFormat()
@@ -105,14 +105,14 @@ struct LiveMistralCheck: View {
             sample = user
             defer { sample = nil }
             try await Task.sleep(for: .milliseconds(250))
-            try capture("thinking")
+            try Self.capture("thinking")
             try await Task.sleep(for: .milliseconds(600))
-            try capture("dots")
+            try Self.capture("dots")
             turns = history
             try await Task.sleep(for: .milliseconds(65))
-            try capture("early")
-            try await Task.sleep(for: .milliseconds(400))
-            try capture("reply")
+            try Self.capture("early")
+            try await Task.sleep(for: .milliseconds(800))
+            try Self.capture("reply")
             return "captured"
         }
         await check("New, switch and delete chats") {
@@ -122,7 +122,7 @@ struct LiveMistralCheck: View {
             for _ in 0..<50 where chatsPassed == nil {
                 try await Task.sleep(for: .milliseconds(100))
             }
-            try capture("chats")
+            try Self.capture("chats")
             guard chatsPassed == true else { throw APIError.http(422) }
             return "draft and history isolated"
         }

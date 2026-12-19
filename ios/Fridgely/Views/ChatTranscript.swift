@@ -7,6 +7,7 @@ struct ChatTranscript: View {
     let history: [ChatTurn]
     let pending: String?
     let latestResult: String?
+    var animatedTurn: Int? = nil
     let stop: () -> Void
 
     var body: some View {
@@ -24,7 +25,7 @@ struct ChatTranscript: View {
                     KitCopyButton(text: turn.answer)
                     ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
                 }
-                ChatReply(text: turn.answer)
+                ChatReply(text: turn.answer, animate: index == animatedTurn)
                     .accessibilityIdentifier("chatReply-\(index)")
                 if let outcome = turn.outcome {
                     Text(status(outcome))
@@ -37,9 +38,11 @@ struct ChatTranscript: View {
             .padding(.bottom, 16)
             .foregroundStyle(Palette.ink)
             .softSurface()
+            .modifier(BubbleEntrance(enabled: index == animatedTurn, outgoing: false))
         }
         if let pending {
             question(pending)
+                .modifier(BubbleEntrance(enabled: true, outgoing: true))
             HStack(spacing: 10) {
                 FridgeMark(image: .fridgeThinking, looping: true).frame(width: 48, height: 48)
                 KitLoading(label: "Thinking", kind: .reply)
@@ -50,6 +53,7 @@ struct ChatTranscript: View {
             }
             .padding(10)
             .softSurface()
+            .modifier(BubbleEntrance(enabled: true, outgoing: false, delay: 0.16))
         }
     }
 
@@ -95,9 +99,31 @@ struct ChatTranscript: View {
     }
 }
 
+private struct BubbleEntrance: ViewModifier {
+    let enabled: Bool
+    let outgoing: Bool
+    var delay = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var arrived = false
+
+    func body(content: Content) -> some View {
+        let visible = arrived || !enabled || reduceMotion || voiceOver
+        content
+            .scaleEffect(visible ? 1 : outgoing ? 0.92 : 0.8, anchor: outgoing ? .bottomTrailing : .topLeading)
+            .opacity(visible ? 1 : 0)
+            .offset(y: visible ? 0 : outgoing ? 42 : 14)
+            .onAppear {
+                guard !visible else { return }
+                withAnimation(.spring(duration: 0.46, bounce: 0.22).delay(delay)) { arrived = true }
+            }
+    }
+}
+
 // Reveal the checked answer without repeatedly parsing Markdown or shifting line breaks.
 private struct ChatReply: View {
     let text: String
+    let animate: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var shown = false
@@ -111,13 +137,13 @@ private struct ChatReply: View {
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                     .frame(height: size.size.height * 1.25)
-                    .offset(y: shown || reduceMotion || voiceOver ? 0 : -size.size.height * 1.25)
+                    .offset(y: !animate || shown || reduceMotion || voiceOver ? 0 : -size.size.height * 1.25)
                 }
             }
             .onAppear {
-                guard !shown else { return }
-                let duration = min(0.85, 0.24 + Double(text.count) * 0.0015)
-                withAnimation(reduceMotion || voiceOver ? nil : .easeOut(duration: duration)) {
+                guard animate, !shown else { return }
+                let duration = min(1.45, 0.42 + Double(text.count) * 0.002)
+                withAnimation(reduceMotion || voiceOver ? nil : .easeInOut(duration: duration).delay(0.12)) {
                     shown = true
                 }
             }

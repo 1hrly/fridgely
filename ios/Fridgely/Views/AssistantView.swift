@@ -40,6 +40,7 @@ struct AssistantView: View {
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
     #if IPHONE_PREVIEW
+    var archiveCheck = false
     var chatCheck: ((Bool) -> Void)? = nil
     #endif
     @State private var maxMinutes: Int?
@@ -57,8 +58,10 @@ struct AssistantView: View {
     @State private var photoOptions = false
     @State private var adding = false
     @State private var activity: Activity?
-    private struct Conversation: Identifiable {
-        let id = UUID()
+    private struct Conversation: Identifiable, Codable {
+        // Never serialize executable proposals, snapshots or undo handles.
+        enum CodingKeys: CodingKey { case id, draft, turns, style }
+        var id = UUID()
         var draft = ""
         var turns: [ChatTurn] = []
         var style = ChatRequest.ReplyStyle.balanced
@@ -70,12 +73,16 @@ struct AssistantView: View {
         var title: String { String((turns.first?.question ?? draft).prefix(48)) }
     }
 
+    @Environment(\.scenePhase) private var chatPhase
+    @State private var restored = false
+    @State private var archiveFailure: String?
     @State private var otherChats: [Conversation] = []
     @State private var conversationID = UUID()
     @State private var confirmingDelete = false
     @State private var message = ""
     @State private var searchingStock = false
     @State private var replyStyle = ChatRequest.ReplyStyle.balanced
+    @State private var animatedTurn: Int?
     @State private var history: [ChatTurn] = []
     @State private var replyTask: Task<AssistantPlan, Error>?
     @State private var pendingQuestion: String?
@@ -121,15 +128,66 @@ struct AssistantView: View {
 
     private var hasConversation: Bool { !history.isEmpty || !message.isEmpty }
 
-    private func openChat(_ next: Conversation, discardCurrent: Bool = false) {
-        typing = false
-        if !discardCurrent && hasConversation {
-            otherChats.insert(Conversation(draft: message, turns: history, style: replyStyle,
-                                           result: output, review: update, excluded: skipped, applied: saved), at: 0)
+    private var currentChat: Conversation {
+        Conversation(id: conversationID, draft: pendingQuestion ?? message, turns: history, style: replyStyle,
+                     result: output, review: update, excluded: skipped, applied: saved)
+    }
+
+    private func restoreChats() {
+        guard mode == .ask, !restored else { return }
+        do {
+            if let data = profile.chatArchive {
+                let chats = try JSONDecoder().decode([Conversation].self, from: data)
+                otherChats = Array(chats.dropFirst())
+                if let active = chats.first { displayChat(active) }
+            }
+            restored = true
+        } catch {
+            archiveFailure = "Saved chats couldn't be opened. The original data has been kept."
         }
+    }
+
+    @discardableResult
+    private func persistChats() -> Bool {
+        guard mode == .ask, restored, profile.modelContext != nil else { return false }
+        let previous = profile.chatArchive
+        do {
+            var chats = [currentChat] + otherChats
+            for index in chats.indices where chats[index].review != nil && !chats[index].applied && chats[index].turns.last?.outcome == nil {
+                if let last = chats[index].turns.indices.last { chats[index].turns[last].outcome = .discarded }
+            }
+            let data = chats.count == 1 && !hasConversation && pendingQuestion == nil
+                ? nil : try JSONEncoder().encode(chats)
+            if previous != data {
+                profile.chatArchive = data
+                try context.save()
+            }
+            archiveFailure = nil
+            return true
+        } catch {
+            profile.chatArchive = previous
+            archiveFailure = "Couldn't save chats on this iPhone. Please try again."
+            return false
+        }
+    }
+
+    private func openChat(_ next: Conversation, discardCurrent: Bool = false) {
+        let previous = currentChat
+        let others = otherChats
+        if !discardCurrent && hasConversation { otherChats.insert(previous, at: 0) }
         otherChats.removeAll { $0.id == next.id }
+        displayChat(next)
+        if !persistChats() {
+            otherChats = others
+            displayChat(previous)
+        }
+    }
+
+    private func displayChat(_ next: Conversation) {
+        typing = false
         conversationID = next.id
         message = next.draft
+        animatedTurn = nil
         history = next.turns
         replyStyle = next.style
         output = next.result
@@ -153,7 +211,7 @@ struct AssistantView: View {
             }
             Button("Delete Chat", image: .kitTrash, role: .destructive) { confirmingDelete = true }
                 .disabled(!hasConversation)
-            Text("Chats clear when you close the assistant.")
+            Text("Chats are saved on this iPhone.")
         } label: {
             FridgeIcon(.kitDotsHorizontal)
         }
@@ -193,9 +251,20 @@ struct AssistantView: View {
                     }
                 }
                 .interactiveDismissDisabled(isWorking)
+                .onAppear { restoreChats() }
+                .onDisappear { persistChats() }
+                .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
+                .onChange(of: replyStyle) { persistChats() }
+                .task(id: message) {
+                    guard mode == .ask, restored, pendingQuestion == nil else { return }
+                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                    persistChats()
+                }
                 #if IPHONE_PREVIEW
                 .task {
+                    if archiveCheck { await verifySavedChats(); return }
                     guard let chatCheck else { return }
+                    restoreChats()
                     history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
                     message = "What about tomatoes?"
                     replyStyle = .brief
@@ -235,6 +304,60 @@ struct AssistantView: View {
                 }
         }
     }
+
+    #if IPHONE_PREVIEW
+    // Uses only the isolated temporary store selected by -uiTesting -archiveCheck.
+    private func verifySavedChats() async {
+        restoreChats()
+        let args = ProcessInfo.processInfo.arguments
+        let phase = args.contains("-seedChats") ? "seed" : args.contains("-deleteChat") ? "delete" : "verify"
+        let file = FileManager.default.temporaryDirectory.appending(path: phase + ".txt")
+        func finish(_ text: String) { try? text.write(to: file, atomically: true, encoding: .utf8) }
+        finish("Running")
+        if phase == "seed" {
+            try? await Task.sleep(for: .milliseconds(600))
+            for prompt in ["Suggest one quick breakfast with oats.", "A different one, please.", "How should I store a cut onion?"] {
+                message = prompt
+                let request = Task { await ask() }
+                if history.isEmpty {
+                    for (name, delay) in [("send", 85), ("pop", 150), ("working", 470)] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        try? LiveMistralCheck.capture(name)
+                    }
+                }
+                await request.value
+                guard errorMessage == nil, update == nil, history.last?.question == prompt else {
+                    finish("FAIL " + (errorMessage ?? "unexpected response")); return
+                }
+                try? await Task.sleep(for: .milliseconds(1450))
+            }
+            try? LiveMistralCheck.capture("thread")
+            let answers = history.map(\.answer)
+            guard Set(answers).count == 3 else { finish("FAIL duplicate"); return }
+            message = "Continue this conversation"
+            openChat(Conversation())
+            message = "Another draft"
+            guard persistChats() else { finish("FAIL save"); return }
+            finish("PASS " + answers.joined(separator: " | "))
+        } else if phase == "delete" {
+            guard message == "Another draft", let chat = otherChats.first, chat.turns.count == 3 else {
+                finish("FAIL restore"); return
+            }
+            openChat(chat)
+            guard message == "Continue this conversation", history.count == 3 else { finish("FAIL switch"); return }
+            message = "Which vegetable did I just ask about?"
+            await ask()
+            guard history.count == 4, history.last?.answer.lowercased().contains("onion") == true else {
+                finish("FAIL follow-up " + (errorMessage ?? history.last?.answer ?? "")); return
+            }
+            openChat(Conversation(), discardCurrent: true)
+            finish(history.isEmpty ? "PASS restored and continued, then deleted" : "FAIL deletion")
+        } else {
+            finish(history.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Another draft"
+                   ? "PASS deletion survived restart and other chat retained" : "FAIL restart")
+        }
+    }
+    #endif
 
     private func captured(_ image: UIImage) {
         guard let data = ImageCompressor.jpeg(from: image) else {
@@ -388,7 +511,8 @@ struct AssistantView: View {
     private var chat: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text) {
+                if let archiveFailure { KitAlert(message: archiveFailure) }
+                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text, animatedTurn: animatedTurn) {
                     replyTask?.cancel()
                 }
                 if let update, !isWorking {
@@ -637,6 +761,7 @@ struct AssistantView: View {
             }
             pendingQuestion = question
             message = ""
+            persistChats()
             Haptics.tap()
         }
         activity = photo == nil ? .reply : .scan
@@ -644,6 +769,7 @@ struct AssistantView: View {
             activity = nil
             if errorMessage != nil, let pendingQuestion { message = pendingQuestion }
             pendingQuestion = nil
+            if photo == nil { persistChats() }
         }
         let stock = photo == nil ? chatStock : items.filter { $0.frozenAt == nil }
         let original = stock.map(AssistantUpdate.Snapshot.init)
@@ -681,6 +807,7 @@ struct AssistantView: View {
             update = batch.isEmpty ? nil : batch
             scanPreview = batch.isEmpty ? nil : photo.flatMap { UIImage(data: $0) }
             if photo == nil {
+                animatedTurn = history.count
                 history.append(ChatTurn(question: question, answer: plan.message))
             } else {
                 answer = batch.isEmpty ? plan.message : ""
@@ -865,6 +992,7 @@ struct AssistantView: View {
     private func recordOutcome(_ outcome: ChatTurn.Outcome) {
         guard let last = history.indices.last else { return }
         history[last].outcome = outcome
+        persistChats()
     }
 
     private func save(_ batch: AssistantUpdate, undo: Bool = false) {

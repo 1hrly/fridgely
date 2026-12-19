@@ -66,7 +66,7 @@ struct AccountView: View {
                 }
             }.disabled(verifying || working)
             Section {
-                Text("Deletion permanently removes your membership, shared posts, linked reports, cloud inventory and stored scans. It also clears this iPhone's profile, groceries, diary, meal photos and saved recipes. Other devices may still have local copies.")
+                Text("Deletion permanently removes your membership, shared posts, linked reports, cloud inventory and stored scans. It also clears this iPhone's profile, saved chats, groceries, diary, meal photos and saved recipes. Other devices may still have local copies.")
                 if working {
                     KitLoading(label: "Deleting account")
                 } else if verifying {
