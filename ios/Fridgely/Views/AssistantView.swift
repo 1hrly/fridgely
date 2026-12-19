@@ -111,6 +111,10 @@ struct AssistantView: View {
 
     private var canUseAssistant: Bool {
         guard !needsConsent else { return false }
+        #if IPHONE_PREVIEW
+        // Ordinary UI fixtures stay signed out. The explicit live check uses the existing paired session.
+        if archiveCheck { return KeychainStore.get(APIClient.assistantKey) != nil }
+        #endif
         #if DEBUG
         if mode == .ask, APIClient.chatFixture != nil { return true }
         if mode == .scan, APIClient.scanFixture != nil { return true }
