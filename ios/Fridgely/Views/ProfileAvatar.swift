@@ -89,6 +89,7 @@ struct AvatarPicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var photo: PhotosPickerItem?
+    @State private var picking = false
     @State private var loading = false
     @State private var failure: String?
 
@@ -99,7 +100,7 @@ struct AvatarPicker: View {
                     ProfileAvatar(profile: profile, size: 96)
                         .frame(maxWidth: .infinity)
                     VStack(spacing: DS.inset) {
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        Button { picking = true } label: {
                             Label("Choose photo", fridgeIcon: .kitImageSquarePictureLibrary)
                                 .frame(maxWidth: .infinity)
                         }
@@ -121,6 +122,7 @@ struct AvatarPicker: View {
             }
             .fridgeBackground()
             .fridgeNavigationTitle(Text("Profile picture"))
+            .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
