@@ -67,7 +67,8 @@ nonisolated struct KitchenInsights {
     let usualAmounts: [String: Double]
     let shoppingDay: String?
 
-    init(kitchen: Kitchen, memory: KitchenMemory, stock: [AssistantFood], now: Date = .now) {
+    init(kitchen: Kitchen, memory: KitchenMemory, stock: [AssistantFood], now: Date = .now,
+         rates: [String: Double] = [:]) {
         let calendar = Calendar.current
         let today = now.formatted(AssistantFood.dateFormat)
         let valid = stock.filter { ($0.expiry ?? today) >= today && kitchen.permits($0.name) }
@@ -114,6 +115,7 @@ nonisolated struct KitchenInsights {
         var suggestions = [Suggestion]()
         var suggested = Set(kitchen.pantry.map(\.foodKey) + memory.groceries.map(\.id))
         func suggest(_ name: String, _ reason: String) {
+            if let id = IngredientCatalog.standard.id(for: name), kitchen.staples?[id] != nil { return }
             guard kitchen.permits(name), suggested.insert(name.foodKey).inserted else { return }
             suggestions.append(Suggestion(name: name, reason: reason))
         }
@@ -129,11 +131,13 @@ nonisolated struct KitchenInsights {
             let food = last.food, key = food.name.foodKey
             let total = group.reduce(0.0) { $0 + ($1.food.quantity ?? 1) / $1.people } * people
             let days = max(1, (calendar.dateComponents([.day], from: first.date, to: now).day ?? 0) + 1)
-            let rate = total / Double(days)
+            let measure = IngredientCatalog.standard.measure(food.name, food.unit)
+            let rate = (rates[measure.catalogId] ?? 0) / measure.factor
             let have = byName[key, default: []].filter { $0.unitKey == food.unitKey }.reduce(0.0) { $0 + ($1.quantity ?? 1) }
             let usual = total / Double(group.count)
             let rounded: (Double) -> Double = { food.unitKey.isEmpty ? ceil($0) : ceil($0 * 100) / 100 }
             amounts[key + "|" + food.unitKey] = rounded(usual)
+            guard rate > 0 else { continue }
             guard have < max(usual, rate), !byName[key, default: []].contains(where: { $0.unitKey != food.unitKey }) else { continue }
             let need = max(usual, rate * Double(min(3, days))) - have
             let amount = rounded(repeats[key] == nil ? need : min(need, usual))

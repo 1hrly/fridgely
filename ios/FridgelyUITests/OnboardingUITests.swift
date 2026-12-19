@@ -374,6 +374,59 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatOpensComposerAndKeepsFollowUpsThroughReview() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_CHAT"] = """
+        [
+          {"message":"You cook for **one**.","changes":[]},
+          {"message":"I can add two apples for you.","changes":[{"index":-1,"item":{"name":"Apples","quantity":2}}]},
+          {"message":"They are no longer in your fridge.","changes":[]}
+        ]
+        """
+        app.launch()
+        let ask = app.buttons["askFridgely"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 8))
+        ask.tap()
+        XCTAssertTrue(app.staticTexts["Hi, Taylor!"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["guideShortcut"].exists)
+        let composer = app.descendants(matching: .any)["chatMessage"]
+        @MainActor func send(_ text: String) {
+            XCTAssertTrue(composer.waitForExistence(timeout: 5))
+            composer.tap()
+            composer.typeText(text)
+            app.buttons["sendChat"].tap()
+        }
+        send("How many people do I cook for?")
+        XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["chatReply-0"].exists)
+        allowAI(in: app)
+        let first = app.staticTexts["chatReply-0"]
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "You cook for one.", timeout: 5))
+        XCTAssertTrue(app.buttons["Copy reply"].exists)
+        send("Add two apples for me.")
+        let apply = app.buttons["Apply changes"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["undoChanges"].exists)
+        XCTAssertTrue(first.exists)
+        snapshot("chat-review")
+        apply.tap()
+        let undo = app.buttons["undoChanges"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        if !undo.isHittable { app.swipeUp() }
+        undo.tap()
+        send("Do I still have them?")
+        XCTAssertTrue(app.staticTexts["chatReply-2"].wait(for: \.label, toEqual: "They are no longer in your fridge.", timeout: 5))
+        XCTAssertTrue(first.exists)
+        snapshot("chat-follow-up")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
+        ask.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertFalse(first.exists)
+    }
+
+    @MainActor
     func testDecliningAIKeepsManualInventoryAndSampleAvailable() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]

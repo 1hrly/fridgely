@@ -21,7 +21,7 @@ struct InventoryView: View {
             (filter == nil || filter == item.freshness) &&
                 (query.isEmpty || item.name.localizedStandardContains(query) || item.category?.localizedStandardContains(query) == true)
         }
-        .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
+        .sorted { ($0.effectiveExpiry ?? .distantFuture, $0.id) < ($1.effectiveExpiry ?? .distantFuture, $1.id) }
     }
 
     var body: some View {
@@ -47,14 +47,14 @@ struct InventoryView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Palette.surface.opacity(0.86))
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button(item.tossLabel, image: .iconBin, role: .destructive) {
-                        item.toss(in: modelContext)
+                    Button(item.tossLabel, image: .kitTrash, role: .destructive) {
+                        guard KitchenStore.shared.perform(.toss(item), in: modelContext) else { return }
                         Haptics.notify(.warning)
                     }
                 }
                 .swipeActions(edge: .leading) {
-                    Button(item.useLabel, image: .iconCheck) {
-                        item.useOne(in: modelContext)
+                    Button(item.useLabel, image: .kitCheck) {
+                        guard KitchenStore.shared.perform(.useOne(item), in: modelContext) else { return }
                         Haptics.confirm()
                     }
                     .tint(Palette.violetFill)
@@ -75,7 +75,7 @@ struct InventoryView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { isAdding = true } label: {
-                    FridgeIcon(.iconAdd, size: 28)
+                    FridgeIcon(.kitPlus, size: 28)
                 }
                 .accessibilityLabel("Add Item")
             }
@@ -87,12 +87,13 @@ struct InventoryView: View {
     private var freshnessFilters: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 2) {
                     filterButton(nil, "All")
                     filterButton(.fresh, "Fresh")
                     filterButton(.soon, "Soon")
                     filterButton(.expired, "Expired")
                 }
+                .kitSegmentedControl()
             }
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .scrollIndicators(.hidden)
@@ -112,13 +113,10 @@ struct InventoryView: View {
         } label: {
             HStack(spacing: 5) {
                 if let value { FridgeIcon(value.icon, size: 18) }
-                Text(title).font(FridgeType.label)
+                Text(title)
             }
             .fixedSize()
-            .foregroundStyle(selected ? Palette.violetFill : Palette.ink)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(selected ? Palette.lilac : Palette.surface, in: Capsule())
+            .kitSegment(selected: selected, block: false)
         }
         .buttonStyle(SetupPressStyle())
         .accessibilityLabel(title)
@@ -132,46 +130,35 @@ struct InventoryView: View {
         search = ""
     }
 
-    @ViewBuilder private var emptyState: some View {
-        if !query.isEmpty {
-            ContentUnavailableView {
-                emptyLabel("No results for \"\(query)\"", mascot: .fridgeScout)
-            } description: {
-                Text("Try another name or category.")
-            } actions: {
-                Button("Clear search") { search = "" }
-            }
-        } else if let filter, !items.isEmpty {
-            ContentUnavailableView {
-                emptyLabel("No \(filter.label.lowercased()) items", mascot: filter == .fresh ? .fridgeBasket : .fridgeFresh)
-            } actions: {
-                Button("Show all items") { self.filter = nil }
-            }
-        } else {
-            ContentUnavailableView {
-                emptyLabel("Nothing here yet", mascot: .fridgeBasket)
-            } description: {
-                Text("Add a grocery to start tracking it on this iPhone.")
-            } actions: {
-                Button { isAdding = true } label: {
-                    Label("Add item", fridgeIcon: .iconAdd, size: 26)
+    private var emptyState: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if !query.isEmpty {
+                    KitEmptyMessage(title: "No results for \"\(query)\"", detail: "Try another name or category.", mascot: .fridgeScout)
+                    Button("Clear search") { search = "" }.buttonStyle(KitButtonStyle(variant: .soft))
+                } else if let filter, !items.isEmpty {
+                    KitEmptyMessage(title: "No \(filter.label.lowercased()) items",
+                                    mascot: filter == .fresh ? .fridgeBasket : .fridgeFresh)
+                    Button("Show all items") { self.filter = nil }.buttonStyle(KitButtonStyle(variant: .soft))
+                } else {
+                    KitEmptyMessage(title: "Nothing here yet", detail: "Add a grocery to start tracking it on this iPhone.",
+                                    mascot: .fridgeBasket)
+                    Button { isAdding = true } label: {
+                        Label("Add item", fridgeIcon: .kitPlus)
+                    }
+                    .buttonStyle(KitButtonStyle())
+                    SampleFridgeButton()
                 }
-                .buttonStyle(PrimaryActionStyle())
-                SampleFridgeButton()
             }
+            .padding(16)
         }
-    }
-
-    private func emptyLabel(_ title: LocalizedStringKey, mascot: ImageResource) -> some View {
-        VStack(spacing: 8) {
-            FridgeMark(image: mascot)
-                .frame(height: query.isEmpty ? 148 : 104)
-            Text(title).fridgeHeading(FridgeType.heading)
-        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
-// Keep the native search field and its clear action, but use the app's own artwork.
+// Retain the native search role, keyboard and clear action.
 private struct GrocerySearch: UIViewRepresentable {
     @Binding var text: String
 
@@ -179,8 +166,11 @@ private struct GrocerySearch: UIViewRepresentable {
         let bar = UISearchBar()
         bar.searchBarStyle = .minimal
         bar.placeholder = "Search by name or category"
-        bar.setImage(UIImage(resource: .iconSearch), for: .search, state: .normal)
-        bar.setImage(UIImage(resource: .iconClose), for: .clear, state: .normal)
+        bar.searchTextField.backgroundColor = UIColor(KitToken.gray75)
+        bar.searchTextField.layer.cornerRadius = KitToken.radiusXL
+        bar.searchTextField.clipsToBounds = true
+        bar.setImage(UIImage(resource: .kitSearch), for: .search, state: .normal)
+        bar.setImage(UIImage(resource: .kitXCircleFilled), for: .clear, state: .normal)
         bar.delegate = context.coordinator
         return bar
     }
@@ -213,27 +203,37 @@ struct ItemMenu: View {
 
     var body: some View {
         Menu {
-            Button("Edit", image: .iconPencil, action: edit)
+            Button("Edit", image: .kitEdit, action: edit)
             ClaimControl(item: item)
-            Button(item.reserved ? "Release reservation" : "Save for tonight", image: .iconLock) {
-                item.toggleReservation()
+            Button(item.reserved ? "Release reservation" : "Save for tonight", image: .kitLock) {
+                guard KitchenStore.shared.perform(.reserve(item), in: modelContext) else { return }
                 Haptics.tick()
             }
             Button(item.frozenAt == nil ? "Move to freezer" : "Return to fridge", image: .iconBasket) {
-                item.move(frozen: item.frozenAt == nil)
+                guard KitchenStore.shared.perform(.move(item, item.frozenAt == nil ? .freezer : .fridge), in: modelContext) else { return }
                 Haptics.confirm()
             }
             .disabled(item.frozenAt == nil && item.freshness == .expired)
-            Button(item.useLabel, image: .iconDone) {
-                withAnimation { item.useOne(in: modelContext) }
+            if item.frozenAt == nil {
+                Button(item.batch.zone == .pantry ? "Return to fridge" : "Move to pantry", image: .iconJar) {
+                    KitchenStore.shared.perform(.move(item, item.batch.zone == .pantry ? .fridge : .pantry), in: modelContext)
+                }.disabled(item.freshness == .expired)
+            }
+            if item.openedAt == nil {
+                Button("Mark opened", image: .kitCheck) {
+                    KitchenStore.shared.perform(.open(item), in: modelContext)
+                }
+            }
+            Button(item.useLabel, image: .kitCheckCircle) {
+                guard KitchenStore.shared.perform(.useOne(item), in: modelContext) else { return }
                 Haptics.confirm()
             }.disabled(item.claimedBy != nil)
-            Button(item.tossLabel, image: .iconBin, role: .destructive) {
-                withAnimation { item.toss(in: modelContext) }
+            Button(item.tossLabel, image: .kitTrash, role: .destructive) {
+                guard KitchenStore.shared.perform(.toss(item), in: modelContext) else { return }
                 Haptics.notify(.warning)
             }
         } label: {
-            FridgeIcon(.iconMore, size: 30)
+            FridgeIcon(.kitDotsHorizontal, size: 30)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

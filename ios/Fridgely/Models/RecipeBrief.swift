@@ -1,7 +1,7 @@
 import Foundation
 
-// This is the entire personalization payload. Never encode the profile, location,
-// workout signal, event log, notification times or trip dates into a request.
+// Recipes use only this brief. Chat adds its own consented profile fields separately.
+// Never encode location, workout signals, the event log or trip dates.
 nonisolated struct RecipeBrief: Encodable {
     struct Amount: Encodable {
         let index: Int

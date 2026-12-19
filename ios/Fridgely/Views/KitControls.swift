@@ -1,0 +1,259 @@
+import SwiftUI
+
+// Apps SDK UI light variants, using the iOS control sizes (2xl and 3xl).
+enum KitTone {
+    case secondary, info, discovery, warning, danger, success
+
+    var text: Color {
+        switch self {
+        case .secondary: Palette.ink
+        case .info: KitToken.blue600
+        case .discovery: KitToken.purple600
+        case .warning: KitToken.orange700
+        case .danger: KitToken.red600
+        case .success: KitToken.green700
+        }
+    }
+
+    var soft: Color {
+        switch self {
+        case .secondary: KitToken.gray100
+        case .info: KitToken.blue50
+        case .discovery: KitToken.purple50
+        case .warning: KitToken.orange50
+        case .danger: KitToken.red50
+        case .success: KitToken.green50
+        }
+    }
+}
+
+struct KitButtonStyle: ButtonStyle {
+    enum Variant { case primary, solid, soft, ghost }
+    var variant: Variant = .primary
+    var tone: KitTone = .secondary
+    var uniform = false
+    var loading = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var fill: Color {
+        if !enabled && !loading { return variant == .ghost ? .clear : KitToken.gray100 }
+        switch variant {
+        case .primary: return Palette.action
+        case .solid: return tone.text
+        case .soft: return tone.soft
+        case .ghost: return .clear
+        }
+    }
+
+    private var ink: Color {
+        if !enabled && !loading { return Palette.muted }
+        switch variant {
+        case .primary: return Palette.actionInk
+        case .solid: return .white
+        case .soft, .ghost: return tone.text
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(FridgeType.label)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .opacity(loading ? 0 : 1)
+            .padding(.horizontal, uniform ? 0 : variant == .ghost ? 8 : 16)
+            .padding(.vertical, uniform ? 0 : 8)
+            .frame(width: uniform ? KitToken.control : nil)
+            .frame(minWidth: KitToken.control, minHeight: uniform || variant == .ghost ? KitToken.control : KitToken.largeControl)
+            .overlay { if loading { KitLoadingIndicator() } }
+            .foregroundStyle(ink)
+            .background {
+                Capsule().fill(fill)
+                    .overlay { Capsule().fill(Palette.ink.opacity(configuration.isPressed ? 0.08 : 0)) }
+                    .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+            }
+            .contentShape(Capsule())
+    }
+}
+
+struct KitSwitchStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? Palette.violetFill : KitToken.gray150)
+                    .frame(width: 32, height: 19)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(.white).frame(width: 13, height: 13)
+                            .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+                            .padding(3)
+                    }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: configuration.isOn)
+            }
+            .frame(minHeight: KitToken.control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(enabled ? 1 : 0.55)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
+    }
+}
+
+struct KitCheckbox: View {
+    let checked: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: KitToken.radiusXS)
+            .fill(checked ? KitToken.gray900 : Color.clear)
+            .overlay {
+                if checked {
+                    Image(.kitCheck).resizable().foregroundStyle(.white)
+                } else {
+                    RoundedRectangle(cornerRadius: KitToken.radiusXS).strokeBorder(KitToken.gray500, lineWidth: 1)
+                }
+            }
+            .frame(width: 18, height: 18)
+            .accessibilityHidden(true)
+    }
+}
+
+struct KitAvatar: View {
+    let initials: String
+    var size: CGFloat = 36
+
+    var body: some View {
+        Circle().fill(Palette.cherry)
+            .frame(width: size, height: size)
+            .overlay {
+                if initials.isEmpty {
+                    Image(.kitUser).resizable().padding(size * 0.2)
+                } else {
+                    Text(initials).font(FridgeType.medium(size * 0.4, relativeTo: .subheadline))
+                        .lineLimit(1).minimumScaleFactor(0.5).padding(3)
+                }
+            }
+            .foregroundStyle(.white)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    func kitInput(focused: Bool = false, invalid: Bool = false) -> some View {
+        textFieldStyle(.plain)
+            .font(FridgeType.body)
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: KitToken.control)
+            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+            .overlay {
+                if focused || invalid {
+                    RoundedRectangle(cornerRadius: KitToken.radiusXL)
+                        .strokeBorder(invalid ? Palette.cherry : Palette.violetFill, lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
+    func kitSegmentedControl() -> some View {
+        padding(2)
+            .background(KitToken.gray100, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+    }
+
+    func kitSegment(selected: Bool, block: Bool = true) -> some View {
+        font(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline))
+            .foregroundStyle(selected ? Palette.violetFill : Palette.muted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(minWidth: KitToken.control, maxWidth: block ? .infinity : nil, minHeight: KitToken.control)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: KitToken.radiusLG).fill(.white)
+                        .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
+                }
+            }
+            .contentShape(Rectangle())
+    }
+
+    func kitBadge(_ tone: KitTone = .secondary) -> some View {
+        font(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline))
+            .foregroundStyle(tone.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .frame(minHeight: 24)
+            .background(tone.soft, in: RoundedRectangle(cornerRadius: KitToken.radiusSM))
+    }
+}
+
+struct KitAlert: View {
+    enum Tone {
+        case danger, warning, info
+
+        var tint: Color {
+            switch self {
+            case .danger: Palette.cherry
+            case .warning: Palette.amber
+            case .info: Palette.blue
+            }
+        }
+
+        var surface: Color {
+            switch self {
+            case .danger: KitToken.red25
+            case .warning: KitToken.orange25
+            case .info: KitToken.blue25
+            }
+        }
+    }
+
+    let message: String
+    var tone: Tone = .danger
+    var title: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            FridgeIcon(tone == .info ? .kitInfoCircle : .kitWarning, size: 20)
+            VStack(alignment: .leading, spacing: 4) {
+                if let title { Text(title).font(FridgeType.label) }
+                Text(message).font(FridgeType.detail).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .foregroundStyle(tone.tint)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: KitToken.radiusXL)
+            shape.fill(tone.surface)
+                .overlay { shape.strokeBorder(tone.tint.opacity(0.08), lineWidth: 1) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct KitEmptyMessage: View {
+    let title: String
+    var detail: String?
+    let mascot: ImageResource
+
+    var body: some View {
+        VStack(spacing: 6) {
+            FridgeMark(image: mascot).frame(height: 104).padding(.bottom, 6)
+            Text(title).font(FridgeType.label).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            if let detail { Text(detail).font(FridgeType.detail).foregroundStyle(Palette.muted) }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+    }
+}

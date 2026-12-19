@@ -12,7 +12,7 @@ struct OnboardingNotificationsView: View {
         } accessory: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Fridgely", fridgeIcon: .iconBell, size: 24)
+                    Label("Fridgely", fridgeIcon: .kitBell, size: 24)
                         .font(FridgeType.label)
                     Spacer()
                     Text(UserProfile.label(forHour: checkinHour))

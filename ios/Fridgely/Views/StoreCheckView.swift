@@ -45,12 +45,12 @@ struct StoreCheckView: View {
                             }
                         }
                     } label: {
-                        Label(scanning ? "Stop" : "Point to check", fridgeIcon: .iconCamera)
-                    }.buttonStyle(PrimaryActionStyle())
+                        Label(scanning ? "Stop" : "Point to check", fridgeIcon: .kitCamera)
+                    }.buttonStyle(KitButtonStyle())
                         .disabled(!DataScannerViewController.isSupported || checking)
                     Button { picking = true } label: {
                         Label("Cart photo", fridgeIcon: .iconBasket)
-                    }.disabled(checking)
+                    }.buttonStyle(KitButtonStyle(variant: .soft, tone: .info)).disabled(checking)
                     .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
                 }
                 if scanning {
@@ -71,23 +71,25 @@ struct StoreCheckView: View {
                             .allowsHitTesting(false)
                     }
                 }
-                if checking { ProgressView("Reading labels...") }
+                if checking { KitLoading(label: "Reading labels on this iPhone") }
                 if !message.isEmpty {
-                    Text(message).font(FridgeType.detail)
+                    KitAlert(message: message, tone: .warning)
                     if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
                         Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
                     }
                 }
                 #endif
                 HStack {
-                    FridgeIcon(.iconSearch)
+                    FridgeIcon(.kitSearch)
                     TextField("Product name", text: $product)
                         .accessibilityIdentifier("storeProduct")
                         .submitLabel(.search)
                     if !product.isEmpty {
-                        Button { product = "" } label: { FridgeIcon(.iconClose) }.accessibilityLabel("Clear product")
+                        Button { product = "" } label: { FridgeIcon(.kitXCircleFilled) }
+                            .buttonStyle(KitButtonStyle(variant: .ghost, uniform: true))
+                            .accessibilityLabel("Clear product")
                     }
-                }.padding(14).softSurface()
+                }.kitInput()
                 if !product.foodKey.isEmpty { result }
                 if !labels.isEmpty {
                     Text("Tap a label to check it").cardCaption()
@@ -97,7 +99,7 @@ struct StoreCheckView: View {
                                 Text(line).multilineTextAlignment(.leading)
                                 Spacer()
                                 if items.contains(where: { StoreCheck.matches(line, name: $0.name) }) {
-                                    Label("On shelf", fridgeIcon: .iconReview).foregroundStyle(Palette.amber)
+                                    Text("On shelf").kitBadge(.info)
                                 }
                             }.frame(minHeight: 44)
                         }
@@ -112,6 +114,7 @@ struct StoreCheckView: View {
             guard let photo else { return }
             scanning = false
             checking = true
+            message = ""
             labels = []
             product = ""
             defer { checking = false }
@@ -129,11 +132,11 @@ struct StoreCheckView: View {
         let kitchen = profile.kitchen
         let matches = items.filter { StoreCheck.matches(product, name: $0.name) }
         let name = String(product.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-        let listed = profile.memory.groceries.contains { $0.id == name.foodKey }
+        let listed = KitchenStore.shared.groceries(for: profile).contains { $0.id == name.foodKey }
         let dinners = StoreCheck.unlocks(name, stock: items.filter { $0.available }.map(\.food), kitchen: kitchen, memory: profile.memory)
         return VStack(alignment: .leading, spacing: 12) {
             if !kitchen.permits(name) {
-                Label("Check your exclusions and the product label.", fridgeIcon: .iconAlert).foregroundStyle(Palette.cherry)
+                KitAlert(message: "Check your exclusions and the product label.", tone: .warning)
             }
             if matches.isEmpty {
                 Text("No matching shelf label").font(FridgeType.label)
@@ -149,7 +152,7 @@ struct StoreCheckView: View {
             Button(listed ? "On your grocery list" : "Add to grocery list") {
                 profile.memory.groceries.append(.init(name: name, reason: "Store check"))
                 Haptics.confirm()
-            }.buttonStyle(PrimaryActionStyle()).disabled(listed || name.foodKey.isEmpty)
+            }.buttonStyle(KitButtonStyle()).disabled(listed || name.foodKey.isEmpty)
         }.card(fill: matches.isEmpty ? Palette.surface : Palette.butter)
     }
 

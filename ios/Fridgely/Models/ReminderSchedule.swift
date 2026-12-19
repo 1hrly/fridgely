@@ -30,21 +30,28 @@ nonisolated struct ReminderSchedule {
         return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
     }
 
-    func expiryDate(name: String, expiry: Date) -> Date? {
+    func expiryDate(name: String, expiry: Date, rescue: Bool = false, checkedAt: Date? = nil) -> Date? {
         let today = calendar.startOfDay(for: now)
         let last = calendar.startOfDay(for: expiry)
         guard last >= today else { return nil }
         let early = kitchen.freshness.leadDays + (repeats[name.foodKey] == nil ? 0 : 2)
-        var preferred = calendar.date(byAdding: .day, value: -early, to: last) ?? last
+        var preferred = rescue ? today : calendar.date(byAdding: .day, value: -early, to: last) ?? last
         if let trip = kitchen.trip, now < trip.start, last <= trip.end,
            let before = calendar.date(byAdding: .day, value: -1, to: trip.start) {
             preferred = min(preferred, before)
         }
-        if let date = checkin(max(preferred, today)), date > now { return date }
-        if let trip = kitchen.trip, trip.end > now, trip.end <= last, preferred < trip.end {
-            return checkin(trip.end)
+        var day = max(preferred, today)
+        while day <= last {
+            if let trip = kitchen.trip, trip.away(on: day) {
+                day = trip.end
+                continue
+            }
+            if let date = checkin(day), date > now, date <= expiry,
+               checkedAt.map({ !calendar.isDate($0, inSameDayAs: date) }) ?? true { return date }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
         }
-        return checkin(last)
+        return nil
     }
 
     var nextRecipeDate: Date? {

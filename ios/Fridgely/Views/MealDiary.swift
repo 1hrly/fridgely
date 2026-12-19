@@ -43,11 +43,19 @@ struct PlateReview: View {
         !deduct || plate.ingredients.indices.allSatisfy { excluded.contains($0) || amount(at: $0) != nil }
     }
 
+    private var selected: [RecipeSuggestion.Ingredient] {
+        plate.ingredients.indices.compactMap { i in
+            guard deduct, !excluded.contains(i), let used = amount(at: i) else { return nil }
+            let match = plate.ingredients[i]
+            return .init(index: match.index, name: match.name, quantity: used, unit: match.unit)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 review
-                if let errorMessage { Text(errorMessage).foregroundStyle(Palette.cherry) }
+                if let errorMessage { KitAlert(message: errorMessage) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
@@ -72,19 +80,18 @@ struct PlateReview: View {
         }
         VStack(alignment: .leading, spacing: 12) {
             Text(plate.title).fridgeHeading()
-            MacroLabel(macros: plate.nutrition)
-            Text("Estimated for the whole photo. Editing fridge amounts won't change these estimates.")
+            if let macros = NutritionEstimate.from(selected) { MacroLabel(macros: macros) }
+            Text("Only selected portions with known nutrition count. Unmatched foods and hidden ingredients aren't included.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             if thumbnail != nil { Toggle("Keep a small photo in my diary", isOn: $keepPhoto) }
         }.card(fill: Palette.butter)
         if plate.ingredients.isEmpty {
-            Text("No matching groceries. You can still log the plate without changing stock.")
+            KitAlert(message: "No matching groceries. You can still log the plate without changing stock.", tone: .info)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 Toggle("Deduct from fridge", isOn: $deduct).font(FridgeType.label)
                 if plate.ingredients.contains(where: { recentlyCooked.contains($0.name.foodKey) }) {
-                    Text("Foods used in the last two hours of cooking start unchecked. Select them only if you used more.")
-                        .font(FridgeType.detail).foregroundStyle(Palette.cherry)
+                    KitAlert(message: "Foods used in the last two hours of cooking start unchecked. Select them only if you used more.", tone: .warning)
                 } else {
                     Text("Already marked this recipe cooked? Switch off deductions to avoid counting it twice.")
                         .font(FridgeType.detail)
@@ -99,7 +106,7 @@ struct PlateReview: View {
                             Haptics.tick()
                         } label: {
                             HStack {
-                                FridgeIcon(enabled ? .iconDone : .iconUnchecked)
+                                KitCheckbox(checked: enabled)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(match.name).font(FridgeType.label)
                                     Text("Have \(food.amount.isEmpty ? "1" : food.amount)").font(FridgeType.detail)
@@ -117,12 +124,12 @@ struct PlateReview: View {
                                     .keyboardType(.decimalPad)
                                     .accessibilityLabel("\(match.name) used")
                                 Text(match.unit)
-                            }.padding(10).background(Palette.sky, in: RoundedRectangle(cornerRadius: 12))
+                            }.kitInput(invalid: amount(at: position) == nil)
                             if let used = amount(at: position) {
                                 let remaining = Decimal(food.quantity ?? 1) - Decimal(used)
                                 Text("\(remaining.formatted()) \(match.unit) left").font(FridgeType.caption)
                             } else {
-                                Text("Enter an available amount in the original unit.").foregroundStyle(Palette.cherry)
+                                KitAlert(message: "Enter an available amount in the original unit.")
                             }
                         }
                     }
@@ -133,16 +140,11 @@ struct PlateReview: View {
 
     private var logButton: some View {
         Button {
-            let selected = plate.ingredients.indices.compactMap { i -> RecipeSuggestion.Ingredient? in
-                guard deduct, !excluded.contains(i), let used = amount(at: i) else { return nil }
-                let match = plate.ingredients[i]
-                return .init(index: match.index, name: match.name, quantity: used, unit: match.unit)
-            }
-            confirm(PlateEstimate(title: plate.title, nutrition: plate.nutrition, ingredients: selected), keepPhoto ? thumbnail : nil)
+            confirm(PlateEstimate(title: plate.title, ingredients: selected), keepPhoto ? thumbnail : nil)
         } label: {
-            Label("Log plate", fridgeIcon: .iconDone).frame(maxWidth: .infinity)
+            Label("Log plate", fridgeIcon: .kitCheckCircle).frame(maxWidth: .infinity)
         }
-        .buttonStyle(PrimaryActionStyle())
+        .buttonStyle(KitButtonStyle())
         .disabled(!valid)
         .accessibilityIdentifier("logPlate")
     }
@@ -162,10 +164,10 @@ struct MealDiary: View {
             Section {
                 DatePicker("Day", selection: $date, in: ...Date.now, displayedComponents: .date)
                 if meals.isEmpty {
-                    Text("No plates logged on this day. Use Snap plate to add a meal.")
+                    KitEmptyMessage(title: "No plates logged on this day. Use Snap plate to add a meal.", mascot: .fridgePlate)
                     Button("Snap plate for today") { adding = true }
                 } else {
-                    MacroLabel(macros: meals.map(\.nutrition).reduce(.zero, +))
+                    if let total = NutritionEstimate.total(meals.compactMap(\.nutrition)) { MacroLabel(macros: total) }
                 }
             } footer: {
                 Text("Estimates for logged plates only, not a measure of daily nutrition.")
@@ -177,13 +179,14 @@ struct MealDiary: View {
                     }
                     Text(meal.title).fridgeHeading(FridgeType.heading)
                     Text(meal.date.formatted(date: .omitted, time: .shortened)).font(FridgeType.caption)
-                    MacroLabel(macros: meal.nutrition)
+                    if let macros = meal.nutrition { MacroLabel(macros: macros) }
+                    else { Text("No known portions logged").font(FridgeType.detail) }
                     ReportMenu(kind: "plate", content: meal.title + ReportMenu.estimates(meal.nutrition))
                     Text(meal.deducted.isEmpty ? "No fridge changes" : "Used: " + meal.deducted.joined(separator: ", "))
                         .font(FridgeType.detail).foregroundStyle(Palette.muted)
                 }
                 .swipeActions(allowsFullSwipe: false) {
-                    Button("Remove", image: .iconBin, role: .destructive) { removing = meal }
+                    Button("Remove", image: .kitTrash, role: .destructive) { removing = meal }
                 }
             }
         }

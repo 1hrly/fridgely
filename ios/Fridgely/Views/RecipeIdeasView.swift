@@ -20,23 +20,19 @@ struct RecipeIdeasView: View {
 
     var body: some View {
         if options.isEmpty {
-            HStack(spacing: 12) {
-                FridgeMark(image: .fridgeChef).frame(width: 78, height: 78)
-                #if IPHONE_PREVIEW
-                Text("No offline match. Try eggs with a stovetop, or fresh fruit with yogurt.")
-                #else
-                Text("No more matches. Try a different craving or add a few more groceries.")
-                #endif
-            }
+            #if IPHONE_PREVIEW
+            KitEmptyMessage(title: "No offline match", detail: "Try eggs with a stovetop, or fresh fruit with yogurt.", mascot: .fridgeDeck)
+            #else
+            KitEmptyMessage(title: "No more matches", detail: "Try a different craving or add a few more groceries.", mascot: .fridgeDeck)
+            #endif
         }
-        if recovery { Label("Protein picks first after today's workout", fridgeIcon: .iconStars) }
+        if recovery { Label("Protein picks first after today's workout", fridgeIcon: .kitSparkles) }
         if let weather {
             Link("\(weather.capitalized) today · Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
                 .font(FridgeType.detail)
         }
         if !profile.kitchen.avoid.isEmpty {
-            Text("Check labels and cross-contact risks. Recipe suggestions can't verify allergens.")
-                .font(FridgeType.detail).foregroundStyle(Palette.cherry)
+            KitAlert(message: "Check labels and cross-contact risks. Recipe suggestions can't verify allergens.", tone: .warning)
         }
         if let option = options.first {
             card(option)
@@ -50,16 +46,22 @@ struct RecipeIdeasView: View {
             ForEach(option.recipe.ingredients.indices, id: \.self) { index in
                 let ingredient = option.recipe.ingredients[index]
                 let edit = option.batch.edits[index]
+                let current = available.first { $0.id == edit.id && $0.available }
                 let amount = [ingredient.quantity.formatted(), ingredient.unit].filter { !$0.isEmpty }.joined(separator: " ")
                 HStack(spacing: 12) {
                     FridgeIcon(GroceryIcon.image(for: ingredient.name, category: edit.before?.food.category), size: 36)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(amount) \(ingredient.name)")
-                        Text(edit.after.map { "\($0.food.amount) left" } ?? "Uses the last of it")
-                            .font(FridgeType.detail)
-                            .foregroundStyle(Palette.muted)
-                        if let expiry = edit.before?.expiresAt {
-                            Text("Expires \(expiry.formatted(date: .abbreviated, time: .omitted))")
+                        if current?.batch != edit.before?.batch {
+                            KitAlert(message: "Stock changed. Refresh recipes before cooking.", tone: .warning)
+                        } else {
+                            Text(edit.after.map { "\($0.food.amount) left" } ?? "Uses the last of it")
+                                .font(FridgeType.detail)
+                                .foregroundStyle(Palette.muted)
+                        }
+                        if let expiry = current?.effectiveExpiry {
+                            let label = current?.expiresAt == nil ? "Estimated" : "Expires"
+                            Text("\(label) \(expiry.formatted(date: .abbreviated, time: .omitted))")
                                 .font(FridgeType.detail)
                                 .foregroundStyle(Palette.muted)
                         }
@@ -74,7 +76,7 @@ struct RecipeIdeasView: View {
                             Button(item.name) { swap(edit.id, item.id) }
                         }
                     } label: {
-                        Label("Swap \(ingredient.name) and remix", fridgeIcon: .iconRefresh, size: 18)
+                        Label("Swap \(ingredient.name) and remix", fridgeIcon: .kitRegenerate, size: 18)
                             .font(FridgeType.detail)
                     }
                 }
@@ -97,9 +99,12 @@ struct RecipeIdeasView: View {
             Button {
                 cook(option.batch)
             } label: {
-                Label("I cooked this", fridgeIcon: .iconDone).frame(maxWidth: .infinity)
+                Label("I cooked this", fridgeIcon: .kitCheckCircle).frame(maxWidth: .infinity)
             }
-            .buttonStyle(PrimaryActionStyle())
+            .buttonStyle(KitButtonStyle())
+            .disabled(!option.batch.edits.allSatisfy { edit in
+                available.contains { $0.id == edit.id && $0.batch == edit.before?.batch && $0.available }
+            })
             .accessibilityIdentifier("cookRecipe")
         }
     }
@@ -120,7 +125,7 @@ struct RecipeIdeasView: View {
                 HStack {
                     Text(mood?.rawValue ?? "From your fridge").font(FridgeType.label)
                     Spacer()
-                    Text("\(options.count) left").font(FridgeType.caption)
+                    Text("\(options.count) left").kitBadge(.discovery)
                 }
                 HStack(spacing: -12) {
                     ForEach(recipe.ingredients.prefix(3), id: \.index) { ingredient in
@@ -128,8 +133,12 @@ struct RecipeIdeasView: View {
                     }
                 }
                 Text(recipe.title).fridgeHeading().multilineTextAlignment(.center)
-                Label("\(recipe.minutes) min · Serves \(recipe.servings ?? profile.kitchen.people)", fridgeIcon: .iconClock, size: 18)
-                    .font(FridgeType.detail)
+                if let match = KitchenStore.shared.matches([recipe], items: available, servings: profile.kitchen.people).first {
+                    Label("\(recipe.minutes) min · Max \(match.maxServings) servings in stock", fridgeIcon: .kitClock, size: 18)
+                        .font(FridgeType.detail)
+                    Text("Recipe for \(recipe.servings ?? profile.kitchen.people) · \(match.coverage.formatted(.percent.precision(.fractionLength(0)))) covered")
+                        .font(FridgeType.caption)
+                }
                 if let macros = recipe.nutrition { MacroLabel(macros: macros, perServing: true) }
                 Text("Swipe left to skip, up to save, right to cook.").font(FridgeType.caption)
                     .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
@@ -138,7 +147,7 @@ struct RecipeIdeasView: View {
             .softSurface(fill: Palette.butter)
             .background {
                 if options.count > 1 {
-                    RoundedRectangle(cornerRadius: 22).fill(Palette.blush).padding(.horizontal, 10).offset(y: 7)
+                    RoundedRectangle(cornerRadius: KitToken.radius2XL).fill(Palette.blush).padding(.horizontal, 10).offset(y: 7)
                 }
             }
         }

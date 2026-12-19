@@ -80,10 +80,10 @@ private struct DemoScanRound: View {
                         finished = true
                     }
                 } label: {
-                    Label(complete ? "Scan another fridge" : "Show results", fridgeIcon: complete ? .iconReplay : .iconNext)
+                    Label(complete ? "Scan another fridge" : "Show results", fridgeIcon: complete ? .kitArrowRotateCcw : .kitArrowRight)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryActionStyle())
+                .buttonStyle(KitButtonStyle())
                 .accessibilityIdentifier(complete ? "replayDemoScan" : "skipDemoScan")
                 Text("Just a demo. Your groceries won't change.")
                     .font(FridgeType.caption)
@@ -169,7 +169,7 @@ private struct DemoScanRound: View {
             if index >= count {
                 flyingIcon(index)
             } else {
-                FridgeIcon(.iconDone, size: size * 0.34)
+                FridgeIcon(.kitCheckCircle, size: size * 0.34)
                     .background(.white, in: Circle())
                     .offset(x: size * 0.38, y: -size * 0.31)
                     .transition(.scale.combined(with: .opacity))
@@ -192,6 +192,7 @@ private struct DemoScanRound: View {
             header {
                 Text("Demo fridge").fridgeHeading(FridgeType.heading, color: Palette.cherry)
                 if !typeSize.isAccessibilitySize { Spacer() }
+                KitCircularProgress(value: Double(count), total: Double(fridge.names.count)).accessibilityHidden(true)
                 Text("\(count) of \(fridge.names.count) added")
                     .font(FridgeType.detail.monospacedDigit())
                     .foregroundStyle(complete ? Color.accentColor : Palette.muted)

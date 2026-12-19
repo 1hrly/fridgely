@@ -62,7 +62,7 @@ struct FridgePulseView: View {
     init(profile: UserProfile, items: [FridgeItem]) {
         self.profile = profile
         let due = items.filter { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }
-            .sorted { ($0.expiresAt ?? .distantFuture, $0.updatedAt) < ($1.expiresAt ?? .distantFuture, $1.updatedAt) }
+            .sorted { ($0.effectiveExpiry ?? .distantFuture, $0.updatedAt) < ($1.effectiveExpiry ?? .distantFuture, $1.updatedAt) }
         _cards = State(initialValue: due.prefix(3).map(AssistantUpdate.Snapshot.init))
     }
 
@@ -72,12 +72,15 @@ struct FridgePulseView: View {
                 VStack(spacing: 24) {
                     if answers.count < cards.count {
                         let current = cards[answers.count]
-                        Text("\(answers.count + 1) of \(cards.count)").font(FridgeType.label.monospacedDigit())
+                        HStack {
+                            KitCircularProgress(value: Double(answers.count), total: Double(cards.count)).accessibilityHidden(true)
+                            Text("\(answers.count + 1) of \(cards.count)").font(FridgeType.label.monospacedDigit())
+                        }
                         question(current).id(current.id)
                     } else {
-                        FridgeMark(image: .fridgeChampion).frame(height: 210)
-                        Text(cards.isEmpty ? "Nothing to check right now" : "Fridge checked!").fridgeHeading()
-                        Text(cards.isEmpty ? "New or unchecked groceries will show up here." : "You checked \(answers.count) groceries. No dates changed.")
+                        KitEmptyMessage(title: cards.isEmpty ? "Nothing to check right now" : "Fridge checked!",
+                                        detail: cards.isEmpty ? "New or unchecked groceries will show up here." : "You checked \(answers.count) groceries. No dates changed.",
+                                        mascot: .fridgePulse)
                     }
                 }
                 .multilineTextAlignment(.center)
@@ -88,10 +91,10 @@ struct FridgePulseView: View {
                 if answers.count < cards.count {
                     actions(cards[answers.count])
                 } else {
-                    Button("Back to fridge") { dismiss() }.buttonStyle(PrimaryActionStyle())
+                    Button("Back to fridge") { dismiss() }.buttonStyle(KitButtonStyle())
                 }
                 if !answers.isEmpty {
-                    Button(action: undo) { Label("Undo last reply", fridgeIcon: .iconUndo).frame(minHeight: 44) }
+                    Button(action: undo) { Label("Undo last reply", fridgeIcon: .kitUndo).frame(minHeight: 44) }
                 }
             }
             .fridgeBackground(hour: profile.checkinHour)
@@ -114,7 +117,8 @@ struct FridgePulseView: View {
                 Text("Still got \(food.name)?").fridgeHeading()
                 Text("\(food.amount.isEmpty ? "1" : food.amount) on the shelf").font(FridgeType.label)
                 if let date = current.expiresAt {
-                    Text("Expires \(date.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(Palette.amber)
+                    let label = current.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
+                    Text("\(label) \(date.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(Palette.amber)
                 }
                 if partial > 0 {
                     Text("Tap for \(title.lowercased())").font(FridgeType.detail).foregroundStyle(Palette.muted)
@@ -145,27 +149,25 @@ struct FridgePulseView: View {
     private func actions(_ card: AssistantUpdate.Snapshot) -> some View {
         let (partial, title) = partialReply(card.food)
         return FittingRow(spacing: 6) {
-            response("Finished", color: Palette.blush) { reply(card, 0) }
+            response("Finished", tone: .danger) { reply(card, 0) }
             if partial > 0 {
-                response(title, color: Palette.butter) { reply(card, partial) }
+                response(title, tone: .warning) { reply(card, partial) }
             }
-            response("Still here", color: Palette.lilac) { reply(card, card.food.quantity ?? 1) }
+            response("Still here", tone: .discovery) { reply(card, card.food.quantity ?? 1) }
         }
     }
 
-    private func response(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
+    private func response(_ title: String, tone: KitTone, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(FridgeType.label).padding(.horizontal, 10).padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(color, in: Capsule())
-        }.buttonStyle(SetupPressStyle())
+            Text(title).frame(maxWidth: .infinity)
+        }.buttonStyle(KitButtonStyle(variant: .soft, tone: tone))
     }
 
     private func reply(_ current: AssistantUpdate.Snapshot, _ remaining: Double) {
         guard answers.count < cards.count, cards[answers.count].id == current.id else { return }
         do {
-            let batch = try AssistantUpdate(checking: current, remaining: remaining, hour: profile.checkinHour)
-            try batch.save(in: context, profile: profile, excluding: [], undo: false)
+            let batch = try AssistantUpdate(checking: current, remaining: remaining, hour: profile.checkinHour, source: .calibrated)
+            try KitchenStore.shared.dispatch(.review(batch), in: context)
             answers.append(batch)
             if answers.count == cards.count { Haptics.notify(.success) } else { Haptics.confirm() }
         } catch { failed = true }
@@ -174,7 +176,7 @@ struct FridgePulseView: View {
     private func undo() {
         guard let batch = answers.last else { return }
         do {
-            try batch.save(in: context, profile: profile, excluding: [], undo: true)
+            try KitchenStore.shared.dispatch(.review(batch, undo: true), in: context)
             answers.removeLast()
             Haptics.tap()
         } catch { failed = true }

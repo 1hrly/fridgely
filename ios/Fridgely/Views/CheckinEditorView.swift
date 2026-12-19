@@ -32,8 +32,9 @@ struct CheckinEditorView: View {
             } label: {
                 Text("Done").frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(PrimaryActionStyle())
+            .buttonStyle(KitButtonStyle(loading: requesting))
             .disabled(requesting)
+            .accessibilityLabel(requesting ? "Requesting notifications" : "Done")
             .accessibilityIdentifier("saveCheckin")
         }
         .foregroundStyle(Palette.ink)
@@ -59,7 +60,7 @@ struct CheckinEditorView: View {
                         remindersEnabled = true
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     } label: {
-                        Label("Enable reminders in Settings", fridgeIcon: .iconBellOff)
+                        Label("Enable reminders in Settings", fridgeIcon: .kitNotificationOffBell)
                     }
                 } else {
                     Toggle(isOn: Binding(
@@ -73,7 +74,7 @@ struct CheckinEditorView: View {
                             }
                         }
                     )) {
-                        Label("Expiry reminders", fridgeIcon: .iconBell)
+                        Label("Expiry reminders", fridgeIcon: .kitBell)
                     }
                     .tint(Palette.violetFill)
                 }

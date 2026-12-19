@@ -47,17 +47,22 @@ struct ExpiryReminder {
     let expiry: Date
     let fireDate: Date
     let mode: FreshnessMode
+    let estimated: Bool
+    let rescue: Bool
 
     static func revision(_ item: FridgeItem) -> String {
         "\(prefix)\(item.id).\(item.updatedAt.timeIntervalSinceReferenceDate.bitPattern)."
     }
 
-    init?(_ item: FridgeItem, schedule: ReminderSchedule) {
-        guard item.frozenAt == nil, let expiry = item.expiresAt,
-              let date = schedule.expiryDate(name: item.name, expiry: expiry) else { return nil }
+    init?(_ item: FridgeItem, schedule: ReminderSchedule, rescue: Bool) {
+        guard item.frozenAt == nil, let expiry = item.effectiveExpiry, expiry > schedule.now,
+              let date = schedule.expiryDate(name: item.name, expiry: expiry, rescue: rescue, checkedAt: item.checkedAt)
+        else { return nil }
+        self.rescue = rescue
+        estimated = item.expiresAt == nil
         // Bind each action to the exact version shown, including across a cold launch.
         mode = schedule.kitchen.freshness
-        id = "\(Self.revision(item))\(date.timeIntervalSinceReferenceDate).\(mode.rawValue)"
+        id = "\(Self.revision(item))\(date.timeIntervalSinceReferenceDate).\(mode.rawValue).\(rescue)"
         name = item.name
         kind = Kind(item)
         self.expiry = expiry
@@ -71,7 +76,8 @@ struct ExpiryReminder {
                                                    to: Calendar.current.startOfDay(for: expiry)).day ?? 0
         let day = days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"
         let note = mode == .practical ? "Check for spoilage and follow the use-by date." : "Do you still have it?"
-        content.body = "\(name) expires \(day). \(note)"
+        let timing = estimated ? "Estimated date for \(name): \(day)." : "\(name) expires \(day)."
+        content.body = timing + (rescue ? " Consider using it first or freezing if suitable." : " " + note)
         content.sound = .default
         content.categoryIdentifier = kind.rawValue
         let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
@@ -81,22 +87,20 @@ struct ExpiryReminder {
 
     static func apply(_ action: Action, to item: FridgeItem, in context: ModelContext) throws {
         guard Kind(item).actions.contains(action) else { return }
-        item.checkedAt = .now
+        guard let profile = try context.fetch(FetchDescriptor<UserProfile>()).first else { return }
+        let remaining: Double
         switch action {
-        case .one: item.useOne(in: context)
+        case .one: remaining = Double(item.stockCount - 1)
         case .half:
             guard let amount = item.quantity else { return }
-            UserProfile.record(.use, food: item.food, amount: amount / 2, in: context)
-            item.quantity = amount / 2
-            item.updatedAt = .now
-        case .finished:
-            UserProfile.record(.use, food: item.food, in: context)
-            context.delete(item)
-        case .tossed: item.toss(in: context)
-        case .still:
-            UserProfile.record(.checkin, food: item.food, in: context)
-            item.updatedAt = .now
+            remaining = amount / 2
+        case .finished: remaining = 0
+        case .tossed:
+            try KitchenStore.shared.dispatch(.toss(item), in: context)
+            return
+        case .still: remaining = item.quantity ?? 1
         }
-        try context.save()
+        let update = try AssistantUpdate(checking: .init(item), remaining: remaining, hour: profile.checkinHour, source: .calibrated)
+        try KitchenStore.shared.dispatch(.review(update), in: context)
     }
 }

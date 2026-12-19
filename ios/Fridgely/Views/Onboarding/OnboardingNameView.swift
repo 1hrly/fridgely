@@ -17,18 +17,7 @@ struct OnboardingNameView: View {
             GroceryArt(mascot: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .fridgePencil : .fridgeAutograph)
         } accessory: {
             HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(Palette.cherry)
-                    if initials.isEmpty {
-                        FridgeIcon(.iconPerson, size: 34)
-                    } else {
-                        Text(initials).lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                }
-                .font(FridgeType.label)
-                .foregroundStyle(Palette.surface)
-                .frame(width: 48, height: 48)
-                .accessibilityHidden(true)
+                KitAvatar(initials: initials, size: 40)
                 TextField("Your name", text: $name)
                     .font(FridgeType.body)
                     .textContentType(.givenName)
@@ -43,7 +32,7 @@ struct OnboardingNameView: View {
                         name = ""
                         isNameFocused = true
                     } label: {
-                        FridgeIcon(.iconClose, size: 20)
+                        FridgeIcon(.kitX, size: 20)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
@@ -51,8 +40,7 @@ struct OnboardingNameView: View {
                     .foregroundStyle(Palette.muted)
                 }
             }
-            .padding(12)
-            .softSurface(fill: isNameFocused ? Palette.sky : Palette.surface)
+            .kitInput(focused: isNameFocused)
         }
         .onAppear { isNameFocused = true }
     }

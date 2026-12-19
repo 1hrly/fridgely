@@ -22,10 +22,10 @@ struct ScanView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FridgeMark(image: .fridgeCamera).frame(height: 110).frame(maxWidth: .infinity)
+            FridgeMark(image: plate ? .fridgePlate : .fridgeLens).frame(height: 110).frame(maxWidth: .infinity)
             if !available || authorization == .denied || authorization == .restricted {
-                Text(authorization == .denied ? "Camera is off" : "Camera unavailable").fridgeHeading(FridgeType.heading)
-                Text("Choose a single photo instead or add groceries by hand.")
+                KitAlert(message: "Choose a single photo instead or add groceries by hand.", tone: .info,
+                         title: authorization == .denied ? "Camera is off" : "Camera unavailable")
                 if authorization == .denied {
                     Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
                 }
@@ -38,20 +38,22 @@ struct ScanView: View {
                         if allowed && available { camera = true }
                     }
                 } label: {
-                    Label("Take a photo", fridgeIcon: .iconCamera).frame(maxWidth: .infinity)
-                }.buttonStyle(PrimaryActionStyle())
+                    Label("Take a photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
+                }.buttonStyle(KitButtonStyle())
             }
-            Text(plate ? "Mistral AI will estimate nutrition and match groceries. Review before logging." : "Mistral AI will identify groceries and read visible dates. Check results before adding.")
+            Text(plate ? "Mistral AI will match groceries and portions. Review before logging." : "Mistral AI will identify groceries and read visible dates. Check results before adding.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             Button { picking = true } label: {
-                Label("Choose a photo", fridgeIcon: .iconCamera).frame(minHeight: 44)
+                Label("Choose a photo", fridgeIcon: .kitImageSquarePictureLibrary).frame(maxWidth: .infinity)
             }
+            .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery, loading: loading))
+            .accessibilityLabel(loading ? "Opening photo" : "Choose a photo")
             .photosPicker(isPresented: $picking, selection: $selected, matching: .images)
-            if loading { ProgressView("Opening photo...") }
-            if failure { Text("Couldn't open that image. Try another photo.").foregroundStyle(Palette.cherry) }
+            if failure { KitAlert(message: "Couldn't open that image. Try another photo.") }
             Button { manual = true } label: {
-                Label("Add manually", fridgeIcon: .iconPencil).frame(minHeight: 44)
+                Label("Add manually", fridgeIcon: .kitEdit).frame(maxWidth: .infinity)
             }
+            .buttonStyle(KitButtonStyle(variant: .ghost))
             if !plate { SampleFridgeButton(profile: profile) }
         }
         .disabled(loading)

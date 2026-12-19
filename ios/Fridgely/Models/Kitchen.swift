@@ -62,6 +62,9 @@ nonisolated struct Kitchen: Codable, Equatable {
     var trip: Trip?
     var weatherCity = ""
     var useWorkouts = false
+    var dailyKcal: Double?
+    var dailyProtein: Double?
+    var staples: [String: UserTargets.Staple]?
 
     // Conservative name matching is a second check, not a substitute for reading a label.
     var excluded: Set<String> {
@@ -144,6 +147,7 @@ nonisolated struct KitchenMemory: Codable {
     var events: [KitchenEvent] = []
     var bookmarks: [RecipeSuggestion] = []
     var groceries: [KitchenInsights.Suggestion] = []
+    var checkedRestocks: [String: String]?
 
     mutating func record(_ event: KitchenEvent) {
         if event.kind == .opened, let last = events.last(where: { $0.kind == .opened }),

@@ -19,7 +19,7 @@ private struct SampleFridgeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var stock = examples
     @State private var generated: [RecipeSuggestion]?
-    @State private var working = false
+    @State private var activity: String?
     @State private var message: String?
 
     private static let examples: [AssistantFood] = [
@@ -52,15 +52,17 @@ private struct SampleFridgeView: View {
                     if let profile {
                         Button("Scan sample and suggest recipes with AI") {
                             Task { await scan(profile) }
-                        }.disabled(working)
+                        }
+                        .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+                        .disabled(activity != nil)
                     }
-                    if working { ProgressView("Checking the sample fridge...") }
-                    if let message { Text(message).font(FridgeType.detail).foregroundStyle(Palette.cherry) }
+                    if let activity { KitLoading(label: activity, kind: .generation) }
+                    if let message { KitAlert(message: message) }
                     NavigationLink {
                         recipes
                     } label: {
                         Text("See sample recipes").frame(maxWidth: .infinity)
-                    }.buttonStyle(PrimaryActionStyle())
+                    }.buttonStyle(KitButtonStyle())
                     ForEach(stock.indices, id: \.self) { index in
                         let food = stock[index]
                         HStack {
@@ -106,17 +108,18 @@ private struct SampleFridgeView: View {
 
     // Do not use the real inventory, recipe preferences, or SwiftData even on a live run.
     private func scan(_ profile: UserProfile) async {
-        guard !working, let image = UIImage(named: "SampleFridge.jpg"), let data = ImageCompressor.jpeg(from: image) else { return }
-        working = true
+        guard activity == nil, let image = UIImage(named: "SampleFridge.jpg"), let data = ImageCompressor.jpeg(from: image) else { return }
+        activity = "Scanning the sample fridge"
         message = nil
-        defer { working = false }
+        defer { activity = nil }
         do {
-            let plan = try await APIClient.shared.ask(nil, photo: data, inventory: [], consent: AIConsent(profile))
+            let plan = try await APIClient.shared.scan(photo: data, inventory: [], consent: AIConsent(profile))
             let found = plan.changes.compactMap(\.item)
             guard !found.isEmpty else {
                 message = "No groceries detected. You can still explore the example list."
                 return
             }
+            activity = "Generating sample recipes"
             let ideas = try await APIClient.shared.recipes(inventory: found, kitchen: brief(for: found), consent: AIConsent(profile))
             stock = found
             generated = ideas

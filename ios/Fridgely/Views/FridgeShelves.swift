@@ -16,16 +16,15 @@ struct ShelfPreview: View {
                 } label: {
                     HStack {
                         Text("My shelves").cardCaption()
-                        FridgeIcon(.iconChevron, size: 15)
+                        FridgeIcon(.kitChevronRight, size: 15)
                     }.frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("openShelves")
                 Button(action: pulse) {
-                    Label("Fridge Pulse", fridgeIcon: .iconReview)
-                        .font(FridgeType.label)
-                        .padding(.horizontal, 12).frame(minHeight: 44)
-                        .background(Palette.lilac, in: Capsule())
-                }.accessibilityIdentifier("fridgePulse")
+                    Label("Fridge Pulse", fridgeIcon: .kitCheckCircle)
+                }
+                .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+                .accessibilityIdentifier("fridgePulse")
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
@@ -86,7 +85,7 @@ private struct ShelfArt: View {
             }
             .overlay(alignment: .topTrailing) { FridgeIcon(status.icon, size: 17) }
             .overlay(alignment: .bottomLeading) {
-                if item.reserved || item.claimedBy != nil { FridgeIcon(.iconLock, size: 20) }
+                if item.reserved || item.claimedBy != nil { FridgeIcon(.kitLock, size: 20) }
             }
             .onAppear {
                 guard !reduceMotion, status == .expired else { return }
@@ -114,16 +113,18 @@ private struct FridgeShelves: View {
     }
 
     var body: some View {
-        let chilled = items.filter { $0.frozenAt == nil }
+        let chilled = items.filter { $0.batch.zone == .fridge }
+        let pantry = items.filter { $0.batch.zone == .pantry }
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Tap to check an amount or swipe left to use one. Drag foods together to cook, or onto the freezer to move them.")
                     .font(FridgeType.detail).foregroundStyle(Palette.muted)
-                if !Household.shared.message.isEmpty { Text(Household.shared.message).font(FridgeType.detail) }
+                if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
                 shelf("Freezer", items.filter { $0.frozenAt != nil }, frozen: true)
                 shelf("Fridge", chilled.filter { $0.category != "Produce" }, frozen: false)
                 let produce = chilled.filter { $0.category == "Produce" }
                 if !produce.isEmpty { shelf("Crisper", produce, frozen: false) }
+                if !pantry.isEmpty { shelf("Pantry", pantry, frozen: false) }
                 Text("Freezing pauses check-ins, not the printed date. Check storage instructions before freezing or thawing.")
                     .font(FridgeType.caption).foregroundStyle(Palette.muted)
             }.padding(18)
@@ -141,8 +142,8 @@ private struct FridgeShelves: View {
                         FittingRow {
                             Button("Clear") { selection.removeAll() }
                             Button { cooking = true } label: {
-                                Label("Cook with \(selection.count)", fridgeIcon: .iconRecipes)
-                            }.buttonStyle(PrimaryActionStyle())
+                                Label("Cook with \(selection.count)", fridgeIcon: .kitBookOpen)
+                            }.buttonStyle(KitButtonStyle())
                         }
                     }
                 }
@@ -215,8 +216,8 @@ private struct FridgeShelves: View {
             })
             .contextMenu {
                 ClaimControl(item: item)
-                Button(item.reserved ? "Release reservation" : "Save for tonight", image: .iconLock) {
-                    item.toggleReservation()
+                Button(item.reserved ? "Release reservation" : "Save for tonight", image: .kitLock) {
+                    guard KitchenStore.shared.perform(.reserve(item), in: context) else { return }
                     Haptics.tick()
                 }
                 Button(frozen ? "Return to fridge" : "Move to freezer", image: .iconBasket) {
@@ -237,7 +238,7 @@ private struct FridgeShelves: View {
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                     Haptics.tick()
                 } label: {
-                    FridgeIcon(selected ? .iconDone : .iconPlus, size: 24).frame(width: 44, height: 44)
+                    FridgeIcon(selected ? .kitCheckCircle : .kitPlus, size: 24).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Choose \(item.name)")
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -256,7 +257,10 @@ private struct FridgeShelves: View {
 
     private func move(_ item: FridgeItem, frozen: Bool) -> Bool {
         guard !frozen || item.freshness != .expired else { return false }
-        withAnimation(reduceMotion ? nil : .snappy) { item.move(frozen: frozen) }
+        let moved = withAnimation(reduceMotion ? nil : .snappy) {
+            KitchenStore.shared.perform(.move(item, frozen ? .freezer : .fridge), in: context)
+        }
+        guard moved else { return false }
         Haptics.confirm()
         return true
     }
@@ -265,7 +269,7 @@ private struct FridgeShelves: View {
         do {
             let amount = item.stockCount > 1 ? Double(item.stockCount - 1) : 0
             let batch = try AssistantUpdate(checking: .init(item), remaining: amount, hour: profile.checkinHour)
-            try batch.save(in: context, profile: profile, excluding: [], undo: false)
+            try KitchenStore.shared.dispatch(.review(batch), in: context)
             lastChange = batch
             Haptics.confirm()
         } catch { failed = true }
@@ -273,7 +277,7 @@ private struct FridgeShelves: View {
 
     private func undo() {
         do {
-            try lastChange?.save(in: context, profile: profile, excluding: [], undo: true)
+            if let lastChange { try KitchenStore.shared.dispatch(.review(lastChange, undo: true), in: context) }
             Haptics.tap()
         } catch { failed = true }
         lastChange = nil
@@ -309,6 +313,8 @@ struct ShelfInspector: View {
                     Text(item.expiryLabel).foregroundStyle(item.freshness.color)
                     FreshnessNotice()
                     Text("\(left.formatted()) \(food.unit ?? "") left").font(FridgeType.heading.monospacedDigit())
+                    Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
+                        .font(FridgeType.caption)
                     Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
                         .accessibilityLabel("Amount left")
                         .onChange(of: left) { Haptics.tick() }
@@ -318,13 +324,19 @@ struct ShelfInspector: View {
                         Text("Current amount")
                     }.font(FridgeType.caption)
                     ClaimControl(item: item)
-                    if !Household.shared.message.isEmpty { Text(Household.shared.message).font(FridgeType.detail) }
+                    if item.openedAt == nil {
+                        Button("Mark opened") {
+                            guard KitchenStore.shared.perform(.open(item), in: context) else { failed = true; return }
+                            dismiss()
+                        }
+                    }
+                    if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
                     Button(item.reserved ? "Release reservation" : "Save for tonight") {
-                        item.toggleReservation()
+                        guard KitchenStore.shared.perform(.reserve(item), in: context) else { failed = true; return }
                         dismiss()
                     }
                     Button(item.frozenAt == nil ? "Move to freezer" : "Return to fridge") {
-                        item.move(frozen: item.frozenAt == nil)
+                        guard KitchenStore.shared.perform(.move(item, item.frozenAt == nil ? .freezer : .fridge), in: context) else { failed = true; return }
                         Haptics.confirm()
                         dismiss()
                     }.disabled(item.frozenAt == nil && item.freshness == .expired)
@@ -339,7 +351,7 @@ struct ShelfInspector: View {
                 Button { apply(original, left: left) } label: {
                     Text(left == 0 ? "Finished" : "Save amount").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryActionStyle())
+                .buttonStyle(KitButtonStyle())
                 .disabled(left >= (original.food.quantity ?? 1) || item.claimedBy != nil)
             }
         }
@@ -353,7 +365,7 @@ struct ShelfInspector: View {
     private func apply(_ snapshot: AssistantUpdate.Snapshot, left: Double) {
         do {
             let batch = try AssistantUpdate(checking: snapshot, remaining: left, hour: profile.checkinHour)
-            try batch.save(in: context, profile: profile, excluding: [], undo: false)
+            try KitchenStore.shared.dispatch(.review(batch), in: context)
             applied(batch)
             Haptics.confirm()
             dismiss()

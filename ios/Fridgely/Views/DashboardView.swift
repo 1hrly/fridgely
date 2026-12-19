@@ -27,14 +27,16 @@ struct DashboardView: View {
             editing != nil || inspecting != nil || assistantMode != nil
     }
 
-    private var stockCount: Int { items.reduce(0) { $0 + $1.stockCount } }
+    private var snapshot: KitchenSnapshot { KitchenStore.shared.snapshot }
+    private var stockCount: Int { snapshot.stockCount }
 
     private func count(_ freshness: Freshness) -> Int {
-        items.reduce(0) { $0 + ($1.freshness == freshness ? $1.stockCount : 0) }
+        snapshot.counts[freshness, default: 0]
     }
 
     private var urgent: [FridgeItem] {
-        items.filter { $0.freshness == .soon && $0.frozenAt == nil }
+        let stock = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        return snapshot.expiryQueue.compactMap { id in snapshot.life[id]?.freshness == .soon ? stock[id] : nil }
     }
 
     private var firstName: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
@@ -44,7 +46,7 @@ struct DashboardView: View {
         let expired = count(.expired), soon = count(.soon)
         if expired > 0 { return ("\(expired) expired, \(soon) expiring soon", .fridgeCalendar) }
         if soon > 0 { return ("\(soon) expiring in the next 2 days", .fridgeSoon) }
-        if items.contains(where: { $0.expiresAt == nil }) { return ("No upcoming expiry dates", .fridgeWelcome) }
+        if items.contains(where: { $0.effectiveExpiry == nil }) { return ("No upcoming expiry dates", .fridgeLabel) }
         return ("No dates in the next 2 days", .fridgeFresh)
     }
 
@@ -57,13 +59,13 @@ struct DashboardView: View {
                        items.contains(where: { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }) {
                         Button { isCheckingStock = true } label: {
                             HStack(spacing: 12) {
-                                FridgeIcon(.iconBellOff, size: 32)
+                                FridgeIcon(.kitNotificationOffBell, size: 32)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Quick Stock Check").font(FridgeType.label)
                                     Text("Reminders are off. Check up to three groceries here.").font(FridgeType.detail)
                                 }
                                 Spacer()
-                                FridgeIcon(.iconChevron, size: 16)
+                                FridgeIcon(.kitChevronRight, size: 16)
                             }.card(fill: Palette.lilac)
                         }.buttonStyle(.plain)
                     }
@@ -74,7 +76,7 @@ struct DashboardView: View {
                                 FridgeIcon(.iconBasket, size: 36)
                                 Text("Shopping now: \(Household.shared.state.shoppers)").font(FridgeType.label)
                                 Spacer()
-                                FridgeIcon(.iconPlus)
+                                FridgeIcon(.kitPlus)
                             }.card(fill: Palette.lilac)
                         }.buttonStyle(.plain)
                     }
@@ -82,7 +84,7 @@ struct DashboardView: View {
                     if let change = notifications.widgetChange {
                         Button("Undo widget finish") {
                             do {
-                                try change.save(in: modelContext, profile: profile, excluding: [], undo: true)
+                                try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
                             } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
                             notifications.widgetChange = nil
                         }
@@ -93,7 +95,7 @@ struct DashboardView: View {
                     if let shelfChange {
                         Button("Undo amount change") {
                             do {
-                                try shelfChange.save(in: modelContext, profile: profile, excluding: [], undo: true)
+                                try KitchenStore.shared.dispatch(.review(shelfChange, undo: true), in: modelContext)
                                 Haptics.tap()
                             } catch { errorMessage = "The item changed. Your newer edit was kept." }
                             self.shelfChange = nil
@@ -116,7 +118,7 @@ struct DashboardView: View {
                 HStack(spacing: 0) {
                     demoScanButton
                     Spacer(minLength: 10)
-                    DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+                    chatButton
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
@@ -135,16 +137,33 @@ struct DashboardView: View {
                 }
             }
             .onChange(of: presentingSheet) { if presentingSheet { Haptics.tap() } }
+            .onChange(of: KitchenStore.shared.failure) {
+                if let failure = KitchenStore.shared.failure {
+                    errorMessage = failure
+                    KitchenStore.shared.failure = nil
+                }
+            }
+            .onChange(of: profile.kitchen, initial: true) { KitchenStore.shared.refresh(in: modelContext) }
+            .onChange(of: profile.memory.bookmarks.map(\.key)) { KitchenStore.shared.refresh(in: modelContext) }
+            .onChange(of: Household.shared.state) { KitchenStore.shared.refresh(in: modelContext) }
+            .task(id: snapshot.life.values.compactMap(\.spoilDate).filter { $0 > .now }.min()) {
+                while !Task.isCancelled {
+                    let now = Date.now
+                    let midnight = Calendar.current.dateInterval(of: .day, for: now)?.end ?? now.addingTimeInterval(86400)
+                    let next = snapshot.life.values.compactMap(\.spoilDate).filter { $0 > now }.min() ?? midnight
+                    do { try await Task.sleep(for: .seconds(max(1, min(midnight, next).timeIntervalSince(now)))) }
+                    catch { return }
+                    KitchenStore.shared.refresh(in: modelContext)
+                    await notifications.refresh()
+                }
+            }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { isShowingProfile = true } label: {
-                        Text(profile.initials)
-                            .font(FridgeType.medium(14, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.surface)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-                            .frame(width: 34, height: 34)
-                            .background(Palette.cherry, in: Circle())
+                        KitAvatar(initials: profile.initials)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Profile")
@@ -171,7 +190,7 @@ struct DashboardView: View {
             }
             .sheet(item: $assistantMode) { mode in
                 AssistantView(profile: profile, mode: mode, mood: mood, energy: energy)
-                    .presentationDetents(mode == .ask && profile.aiConsentVersion == AIConsent.version && !typeSize.isAccessibilitySize ? [.medium, .large] : [.large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
             .alert("Something went wrong", isPresented: .constant(errorMessage != nil)) {
@@ -187,23 +206,37 @@ struct DashboardView: View {
         assistantMode = .recipes
     }
 
+    private var chatButton: some View {
+        Button { assistantMode = .ask } label: {
+            HStack(spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    Text("Ask Fridgely")
+                        .font(FridgeType.label)
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                FridgeMark(image: .fridgeAssistant).frame(width: 44, height: 44)
+            }
+        }
+        .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+        .accessibilityLabel("Ask Fridgely")
+        .accessibilityHint("Chat about your kitchen and groceries.")
+        .accessibilityIdentifier("askFridgely")
+    }
+
     private var demoScanButton: some View {
         Button { isShowingDemo = true } label: {
             HStack(spacing: 9) {
-                FridgeIcon(.iconCamera, size: 32)
+                FridgeIcon(.kitCamera, size: 24)
                 Text("Demo scan")
                     .font(FridgeType.label)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .frame(minHeight: 56)
-            .background(Palette.violetFill, in: Capsule())
-            .contentShape(Capsule())
+            .frame(minHeight: 44)
         }
-        .buttonStyle(SetupPressStyle())
+        .buttonStyle(KitButtonStyle(variant: .solid, tone: .discovery))
         .layoutPriority(1)
         .accessibilityLabel("Demo scan")
         .accessibilityHint("Try a sample fridge without using your camera or changing your groceries.")
@@ -251,7 +284,7 @@ struct DashboardView: View {
                             .aspectRatio(1, contentMode: .fit)
                             .frame(minWidth: 72, maxWidth: 132, maxHeight: 132)
                     }
-                    FridgeIcon(.iconChevron, size: 16)
+                    FridgeIcon(.kitChevronRight, size: 16)
                         .foregroundStyle(Palette.muted)
                 }
                 .padding(.horizontal, 6)
@@ -262,45 +295,28 @@ struct DashboardView: View {
             .accessibilityValue(status.text)
             .accessibilityIdentifier("fridgeSummary")
 
-            FittingRow {
-                #if !IPHONE_PREVIEW
-                Button { assistantMode = .ask } label: {
-                    Label("Ask Fridgely", fridgeIcon: .iconChat, size: 26)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .foregroundStyle(Palette.blue)
-                        .background(Palette.sky, in: Capsule())
+            if items.contains(where: { $0.available }) {
+                Button { remix(nil) } label: {
+                    Label("Dinner Deck", fridgeIcon: .kitBookOpen)
+                        .frame(maxWidth: .infinity)
                 }
-                .accessibilityIdentifier("askFridgely")
-                #endif
-                if items.contains(where: { $0.available }) {
-                    Button { remix(nil) } label: {
-                        Label("Dinner Deck", fridgeIcon: .iconRecipes, size: 26)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .foregroundStyle(Palette.cherry)
-                            .background(Palette.blush, in: Capsule())
-                    }
-                    .accessibilityIdentifier("findRecipes")
-                }
+                .accessibilityIdentifier("findRecipes")
+                .buttonStyle(KitButtonStyle(variant: .soft, tone: .danger))
+                .padding(.top, 18)
             }
-            .font(FridgeType.label)
-            .buttonStyle(.plain)
-            .padding(.top, 18)
 
             FittingRow {
                 Button { isAdding = true } label: {
-                    Label("Add item", fridgeIcon: .iconAdd, size: 26)
+                    Label("Add item", fridgeIcon: .kitPlus, size: 26)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryActionStyle())
+                .buttonStyle(KitButtonStyle())
                 #if !IPHONE_PREVIEW
                 Button { assistantMode = .scan } label: {
-                    Label("Scan fridge", fridgeIcon: .iconCamera, size: 26)
-                        .font(FridgeType.label)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .foregroundStyle(Color.accentColor)
-                        .background(Palette.lilac, in: Capsule())
+                    Label("Scan fridge", fridgeIcon: .kitCamera)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
                 #endif
             }
             .padding(.top, 14)
@@ -308,17 +324,16 @@ struct DashboardView: View {
             #if !IPHONE_PREVIEW
             FittingRow {
                 Button { assistantMode = .plate } label: {
-                    Label("Snap plate", fridgeIcon: .iconCamera).frame(maxWidth: .infinity, minHeight: 44)
+                    Label("Snap plate", fridgeIcon: .kitCamera).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .accessibilityIdentifier("snapPlate")
                 NavigationLink {
                     MealDiary(profile: profile)
                 } label: {
-                    Label("Meal diary", fridgeIcon: .iconCalendar).frame(maxWidth: .infinity, minHeight: 44)
+                    Label("Meal diary", fridgeIcon: .kitCalendar).frame(maxWidth: .infinity, minHeight: 44)
                 }.accessibilityIdentifier("mealDiary")
             }
-            .foregroundStyle(Palette.blue)
-            .font(FridgeType.label)
+            .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
             .padding(.top, 8)
             #endif
         }
@@ -353,10 +368,10 @@ struct DashboardView: View {
                                 .font(FridgeType.body)
                             Spacer()
                             Text("\(count(freshness))")
-                                .font(FridgeType.label.monospacedDigit())
-                                .foregroundStyle(freshness.color)
+                                .monospacedDigit()
+                                .kitBadge(freshness.tone)
                                 .contentTransition(.numericText())
-                            FridgeIcon(.iconChevron, size: 15)
+                            FridgeIcon(.kitChevronRight, size: 15)
                                 .foregroundStyle(Palette.muted)
                         }
                         .frame(minHeight: 44)
@@ -392,7 +407,7 @@ struct DashboardView: View {
                 HStack {
                     Text("Check-in").cardCaption()
                     Spacer()
-                    FridgeIcon(.iconPencil, size: 20)
+                    FridgeIcon(.kitEdit, size: 20)
                 }
                 Spacer()
                 Text(profile.checkinTimeLabel)

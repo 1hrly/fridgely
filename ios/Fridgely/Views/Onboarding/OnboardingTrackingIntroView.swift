@@ -13,7 +13,7 @@ struct OnboardingTrackingIntroView: View {
         } accessory: {
             VStack(spacing: 20) {
                 HStack(spacing: 12) {
-                    FridgeIcon(used ? .iconDone : .iconStrawberry, size: 42)
+                    FridgeIcon(used ? .kitCheckCircle : .iconStrawberry, size: 42)
                         .frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Strawberries").font(FridgeType.label).strikethrough(used)
@@ -27,13 +27,8 @@ struct OnboardingTrackingIntroView: View {
                         withAnimation(reduceMotion ? nil : .snappy) { used.toggle() }
                     } label: {
                         Text(used ? "Undo" : "Used")
-                            .font(FridgeType.medium(14, relativeTo: .subheadline))
-                            .padding(.horizontal, 15)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(used ? Palette.blue : Palette.cherry)
-                            .background(used ? Palette.sky : Palette.blush, in: Capsule())
                     }
-                    .buttonStyle(SetupPressStyle())
+                    .buttonStyle(KitButtonStyle(variant: .soft, tone: used ? .info : .danger))
                 }
                 HStack(spacing: 12) {
                     FridgeIcon(.iconMilk, size: 42).frame(height: 48)

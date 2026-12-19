@@ -2,7 +2,8 @@ import SwiftUI
 
 struct Daylight {
     let hour: Int
-    let mascot: ImageResource
+    let onboardingMascot: ImageResource
+    let checkinMascot: ImageResource
     let sky: Color
     let horizon: Color
     let ridge: Color
@@ -15,25 +16,29 @@ struct Daylight {
         self.hour = hour
         switch hour {
         case 6...9:
-            mascot = .fridgeMorning
+            onboardingMascot = .fridgeMorning
+            checkinMascot = .fridgeRise
             sky = Color(hex: 0x73CBFF)
             horizon = Color(hex: 0xEAF8FF)
             ridge = Color(hex: 0x629CFA)
             hill = Color(hex: 0xAE96FF)
         case 10...15:
-            mascot = .fridgeNoon
+            onboardingMascot = .fridgeNoon
+            checkinMascot = .fridgeMidday
             sky = Color(hex: 0x84BCFF)
             horizon = Color(hex: 0xDFF2FF)
             ridge = Color(hex: 0xAB98F9)
             hill = Color(hex: 0x74ADFF)
         case 16...18:
-            mascot = .fridgeEvening
+            onboardingMascot = .fridgeEvening
+            checkinMascot = .fridgeDusk
             sky = Color(hex: 0xC799FF)
             horizon = Color(hex: 0xFFAC76)
             ridge = Color(hex: 0x9E7AF2)
             hill = Color(hex: 0xF76183)
         default:
-            mascot = .fridgeNight
+            onboardingMascot = .fridgeNight
+            checkinMascot = .fridgeBedtime
             sky = Color(hex: 0x91A5F4)
             horizon = Color(hex: 0xCBB5FF)
             ridge = Color(hex: 0x9174ED)

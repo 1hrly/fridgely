@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 nonisolated struct AssistantFood: Codable, Equatable, Sendable {
@@ -21,10 +22,7 @@ nonisolated struct AssistantFood: Codable, Equatable, Sendable {
     }
 
     static func isCount(_ unit: String?) -> Bool {
-        switch unit?.lowercased() ?? "" {
-        case "", "item", "items", "pc", "pcs", "piece", "pieces", "count", "each": true
-        default: false
-        }
+        IngredientCatalog.isCount(unit)
     }
 }
 
@@ -49,6 +47,7 @@ nonisolated struct AssistantPlan: Decodable, Sendable {
         let item: AssistantFood?
         var activity: [StockActivity]? = nil
         var bounds: ScanBounds? = nil
+        var visualRipenessScore: Double? = nil
     }
 
     let message: String
@@ -72,7 +71,14 @@ nonisolated struct RecipeSuggestion: Codable, Sendable {
     var equipment: [Appliance]?
     var pantry: [String]?
     var tags: [String]?
-    var nutrition: NutritionEstimate?
+    var nutrition: NutritionEstimate? { NutritionEstimate.from(ingredients, servings: servings ?? 1) }
+
+    var spec: RecipeSpec {
+        RecipeSpec(id: key, ingredients: ingredients.map { part in
+            let measure = IngredientCatalog.standard.measure(part.name, part.unit)
+            return .init(catalogId: measure.catalogId, requiredQtyBase: part.quantity * measure.factor / Double(max(1, servings ?? 1)))
+        })
+    }
 
     var key: String { title.foodKey }
 }
@@ -85,6 +91,22 @@ nonisolated struct NutritionEstimate: Codable, Sendable {
 
     static let zero = Self(calories: 0, protein: 0, carbs: 0, fat: 0)
 
+    static func total(_ values: [Self]) -> Self? { values.isEmpty ? nil : values.reduce(.zero, +) }
+
+    static func from(_ ingredients: [RecipeSuggestion.Ingredient], servings: Int = 1) -> Self? {
+        let catalog = IngredientCatalog.standard
+        var total = Macros(), matched = false
+        for part in ingredients {
+            let measure = catalog.measure(part.name, part.unit)
+            guard let entry = catalog.ingredients[measure.catalogId], part.quantity > 0, part.quantity <= 1_000_000 else { continue }
+            total.add(entry.per100g, times: part.quantity * measure.factor * entry.gramsPerBase / 100 / Double(max(1, servings)))
+            matched = true
+        }
+        guard matched else { return nil }
+        return Self(calories: Int(total.calories.rounded()), protein: Int(total.protein.rounded()),
+                    carbs: Int(total.carbs.rounded()), fat: Int(total.fat.rounded()))
+    }
+
     static func + (lhs: Self, rhs: Self) -> Self {
         Self(calories: lhs.calories + rhs.calories, protein: lhs.protein + rhs.protein,
              carbs: lhs.carbs + rhs.carbs, fat: lhs.fat + rhs.fat)
@@ -93,6 +115,6 @@ nonisolated struct NutritionEstimate: Codable, Sendable {
 
 nonisolated struct PlateEstimate: Decodable, Sendable {
     let title: String
-    let nutrition: NutritionEstimate
+    var nutrition: NutritionEstimate { NutritionEstimate.from(ingredients) ?? .zero }
     let ingredients: [RecipeSuggestion.Ingredient]
 }

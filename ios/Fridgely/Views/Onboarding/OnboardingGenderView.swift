@@ -11,7 +11,7 @@ struct OnboardingGenderView: View {
             artHeight: 160
         ) {
             GroceryArt(
-                mascot: gender?.mascot ?? .fridgeHug,
+                mascot: gender?.onboardingMascot ?? .fridgeHug,
                 enteringFrom: gender == .female || gender == .nonBinary ? .leading : .trailing
             )
         } accessory: {
@@ -26,9 +26,10 @@ struct OnboardingGenderView: View {
                                 .font(selected ? FridgeType.label : FridgeType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
-                            if selected {
-                                FridgeIcon(.iconDone, size: 24)
-                            }
+                            Circle()
+                                .strokeBorder(selected ? Palette.violetFill : KitToken.gray500, lineWidth: selected ? 5 : 1)
+                                .frame(width: 18, height: 18)
+                                .accessibilityHidden(true)
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)

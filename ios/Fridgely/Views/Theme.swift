@@ -8,11 +8,11 @@ extension Color {
 
 enum FridgeType {
     static let hero = medium(44, relativeTo: .largeTitle)
-    static let title = medium(29, relativeTo: .title)
-    static let heading = medium(21, relativeTo: .title2)
-    static let label = medium(16, relativeTo: .body)
-    static let body = Font.custom("PlusJakartaSans-Regular", size: 16, relativeTo: .body)
-    static let detail = Font.custom("PlusJakartaSans-Regular", size: 14, relativeTo: .subheadline)
+    static let title = medium(KitToken.headingXL, relativeTo: .title)
+    static let heading = medium(KitToken.headingMD, relativeTo: .title2)
+    static let label = medium(KitToken.textMD, relativeTo: .body)
+    static let body = Font.custom("PlusJakartaSans-Regular", size: KitToken.textMD, relativeTo: .body)
+    static let detail = Font.custom("PlusJakartaSans-Regular", size: KitToken.textSM, relativeTo: .subheadline)
     static let caption = Font.custom("PlusJakartaSans-Regular", size: 13, relativeTo: .footnote)
 
     static func medium(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
@@ -21,32 +21,25 @@ enum FridgeType {
 }
 
 enum Palette {
-    static let ink = Color(hex: 0x241F39)
-    static let muted = Color(hex: 0x554F68)
-    static let canvas = Color(hex: 0xFFFCF7)
-    static let surface = Color.white
+    static let ink = KitToken.gray1000
+    static let muted = KitToken.gray500
+    static let canvas = KitToken.gray50
+    static let surface = KitToken.gray0
 
-    static let cherry = Color(hex: 0xBC153B)
-    static let blue = Color(hex: 0x204FB1)
-    static let amber = Color(hex: 0x874100)
-    static let blush = Color(hex: 0xFFE0E2)
-    static let sky = Color(hex: 0xD8EAFF)
-    static let butter = Color(hex: 0xFFEA94)
-    static let lilac = Color(hex: 0xE5DBFF)
+    static let cherry = KitToken.red600
+    static let blue = KitToken.blue600
+    static let amber = KitToken.orange700
+    static let blush = KitToken.red50
+    static let sky = KitToken.blue50
+    static let butter = KitToken.yellow75
+    static let lilac = KitToken.purple50
 
-    static let violetFill = Color(hex: 0x6535D0)
-    static let actionInk = Color(hex: 0x2C2034)
-    static let action = LinearGradient(
-        colors: [Color(hex: 0xFFE058), Color(hex: 0xFFBB32)],
-        startPoint: .leading, endPoint: .trailing
-    )
+    static let violetFill = KitToken.purple600
+    static let actionInk = KitToken.gray900
+    static let action = KitToken.yellow300
 }
 
-enum Freshness: String, CaseIterable, Identifiable {
-    case fresh, soon, expired
-
-    var id: Self { self }
-
+@MainActor extension Freshness {
     var label: String {
         switch self {
         case .fresh: "Fresh"
@@ -56,17 +49,21 @@ enum Freshness: String, CaseIterable, Identifiable {
     }
 
     var color: Color {
+        tone.text
+    }
+
+    var tone: KitTone {
         switch self {
-        case .fresh: Color(hex: 0x087048)
-        case .soon: Palette.amber
-        case .expired: Palette.cherry
+        case .fresh: .success
+        case .soon: .warning
+        case .expired: .danger
         }
     }
 
     var marker: Color {
         switch self {
         case .fresh: Color(hex: 0x22AC64)
-        case .soon: Color(hex: 0xFFB71B)
+        case .soon: KitToken.yellow400
         case .expired: Color(hex: 0xF13F54)
         }
     }
@@ -92,17 +89,13 @@ struct FittingRow<Content: View>: View {
     }
 }
 
-extension FridgeItem {
-    var freshness: Freshness {
-        guard let expiresAt else { return .fresh }
-        let calendar = Calendar.current
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: .now), to: calendar.startOfDay(for: expiresAt)).day ?? 0
-        if days < 0 { return .expired }
-        return days <= 2 ? .soon : .fresh
-    }
-
+@MainActor extension FridgeItem {
     var expiryLabel: String {
-        guard let expiresAt else { return "No expiry date" }
+        guard let expiresAt = effectiveExpiry else { return "No expiry date" }
+        if self.expiresAt == nil {
+            let label = freshness == .expired ? "Past estimate" : "Estimated"
+            return "\(label): \(expiresAt.formatted(date: .abbreviated, time: .shortened))"
+        }
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: expiresAt)).day ?? 0
         switch days {
         case ..<(-1): return "Expired \(-days) days ago"
@@ -133,6 +126,7 @@ extension View {
 
     func fridgeBackground(hour: Int, framing: DaylightScene.Framing = .header) -> some View {
         font(FridgeType.body)
+            .toggleStyle(KitSwitchStyle())
             .scrollContentBackground(.hidden)
             .background { DaylightScene(hour: hour, framing: framing) }
     }
@@ -152,14 +146,14 @@ extension View {
 
     func softSurface(fill: Color = Palette.surface) -> some View {
         background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: KitToken.radius2XL, style: .continuous)
                 .fill(fill)
-                .shadow(color: .black.opacity(0.045), radius: 14, y: 6)
+                .shadow(color: .black.opacity(0.05), radius: 3, y: 1)
         }
     }
 
     func card(fill: Color = Palette.surface) -> some View {
-        padding(20)
+        padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
             .softSurface(fill: fill)
@@ -168,43 +162,6 @@ extension View {
     func cardCaption() -> some View {
         font(FridgeType.label)
             .foregroundStyle(Palette.ink)
-    }
-
-    func choiceLabel(selected: Bool) -> some View {
-        font(FridgeType.medium(14, relativeTo: .subheadline))
-            .foregroundStyle(selected ? Color.accentColor : Palette.muted)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(selected ? Palette.lilac : Palette.ink.opacity(0.055), in: Capsule())
-            .overlay(alignment: .bottom) {
-                if selected {
-                    Circle().fill(Color.accentColor).frame(width: 4, height: 4).padding(.bottom, 4)
-                }
-            }
-    }
-}
-
-struct PrimaryActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(FridgeType.label)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(enabled ? Palette.actionInk : Palette.muted)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .frame(minHeight: 50)
-            .background {
-                Capsule().fill(Palette.ink.opacity(0.06))
-                    .overlay { Capsule().fill(Palette.action).opacity(enabled ? 1 : 0) }
-            }
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.78 : 1)
     }
 }
 
@@ -238,9 +195,10 @@ struct ItemRow: View {
             Text(item.expiryLabel)
                 .font(FridgeType.caption)
                 .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
-            if item.frozenAt != nil { Text("Freezer").font(FridgeType.caption).foregroundStyle(Palette.blue) }
-            if item.reserved { Label("Saved for tonight", fridgeIcon: .iconLock, size: 16).font(FridgeType.caption) }
-            if let person = item.claimedBy { Label("Claimed by \(person)", fridgeIcon: .iconLock, size: 16).font(FridgeType.caption) }
+            if item.frozenAt != nil { Text("Freezer").kitBadge(.info) }
+            if item.batch.zone == .pantry { Text("Pantry").kitBadge(.info) }
+            if item.reserved { Label("Saved for tonight", fridgeIcon: .kitLock, size: 16).font(FridgeType.caption) }
+            if let person = item.claimedBy { Label("Claimed by \(person)", fridgeIcon: .kitLock, size: 16).font(FridgeType.caption) }
         }
     }
 

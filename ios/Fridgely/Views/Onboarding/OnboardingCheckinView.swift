@@ -3,6 +3,7 @@ import SwiftUI
 struct CheckinTimePicker<Settings: View>: View {
     @Binding var checkinHour: Int
     let title: LocalizedStringKey
+    var isOnboarding = false
     @ViewBuilder let settings: () -> Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -12,7 +13,7 @@ struct CheckinTimePicker<Settings: View>: View {
             let size = max(0, min(proxy.size.width * 0.64, proxy.size.height * 0.32))
             ScrollView {
                 VStack(spacing: 0) {
-                    GroceryArt(mascot: scene.mascot)
+                    GroceryArt(mascot: isOnboarding ? scene.onboardingMascot : scene.checkinMascot)
                         .frame(width: size, height: size)
                         .offset(x: (0.5 - scene.sunPosition) * size * 0.27)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
@@ -40,9 +41,10 @@ struct CheckinTimePicker<Settings: View>: View {
                     .clipped()
                     Spacer(minLength: 12)
                     ViewThatFits(in: .horizontal) {
-                        HStack { presets }
-                        VStack { presets }
+                        HStack(spacing: 2) { presets }
+                        VStack(spacing: 2) { presets }
                     }
+                    .kitSegmentedControl()
                     settings()
                 }
                 .frame(maxWidth: 440)
@@ -66,7 +68,7 @@ struct CheckinTimePicker<Settings: View>: View {
             Haptics.tap()
             withAnimation(reduceMotion ? nil : .snappy) { checkinHour = hour }
         } label: {
-            Text(label).choiceLabel(selected: selected)
+            Text(label).kitSegment(selected: selected)
         }
         .buttonStyle(SetupPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])

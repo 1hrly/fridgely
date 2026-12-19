@@ -34,11 +34,11 @@ struct CookSteps: View {
                 if step + 1 < recipe.steps.count {
                     Button(action: next) {
                         Text("Next step").frame(maxWidth: .infinity)
-                    }.buttonStyle(PrimaryActionStyle())
+                    }.buttonStyle(KitButtonStyle())
                 } else {
                     Button(action: finish) {
                         Text("I cooked this").frame(maxWidth: .infinity)
-                    }.buttonStyle(PrimaryActionStyle())
+                    }.buttonStyle(KitButtonStyle())
                         .accessibilityIdentifier("finishCookMode")
                 }
             }
@@ -64,18 +64,19 @@ struct CookSteps: View {
             Text(recipe.title).fridgeHeading(FridgeType.heading)
             Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted)
             if warnAllergens {
-                Text("Check labels and cross-contact risks. Recipe suggestions can't verify allergens.")
-                    .font(FridgeType.detail).foregroundStyle(Palette.cherry)
+                KitAlert(message: "Check labels and cross-contact risks. Recipe suggestions can't verify allergens.", tone: .warning)
             }
-            ProgressView(value: Double(step + 1), total: Double(recipe.steps.count)).id("instruction")
             SwipeCard(left: "Next", right: "Back", onLeft: next, onRight: previous) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Step \(step + 1) of \(recipe.steps.count)").font(FridgeType.label)
+                    HStack {
+                        KitCircularProgress(value: Double(step + 1), total: Double(recipe.steps.count)).accessibilityHidden(true)
+                        Text("Step \(step + 1) of \(recipe.steps.count)").font(FridgeType.label)
+                    }
                     Text(recipe.steps[step]).fridgeHeading(FridgeType.heading)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
                 }.padding(20).softSurface()
-            }
-            if let errorMessage { Text(errorMessage).foregroundStyle(Palette.cherry) }
+            }.id("instruction")
+            if let errorMessage { KitAlert(message: errorMessage) }
             if step + 1 == recipe.steps.count {
                 Text("Mark as cooked to subtract these amounts. You can undo it here.").font(FridgeType.detail)
             }
@@ -83,9 +84,9 @@ struct CookSteps: View {
                 if voice.enabled { voice.stop() }
                 else { Task { await voice.start(step: recipe.steps[step], perform: respond) } }
             } label: {
-                Label(voice.enabled ? "Stop listening" : "Hands-free cooking", fridgeIcon: .iconChat)
-                    .font(FridgeType.label).padding(12).background(Palette.lilac, in: Capsule())
+                Label(voice.enabled ? "Stop listening" : "Hands-free cooking", fridgeIcon: .kitChat)
             }
+            .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
             if !voice.status.isEmpty { Text(voice.status).font(FridgeType.label).foregroundStyle(Palette.blue) }
             Text("Try \"Next step\", \"Repeat step\", \"Start a 6 minute timer for onions\" or \"Swap spinach\".")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
@@ -116,7 +117,7 @@ struct CookSteps: View {
                     VStack(alignment: .leading) {
                         Text(timer.name).font(FridgeType.label)
                         if elapsed.contains(timer.id) {
-                            Label("Time's up", fridgeIcon: .iconBell)
+                            Label("Time's up", fridgeIcon: .kitBell)
                         } else {
                             Text(timerInterval: timer.started...timer.end, countsDown: true)
                                 .font(FridgeType.heading.monospacedDigit())
@@ -134,10 +135,10 @@ struct CookSteps: View {
                 }
             }
             if timers.count - elapsed.count < 3 {
-                TextField("Timer name, e.g. onions", text: $name).textFieldStyle(.roundedBorder)
+                TextField("Timer name, e.g. onions", text: $name).kitInput()
                 Stepper("Timer · \(minutes) min", value: $minutes, in: 1...180)
                 Button("Start timer") { _ = start(name, seconds: minutes * 60); name = "" }
-                    .buttonStyle(PrimaryActionStyle())
+                    .buttonStyle(KitButtonStyle())
                     .accessibilityIdentifier("startCookTimer")
             }
             if !alerts {

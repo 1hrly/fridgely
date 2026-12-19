@@ -2,12 +2,21 @@ import Lottie
 import SwiftUI
 
 extension Gender {
-    var mascot: ImageResource {
+    var onboardingMascot: ImageResource {
         switch self {
         case .female: .fridgeRibbon
         case .male: .fridgeCap
         case .nonBinary: .fridgeBeats
         case .undisclosed: .fridgeIncognito
+        }
+    }
+
+    var profileMascot: ImageResource {
+        switch self {
+        case .female: .fridgeBadgeRibbon
+        case .male: .fridgeBadgeCap
+        case .nonBinary: .fridgeBadgeBeats
+        case .undisclosed: .fridgeBadgeShades
         }
     }
 }
@@ -38,12 +47,33 @@ struct FridgeMark: View {
         .fridgeNight: "FridgeNight",
         .fridgeBell: "FridgeBell",
         .fridgeChampion: "FridgeChampion",
+
         .fridgeBasket: "FridgeBasket",
         .fridgeFresh: "FridgeFresh",
         .fridgeSoon: "FridgeSoon",
         .fridgeCalendar: "FridgeCalendar",
         .fridgeScout: "FridgeScout",
         .fridgeAssistant: "FridgeAssistant",
+        .fridgeAlarm: "FridgeAlarm",
+        .fridgeBadgeBeats: "FridgeBadgeBeats",
+        .fridgeBadgeCap: "FridgeBadgeCap",
+        .fridgeBadgeRibbon: "FridgeBadgeRibbon",
+        .fridgeBadgeShades: "FridgeBadgeShades",
+        .fridgeBedtime: "FridgeBedtime",
+        .fridgeDeck: "FridgeDeck",
+        .fridgeDusk: "FridgeDusk",
+        .fridgeGuide: "FridgeGuide",
+        .fridgeHousehold: "FridgeHousehold",
+        .fridgeLabel: "FridgeLabel",
+        .fridgeLens: "FridgeLens",
+        .fridgeList: "FridgeList",
+        .fridgeMidday: "FridgeMidday",
+        .fridgePlate: "FridgePlate",
+        .fridgePrivacy: "FridgePrivacy",
+        .fridgePulse: "FridgePulse",
+        .fridgeRise: "FridgeRise",
+        .fridgeSettings: "FridgeSettings",
+        .fridgeThinking: "FridgeThinking",
     ]
 
     @ViewBuilder private var artwork: some View {

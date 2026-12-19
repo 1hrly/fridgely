@@ -17,17 +17,10 @@ struct ProfileView: View {
             List {
                 Section {
                     VStack(spacing: 12) {
-                        FridgeMark(image: profile.gender.mascot)
+                        FridgeMark(image: profile.gender.profileMascot)
                             .frame(width: 134, height: 134)
                             .overlay(alignment: .bottomTrailing) {
-                                Text(profile.initials)
-                                    .font(FridgeType.medium(14, relativeTo: .subheadline))
-                                    .foregroundStyle(Palette.surface)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.65)
-                                    .frame(width: 38, height: 38)
-                                    .background(Palette.cherry, in: Circle())
-                                    .accessibilityHidden(true)
+                                KitAvatar(initials: profile.initials, size: 40)
                             }
                         Text(profile.name.isEmpty ? "My profile" : profile.name)
                             .fridgeHeading(FridgeType.heading)
@@ -39,16 +32,16 @@ struct ProfileView: View {
                     NavigationLink {
                         KitchenSettingsView(profile: profile)
                     } label: {
-                        Label("My kitchen", fridgeIcon: .iconRecipes)
+                        Label("My kitchen", fridgeIcon: .kitBookOpen)
                     }
                     NavigationLink {
                         SavedMealsView(profile: profile)
                     } label: {
-                        Label("Saved recipes", fridgeIcon: .iconStars)
+                        Label("Saved recipes", fridgeIcon: .kitSparkles)
                     }
                     #if !IPHONE_PREVIEW
                     NavigationLink { HouseholdView() } label: {
-                        Label("Shared kitchen", fridgeIcon: .iconPerson)
+                        Label("Shared kitchen", fridgeIcon: .kitUser)
                     }
                     #endif
                     if profile.age > 0 {
@@ -73,7 +66,7 @@ struct ProfileView: View {
                         Haptics.tap()
                         replaying = true
                     } label: {
-                        Label("Replay onboarding", fridgeIcon: .iconReplay, size: 26)
+                        Label("Replay onboarding", fridgeIcon: .kitArrowRotateCcw, size: 26)
                     }
                     .fullScreenCover(isPresented: $replaying) {
                         OnboardingView(replay: true)
@@ -83,8 +76,9 @@ struct ProfileView: View {
                 Section {
                     #if !IPHONE_PREVIEW
                     NavigationLink { AccountView(profile: profile) } label: {
-                        Label("Account", fridgeIcon: .iconPerson)
+                        Label("Account", fridgeIcon: .kitUser)
                     }
+                    #endif
                     if profile.aiConsentVersion == AIConsent.version {
                         Button("Turn off AI processing") {
                             profile.aiConsentVersion = 0
@@ -92,10 +86,9 @@ struct ProfileView: View {
                             catch { saveFailed = true }
                         }
                     } else {
-                        Text("AI processing is off. We'll ask before sharing anything with Mistral AI.")
+                        Text("AI processing is off. We'll ask before using AI.")
                             .font(FridgeType.detail)
                     }
-                    #endif
                     Link("Privacy Policy", destination: FridgelyLinks.privacy)
                     Link("Terms of Use (EULA)", destination: FridgelyLinks.terms)
                     Link("Contact Support", destination: FridgelyLinks.support)

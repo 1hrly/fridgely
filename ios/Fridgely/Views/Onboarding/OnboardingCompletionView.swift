@@ -24,14 +24,14 @@ struct OnboardingCompletionView: View {
                             .foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    FridgeIcon(.iconDone, size: 30)
+                    FridgeIcon(.kitCheckCircle, size: 30)
                 }
                 LabeledContent {
                     Text(UserProfile.label(forHour: checkinHour))
                         .font(FridgeType.label)
                         .foregroundStyle(Color.accentColor)
                 } label: {
-                    Label("Daily check-in", fridgeIcon: .iconClock)
+                    Label("Daily check-in", fridgeIcon: .kitClock)
                         .font(FridgeType.detail)
                 }
                 Divider()
@@ -46,7 +46,7 @@ struct OnboardingCompletionView: View {
                     }
                     .padding(.top, 14)
                 } label: {
-                    Label("Personalize my kitchen", fridgeIcon: .iconRecipes)
+                    Label("Personalize my kitchen", fridgeIcon: .kitBookOpen)
                         .font(FridgeType.label)
                         .frame(minHeight: 44)
                 }

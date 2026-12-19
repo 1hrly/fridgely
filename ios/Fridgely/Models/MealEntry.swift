@@ -6,25 +6,25 @@ final class MealEntry {
     @Attribute(.unique) var id: UUID
     var date: Date
     var title: String
-    var calories: Int
-    var protein: Int
-    var carbs: Int
-    var fat: Int
+    // Retain legacy columns for lightweight migration, never reuse old model estimates.
+    private var calories: Int = 0
+    private var protein: Int = 0
+    private var carbs: Int = 0
+    private var fat: Int = 0
+    private var portions: Data?
     var deducted: [String]
     @Attribute(.externalStorage) var thumbnail: Data?
 
-    var nutrition: NutritionEstimate {
-        NutritionEstimate(calories: calories, protein: protein, carbs: carbs, fat: fat)
+    var nutrition: NutritionEstimate? {
+        guard let portions, let parts = try? JSONDecoder().decode([RecipeSuggestion.Ingredient].self, from: portions) else { return nil }
+        return NutritionEstimate.from(parts)
     }
 
     init(id: UUID, plate: PlateEstimate, thumbnail: Data?) {
         self.id = id
         date = .now
         title = plate.title
-        calories = plate.nutrition.calories
-        protein = plate.nutrition.protein
-        carbs = plate.nutrition.carbs
-        fat = plate.nutrition.fat
+        portions = try? JSONEncoder().encode(plate.ingredients)
         deducted = plate.ingredients.map { "\($0.quantity.formatted()) \($0.unit) \($0.name)" }
         self.thumbnail = thumbnail
     }

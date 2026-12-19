@@ -79,7 +79,7 @@ nonisolated struct FridgeSnapshot: Codable, Equatable {
             if let newValue {
                 store?.set(try? JSONEncoder().encode(newValue), forKey: "shelf")
             } else { store?.removeObject(forKey: "shelf") }
-            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 }

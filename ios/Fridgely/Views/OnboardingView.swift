@@ -100,7 +100,7 @@ struct OnboardingView: View {
         Button {
             Haptics.tap()
             dismiss()
-        } label: { FridgeIcon(.iconClose) }
+        } label: { FridgeIcon(.kitX) }
         .accessibilityLabel("Close preview")
         .setupIconButton()
         .padding(.trailing, 20)
@@ -110,27 +110,19 @@ struct OnboardingView: View {
     private var progress: some View {
         let count = steps.count - 2
         return HStack(spacing: 16) {
-            Button(action: goBack) { FridgeIcon(.iconBack, size: 20) }
+            Button(action: goBack) { FridgeIcon(.kitArrowLeft, size: 20) }
                 .accessibilityLabel("Back")
                 .setupIconButton()
                 .disabled(isRequesting)
-            HStack(spacing: 5) {
-                ForEach(1...count, id: \.self) { index in
-                    Capsule()
-                        .fill(index <= position ? steps[index].progressColor : Palette.ink.opacity(0.1))
-                        .frame(height: 6)
-                }
-            }
-            .accessibilityElement()
-            .accessibilityLabel("Step \(position) of \(count)")
-            if replay {
-                closePreview
-            } else {
-                Text("\(position) / \(count)")
-                    .font(FridgeType.caption.monospacedDigit())
-                    .foregroundStyle(Palette.ink)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
                     .accessibilityHidden(true)
+                Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
             }
+            Spacer(minLength: 0)
+            if replay { closePreview }
+            else { Color.clear.frame(width: 44, height: 44) }
         }
         .padding(.leading, 20)
         .padding(.trailing, replay ? 0 : 20)
@@ -142,16 +134,11 @@ struct OnboardingView: View {
             Button(action: advance) {
                 HStack(spacing: 10) {
                     Text(primaryTitle)
-                    if isRequesting {
-                        FridgeIcon(.iconSoon)
-                    } else {
-                        FridgeIcon(step == .done ? .iconCheck : .iconNext)
-                            .id(step)
-                    }
+                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight).id(step)
                 }
                 .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(PrimaryActionStyle())
+            .buttonStyle(KitButtonStyle(loading: isRequesting))
             .disabled(!canAdvance)
             .accessibilityLabel(primaryTitle)
             .accessibilityIdentifier("primaryButton")
@@ -161,7 +148,7 @@ struct OnboardingView: View {
                     .frame(minHeight: 44)
                     .disabled(isRequesting)
             } else if step == .welcome {
-                Label("No account needed to get started", fridgeIcon: .iconLock, size: 17)
+                Label("No account needed to get started", fridgeIcon: .kitLock, size: 17)
                     .font(FridgeType.caption)
                     .foregroundStyle(Palette.muted)
             }
@@ -268,7 +255,7 @@ struct OnboardingView: View {
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .checkin:
-            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time") { EmptyView() }
+            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time", isOnboarding: true) { EmptyView() }
         case .notifications:
             OnboardingNotificationsView(checkinHour: checkinHour)
         case .done:

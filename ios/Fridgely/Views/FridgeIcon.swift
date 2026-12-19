@@ -49,25 +49,22 @@ struct FridgeIcon: View {
 
         init(_ image: ImageResource) {
             switch image {
-            case .iconBell, .iconBellOff, .iconClock:
+            case .kitBell, .kitNotificationOffBell, .kitClock:
                 pivot = .top
                 tilt = -15
-            case .iconReplay, .iconRefresh, .iconSoon:
-                tilt = image == .iconReplay ? -26 : 26
+            case .kitArrowRotateCcw, .kitRegenerate, .iconSoon:
+                tilt = image == .kitArrowRotateCcw ? -26 : 26
             case .iconHaptics:
                 tilt = -11
                 dx = 0.05
-            case .iconNext, .iconChevron, .iconBack, .iconUndo, .iconSuggest:
+            case .kitArrowRight, .kitChevronRight, .kitArrowLeft, .kitUndo:
                 directional = true
-                dx = image == .iconNext || image == .iconChevron ? 0.12 : -0.12
-                dy = image == .iconSuggest ? -0.1 : 0
-            case .iconSend:
-                directional = true
-                dx = 0.08
+                dx = image == .kitArrowRight || image == .kitChevronRight ? 0.12 : -0.12
+            case .kitArrowUpLg:
                 dy = -0.08
-            case .iconDone, .iconCheck, .iconAdd, .iconPlus, .iconMinus, .iconCamera, .iconChat:
+            case .kitCheckCircle, .kitCheck, .kitPlus, .kitMinus, .kitCamera, .kitChat:
                 zoom = 0.13
-            case .iconMore, .iconClose, .iconUnchecked:
+            case .kitDotsHorizontal, .kitX, .kitSquareCheckboxUnchecked:
                 zoom = 0.05
             default:
                 pivot = .bottom

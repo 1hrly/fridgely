@@ -1,0 +1,38 @@
+[
+  {
+    "id": "egg_large", "names": ["Eggs", "egg", "large egg", "large eggs"],
+    "unit": "pcs", "gramsPerBase": 50, "conversions": {"dozen": 12},
+    "fridgeHours": 504, "openedMultiplier": 0.1, "costPer100g": 0.60,
+    "per100g": {"calories": 143, "protein": 12.6, "carbs": 0.7, "fat": 9.5}
+  },
+  {
+    "id": "milk_whole", "names": ["Milk", "whole milk"],
+    "unit": "ml", "gramsPerBase": 1.03, "conversions": {"cup": 240, "tbsp": 15, "tsp": 5},
+    "fridgeHours": 216, "freezerHours": 2160, "openedMultiplier": 0.5, "costPer100g": 0.12,
+    "per100g": {"calories": 61, "protein": 3.2, "carbs": 4.8, "fat": 3.3}
+  },
+  {
+    "id": "spinach_raw", "names": ["Spinach", "baby spinach", "raw spinach"],
+    "unit": "g", "gramsPerBase": 1, "conversions": {"cup": 30, "bunch": 150},
+    "fridgeHours": 120, "freezerHours": 4320, "openedMultiplier": 0.6, "costPer100g": 1,
+    "per100g": {"calories": 23, "protein": 2.9, "carbs": 3.6, "fat": 0.4}
+  },
+  {
+    "id": "paneer", "names": ["Paneer"],
+    "unit": "g", "gramsPerBase": 1, "conversions": {},
+    "fridgeHours": 96, "freezerHours": 2160, "openedMultiplier": 0.5, "costPer100g": 1,
+    "per100g": {"calories": 265, "protein": 18.3, "carbs": 1.2, "fat": 20.8}
+  },
+  {
+    "id": "chicken_raw", "names": ["Chicken", "chicken breast", "raw chicken"],
+    "unit": "g", "gramsPerBase": 1, "conversions": {},
+    "fridgeHours": 48, "freezerHours": 2160, "openedMultiplier": 0.5, "costPer100g": 1.25,
+    "per100g": {"calories": 120, "protein": 22.5, "carbs": 0, "fat": 2.6}
+  },
+  {
+    "id": "olive_oil", "names": ["Olive oil", "extra virgin olive oil"],
+    "unit": "g", "gramsPerBase": 1, "conversions": {"tbsp": 14, "tsp": 4.67, "ml": 0.91, "cup": 218},
+    "pantryHours": 8760, "openedMultiplier": 0.5, "costPer100g": 1.5,
+    "per100g": {"calories": 884, "protein": 0, "carbs": 0, "fat": 100}
+  }
+]

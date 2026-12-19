@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ItemEditorView: View {
     private static let categories = ["Produce", "Dairy", "Meat & fish", "Leftovers", "Drinks", "Other"]
-    private static let units = ["", "g", "kg", "ml", "L", "oz", "lb"]
+    private static let units = ["", "g", "kg", "ml", "L", "oz", "lb", "cup", "bunch", "tbsp", "tsp"]
     private let item: FridgeItem?
     private let onSave: (FridgeItem) -> Void
 
@@ -48,7 +48,7 @@ struct ItemEditorView: View {
                     HStack(spacing: 12) {
                         FridgeIcon(GroceryIcon.image(for: name, category: category), size: 44)
                         TextField("Name, e.g. Milk", text: $name)
-                            .font(FridgeType.body)
+                            .kitInput(focused: isNameFocused, invalid: trimmedName.utf16.count > 100)
                             .textInputAutocapitalization(.sentences)
                             .focused($isNameFocused)
                             .submitLabel(.done)
@@ -87,13 +87,14 @@ struct ItemEditorView: View {
                 .listRowBackground(Palette.surface.opacity(0.86))
                 Section {
                     Toggle(isOn: $hasExpiry) {
-                        Label("Expiry date", fridgeIcon: .iconCalendar)
+                        Label("Expiry date", fridgeIcon: .kitCalendar)
                     }
                     .tint(Palette.violetFill)
                     ViewThatFits(in: .horizontal) {
-                        HStack { shortcuts }
-                        VStack { shortcuts }
+                        HStack(spacing: 2) { shortcuts }
+                        VStack(spacing: 2) { shortcuts }
                     }
+                    .kitSegmentedControl()
                     if hasExpiry {
                         DatePicker("Expires", selection: $expiresAt, displayedComponents: .date)
                     }
@@ -131,7 +132,7 @@ struct ItemEditorView: View {
                 Haptics.tick()
             }
         } label: {
-            FridgeIcon(.iconMinus).frame(width: 44, height: 44).contentShape(Rectangle())
+            FridgeIcon(.kitMinus).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Decrease quantity")
         .disabled((amount ?? 0) <= 1)
@@ -139,13 +140,14 @@ struct ItemEditorView: View {
             .keyboardType(.decimalPad)
             .multilineTextAlignment(.center)
             .font(FridgeType.label.monospacedDigit())
+            .kitInput(invalid: amount == nil)
             .frame(minWidth: 60, maxWidth: 104)
             .accessibilityIdentifier("itemQuantity")
         Button {
             quantity = Self.format((amount ?? 0) + 1)
             Haptics.tick()
         } label: {
-            FridgeIcon(.iconPlus).frame(width: 44, height: 44).contentShape(Rectangle())
+            FridgeIcon(.kitPlus).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Increase quantity")
         .disabled((amount ?? 0) >= 1_000_000)
@@ -166,7 +168,7 @@ struct ItemEditorView: View {
             hasExpiry = true
             Haptics.tap()
         } label: {
-            Text(title).choiceLabel(selected: selected)
+            Text(title).kitSegment(selected: selected)
         }
         .buttonStyle(SetupPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -174,33 +176,25 @@ struct ItemEditorView: View {
 
     private func save() {
         guard let amount else { return }
-        let entry = item ?? FridgeItem(id: UUID().uuidString, name: trimmedName)
         let endOfDay = Calendar.current.dateInterval(of: .day, for: expiresAt)?.end.addingTimeInterval(-1)
         do {
-            try modelContext.save()
-            entry.name = trimmedName
-            entry.category = category
-            entry.quantity = amount
-            entry.unit = unit.isEmpty ? nil : unit
-            entry.expiresAt = hasExpiry ? endOfDay : nil
-            entry.updatedAt = .now
-            if item == nil {
-                modelContext.insert(entry)
-                UserProfile.record(.add, food: entry.food, in: modelContext)
-            }
-            try modelContext.save()
+            let food = AssistantFood(name: trimmedName, category: category, quantity: amount,
+                                     unit: unit.isEmpty ? nil : unit, expiry: nil)
+            guard let entry = try KitchenStore.shared.dispatch(.edit(item, food, label: hasExpiry ? endOfDay : nil),
+                                                                in: modelContext) else { throw APIError.http(422) }
             onSave(entry)
             Haptics.notify(.success)
             dismiss()
         } catch {
-            modelContext.rollback()
             Haptics.notify(.error)
             showSaveError = true
         }
     }
 }
 
+#if DEBUG
 #Preview {
     ItemEditorView()
-        .modelContainer(for: FridgeItem.self, inMemory: true)
+        .modelContainer(PreviewData.container)
 }
+#endif

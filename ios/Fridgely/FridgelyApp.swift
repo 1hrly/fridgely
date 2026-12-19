@@ -11,7 +11,7 @@ struct FridgelyApp: App {
         let isUITesting = process.arguments.contains("-uiTesting")
         // Adding a widget App Group must not redirect an existing private SwiftData store.
         let config = ModelConfiguration(isStoredInMemoryOnly: isUITesting, groupContainer: .none)
-        container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, configurations: config)
+        container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, LedgerRecord.self, configurations: config)
         guard let container else { return }
         let context = container.mainContext
         #if DEBUG
@@ -25,6 +25,9 @@ struct FridgelyApp: App {
         }
         #endif
         // A lock-screen action can launch the app without ever creating a window.
+        if (try? context.fetchCount(FetchDescriptor<UserProfile>())) ?? 0 > 0 {
+            KitchenStore.shared.perform(.bootstrap, in: context)
+        }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
             NotificationManager.shared.configure(context: context)
             CookActivity.closeOrphans()
@@ -36,17 +39,14 @@ struct FridgelyApp: App {
             if let container {
                 RootView().modelContainer(container)
             } else {
-                ContentUnavailableView {
-                    Label("Couldn't open your fridge", fridgeIcon: .iconAlert, size: 40)
-                        .fridgeHeading(FridgeType.heading)
-                } description: {
-                    Text("Close Fridgely and try again.")
-                }
-                .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
+                KitEmptyMessage(title: "Couldn't open your fridge", detail: "Close Fridgely and try again.", mascot: .fridgeScout)
+                    .frame(maxHeight: .infinity)
+                    .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
+                if let container { KitchenStore.shared.refresh(in: container.mainContext) }
                 Task { await NotificationManager.shared.refresh() }
             }
         }

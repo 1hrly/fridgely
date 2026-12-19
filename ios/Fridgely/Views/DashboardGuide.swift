@@ -12,36 +12,16 @@ struct DashboardGuide: View {
     let checkinTime: String
     let open: (Shortcut) -> Void
     @State private var isShowingGuide = false
-    @State private var hasOpened = false
     @State private var pendingShortcut: Shortcut?
 
     var body: some View {
         Button {
             Haptics.tap()
-            hasOpened = true
             isShowingGuide = true
         } label: {
-            HStack(spacing: 0) {
-                if items.isEmpty && !hasOpened {
-                    ViewThatFits(in: .horizontal) {
-                        Text("Need a hand?")
-                            .font(FridgeType.medium(14, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.ink)
-                            .padding(.leading, 18)
-                            .fixedSize()
-                        Color.clear.frame(width: 0, height: 0)
-                    }
-                }
-                FridgeMark(image: .fridgeAssistant)
-                    .frame(width: 58, height: 58)
-            }
-            .padding(3)
-            .background(Palette.surface, in: Capsule())
-            .overlay(alignment: .topTrailing) {
-                FridgeIcon(.iconHelp, size: 26)
-            }
-            .shadow(color: .black.opacity(0.08), radius: 14, y: 5)
-            .contentShape(Capsule())
+            FridgeIcon(.kitHelp, size: 28)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(SetupPressStyle())
         .accessibilityLabel("Fridgely guide")
@@ -97,22 +77,22 @@ private struct GuideSheet: View {
     private var reply: Reply {
         switch question {
         case .add:
-            Reply(mascot: .fridgeBasket,
+            Reply(mascot: .fridgeGuide,
                   message: "Tap Add item and enter a name. Keep the unit on Items for six eggs, or choose g for a 500 g bag. Pick an expiry date if you know it, then tap Add.",
                   action: "Add an item", shortcut: .add)
         case .expiry:
             expiryReply
         case .use:
-            Reply(mascot: .fridgeChef,
+            Reply(mascot: .fridgeList,
                   message: "Tap a grocery on My shelves to set how much is left. For a quick check, open Fridge Pulse. In the list, tap the three dots and choose Use one to take six eggs down to five.",
                   action: "Open my fridge", shortcut: .inventory(nil))
         case .checkin:
-            Reply(mascot: .fridgeBell,
+            Reply(mascot: .fridgeAlarm,
                   message: "Your check-in time is \(checkinTime). Tap Check-in to change it or turn on expiry reminders. Press and hold a reminder to update your fridge without opening the app.",
                   action: "Change check-in time", shortcut: .checkin)
         #if !IPHONE_PREVIEW
         case .scan:
-            Reply(mascot: .fridgeCamera,
+            Reply(mascot: .fridgeLens,
                   message: "Tap Scan fridge and sign in with Apple. Take a clear photo of a shelf, then review the suggestions and uncheck anything you don't want before tapping Apply changes.",
                   action: "Scan fridge", shortcut: .assistant(.scan))
         case .ask:
@@ -121,7 +101,7 @@ private struct GuideSheet: View {
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
         #endif
         case .profile:
-            Reply(mascot: .fridgePencil,
+            Reply(mascot: .fridgeSettings,
                   message: "Tap your initials at the top of the dashboard to see your profile and check-in time. Turn off App haptics there if you prefer not to feel taps.",
                   action: "Open profile", shortcut: .profile)
         }
@@ -130,8 +110,8 @@ private struct GuideSheet: View {
     private var expiryReply: Reply {
         // Match the dashboard's "Use these first" list even if older items are past their date.
         let soon = items.first { $0.freshness == .soon }
-        guard let next = soon ?? items.first(where: { $0.expiresAt != nil }) else {
-            return Reply(mascot: .fridgeCalendar,
+        guard let next = soon ?? items.first(where: { $0.effectiveExpiry != nil }) else {
+            return Reply(mascot: .fridgeLabel,
                          message: "Add an expiry date and I'll show the grocery under Use these first when it's two days away. To set a date later, open your fridge and tap the item.",
                          action: items.isEmpty ? "Add an item" : "Open my fridge", shortcut: items.isEmpty ? .add : .inventory(nil))
         }
@@ -169,7 +149,7 @@ private struct GuideSheet: View {
                                 HStack {
                                     Text(topic.rawValue).multilineTextAlignment(.leading)
                                     Spacer()
-                                    FridgeIcon(.iconSuggest, size: 19).foregroundStyle(Color.accentColor)
+                                    FridgeIcon(.kitArrowRight, size: 19).foregroundStyle(Color.accentColor)
                                 }
                                 .padding(.vertical, 12)
                                 .frame(minHeight: 48)
@@ -217,10 +197,10 @@ private struct GuideSheet: View {
                 HStack {
                     Text(reply.action)
                     Spacer()
-                    FridgeIcon(.iconNext)
+                    FridgeIcon(.kitArrowRight)
                 }
             }
-            .buttonStyle(PrimaryActionStyle())
+            .buttonStyle(KitButtonStyle())
             .accessibilityIdentifier("guideShortcut")
         }
         .padding(.horizontal, 6)

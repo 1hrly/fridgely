@@ -14,13 +14,13 @@ struct HouseholdView: View {
     var body: some View {
         List {
             if !sharing.message.isEmpty {
-                Text(sharing.message).font(FridgeType.detail).foregroundStyle(Palette.cherry)
+                KitAlert(message: sharing.message, tone: .info)
             }
             if sharing.signedIn, let me = sharing.state.me {
                 joined(me)
             } else {
                 Section {
-                    FridgeMark(image: .fridgeBasket).frame(height: 120).frame(maxWidth: .infinity)
+                    FridgeMark(image: .fridgeHousehold).frame(height: 120).frame(maxWidth: .infinity)
                     Text("Plan one shop together").fridgeHeading(FridgeType.heading)
                     Text("Only your nickname, shared list, claims and shopping status go to your household. Your fridge, photos, personal list and health data stay separate.")
                     if sharing.signedIn { setup }
@@ -44,6 +44,12 @@ struct HouseholdView: View {
             Link("Contact Support", destination: FridgelyLinks.support)
         }
         .disabled(sharing.busy)
+        .safeAreaInset(edge: .bottom) {
+            if sharing.busy {
+                KitLoading(label: "Updating shared kitchen")
+                    .padding(16).softSurface().padding(.bottom, 12)
+            }
+        }
         .refreshable { sharing.message = ""; await sharing.refresh() }
         .fridgeNavigationTitle(Text("Shared kitchen"))
         .fridgeBackground(hour: 11, framing: .list)
@@ -62,8 +68,8 @@ struct HouseholdView: View {
     @ViewBuilder private var setup: some View {
         let nick = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         let invite = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        TextField("Your nickname", text: $nickname)
-        TextField("Invite code, if joining", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled()
+        TextField("Your nickname", text: $nickname).kitInput()
+        TextField("Invite code, if joining", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled().kitInput()
         Button(invite.isEmpty ? "Create shared kitchen" : "Join kitchen") {
             submit(.init(action: invite.isEmpty ? .create : .join, nickname: nick, code: invite.isEmpty ? nil : invite))
         }
@@ -85,7 +91,7 @@ struct HouseholdView: View {
                         Menu {
                             Button("Report Content") { submit(.init(action: .report, id: person.id, kind: "member")) }
                             Button("Block User", role: .destructive) { blocking = person }
-                        } label: { FridgeIcon(.iconMore).frame(width: 44, height: 44) }
+                        } label: { FridgeIcon(.kitDotsHorizontal).frame(width: 44, height: 44) }
                         .accessibilityLabel("Actions for \(person.nickname)")
                     }
                 }
@@ -108,15 +114,16 @@ struct HouseholdView: View {
         }
         Section("Shared shopping list") {
             HStack {
-                TextField("Ask for a grocery", text: $label).onSubmit { add() }
-                Button(action: add) { FridgeIcon(.iconPlus) }.accessibilityLabel("Share grocery")
+                TextField("Ask for a grocery", text: $label).onSubmit { add() }.kitInput()
+                Button(action: add) { FridgeIcon(.kitPlus) }.accessibilityLabel("Share grocery")
+                    .buttonStyle(KitButtonStyle(variant: .solid, uniform: true))
                     .disabled(label.foodKey.isEmpty || label.count > 100)
             }
             ForEach(state.entries.filter { $0.kind == "buy" }) { item in
                 HStack {
                     Button { submit(.init(action: .remove, id: item.id)) } label: {
                         HStack {
-                            FridgeIcon(.iconUnchecked)
+                            KitCheckbox(checked: false)
                             Text(item.label)
                             Spacer()
                             Text(state.author(of: item)).font(FridgeType.caption)
@@ -131,7 +138,7 @@ struct HouseholdView: View {
             if claims.isEmpty { Text("Hold a grocery on My shelves to claim it by name.") }
             ForEach(claims) { item in
                 HStack {
-                    Label("\(item.label) · \(state.author(of: item))", fridgeIcon: .iconLock)
+                    Label("\(item.label) · \(state.author(of: item))", fridgeIcon: .kitLock)
                     Spacer()
                     if item.author == me.id {
                         Button("Release") { submit(.init(action: .remove, id: item.id)) }
@@ -142,7 +149,7 @@ struct HouseholdView: View {
         Section {
             Button("Create a single-use invite") { submit(.init(action: .invite)) }
             if let invite = sharing.invite {
-                ShareLink(item: invite) { Label("Share invite code", fridgeIcon: .iconSend) }
+                ShareLink(item: invite) { Label("Share invite code", fridgeIcon: .kitShare) }
                 Text(invite).font(FridgeType.detail).textSelection(.enabled)
             }
         } footer: {
@@ -154,7 +161,7 @@ struct HouseholdView: View {
     private func reportControl(_ entry: HouseholdState.Entry) -> some View {
         Menu {
             Button("Report Content") { submit(.init(action: .report, id: entry.id, kind: "entry")) }
-        } label: { FridgeIcon(.iconMore).frame(width: 44, height: 44) }
+        } label: { FridgeIcon(.kitDotsHorizontal).frame(width: 44, height: 44) }
         .accessibilityLabel("Actions for \(entry.label)")
     }
 

@@ -27,6 +27,14 @@ nonisolated struct APIClient: Sendable {
     static let assistantKey = "assistant_session"
     static let householdKey = "household_session"
 
+    static var hasAssistantSession: Bool {
+        #if IPHONE_PREVIEW
+        false
+        #else
+        !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
+        #endif
+    }
+
     static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String ?? "")!
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -35,7 +43,7 @@ nonisolated struct APIClient: Sendable {
         return decoder
     }()
 
-    enum Scope: String, Encodable, Sendable { case assistant, household, delete }
+    enum Scope: String, Encodable, Sendable { case assistant, household, delete, inventory }
 
     func signIn(identityToken: String, scope: Scope = .assistant, terms: Int? = nil) async throws -> String {
         struct Input: Encodable {
@@ -77,32 +85,67 @@ nonisolated struct APIClient: Sendable {
         return response.code
     }
 
-    func items() async throws -> [ItemDTO] {
-        struct Response: Decodable { let items: [ItemDTO] }
-        let response: Response = try await send("GET", "v1/items")
-        return response.items
+    struct Page: Decodable, Sendable {
+        let owner: String
+        let events: [StockLedgerEvent]
+        let cursor: Int
+        let more: Bool
     }
 
-    func ask(_ message: String?, photo: Data?, inventory: [AssistantFood], consent: AIConsent) async throws -> AssistantPlan {
+    func events(after: Int, session: String) async throws -> Page {
+        try await send("GET", "v1/events", session: session, query: [URLQueryItem(name: "after", value: String(after))])
+    }
+
+    func upload(_ events: [StockLedgerEvent], session: String) async throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let receipt: Receipt = try await send("POST", "v1/events/batch", body: encoder.encode(["events": events]),
+                                              contentType: "application/json", session: session)
+        guard receipt.ok else { throw APIError.http(500) }
+    }
+
+    func chat(_ input: ChatRequest, consent: AIConsent) async throws -> AssistantPlan {
+        #if DEBUG
+        if let fixture = Self.chatFixture {
+            let plans = try decoder.decode([AssistantPlan].self, from: fixture)
+            guard plans.indices.contains(input.history.count) else { throw APIError.http(422) }
+            return plans[input.history.count]
+        }
+        #endif
+        #if IPHONE_PREVIEW
+        return try await PreviewChat.reply(to: input)
+        #else
+        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
+        return try await send("POST", "v1/assistant", body: JSONEncoder().encode(input),
+                              contentType: "application/json", session: session)
+        #endif
+    }
+
+    func scan(photo: Data, inventory: [AssistantFood], consent: AIConsent) async throws -> AssistantPlan {
         struct Input: Encodable {
             let today: String
-            let message: String?
-            let photo: Data?
+            let photo: Data
             let inventory: [AssistantFood]
             let includeActivity = true
-            let includeBounds: Bool?
+            let includeBounds = true
+            let includeRipeness = true
         }
         #if DEBUG
-        if photo != nil, let fixture = Self.scanFixture { return try decoder.decode(AssistantPlan.self, from: fixture) }
+        if let fixture = Self.scanFixture { return try decoder.decode(AssistantPlan.self, from: fixture) }
         #endif
         guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
-        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), message: message, photo: photo,
-                          inventory: inventory, includeBounds: photo == nil ? nil : true)
-        return try await send("POST", photo == nil ? "v1/assistant" : "v1/scans",
+        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory)
+        return try await send("POST", "v1/scans",
                               body: JSONEncoder().encode(input), contentType: "application/json", session: session)
     }
 
     #if DEBUG
+    static var chatFixture: Data? {
+        let process = ProcessInfo.processInfo
+        guard process.arguments.contains("-uiTesting") else { return nil }
+        return process.environment["TEST_CHAT"]?.data(using: .utf8)
+    }
+
     static var scanFixture: Data? {
         let process = ProcessInfo.processInfo
         guard process.arguments.contains("-uiTesting") else { return nil }
@@ -161,12 +204,14 @@ nonisolated struct APIClient: Sendable {
         return response.recipes
     }
 
-    private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil, contentType: String? = nil, session: String? = nil) async throws -> T {
-        var request = URLRequest(url: Self.baseURL.appending(path: path))
+    private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil, contentType: String? = nil,
+                                    session: String? = nil, query: [URLQueryItem] = []) async throws -> T {
+        let url = Self.baseURL.appending(path: path)
+        var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
         request.httpMethod = method
         request.httpBody = body
         if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
-        if let token = session ?? KeychainStore.get(Self.tokenKey) { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let session { request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw status == 401 ? APIError.unauthorized : APIError.http(status) }

@@ -45,6 +45,9 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     }
 
     @objc private func scheduleRefresh(_ notification: Notification) {
+        if notification.name == UIApplication.significantTimeChangeNotification, let context {
+            KitchenStore.shared.refresh(in: context)
+        }
         Task { await refresh() }
     }
 
@@ -67,7 +70,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
                 if let profile, profile.remindersEnabled, authorized {
                     let memory = profile.memory
                     let schedule = ReminderSchedule(kitchen: profile.kitchen, memory: memory, hour: profile.checkinHour)
-                    reminders = items.compactMap { ExpiryReminder($0, schedule: schedule) }
+                    let rescue = Set(KitchenStore.shared.snapshot.rescueIds)
+                    reminders = items.compactMap { ExpiryReminder($0, schedule: schedule, rescue: rescue.contains($0.id)) }
                     idea = recipeIdea(items, schedule: schedule, memory: memory)
                 } else {
                     reminders = []
@@ -87,25 +91,23 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             return
         }
         let kitchen = profile.kitchen
-        let eligible = items.filter { $0.available && kitchen.permits($0.name) }.sorted {
-            ($0.expiresAt ?? .distantFuture, $0.id) < ($1.expiresAt ?? .distantFuture, $1.id)
-        }
+        let snapshot = KitchenStore.shared.snapshot
+        let byId = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let eligible = snapshot.expiryQueue.compactMap { byId[$0] }.filter { $0.available && kitchen.permits($0.name) }
         guard let first = eligible.first else { FridgeSnapshot.current = nil; return }
         let stock = eligible.map(\.food)
         let memory = profile.memory
         let brief = RecipeBrief(kitchen: kitchen, memory: memory, stock: stock, mood: nil, energy: .automatic, weather: nil)
-        let saved = memory.bookmarks.filter { recipe in
-            kitchen.permits(recipe) && recipe.ingredients.allSatisfy { part in
-                stock.contains { $0.name == part.name && ($0.unit ?? "") == part.unit && ($0.quantity ?? 1) >= part.quantity }
-            }
+        let saved = snapshot.recipes.compactMap { match in
+            memory.bookmarks.first { $0.key == match.id && match.maxServings >= kitchen.people && kitchen.permits($0) }
         }
         let ideas = (saved + OfflineRecipes.ideas(stock: stock, brief: brief).filter(kitchen.permits)).prefix(8).map(\.title)
         // Keep an evening snapshot useful the next morning, but never display a
         // dinner after the earliest eligible ingredient's printed day.
         let week = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: .now)) ?? .now
-        let until = min(week, first.expiresAt.flatMap { Calendar.current.dateInterval(of: .day, for: $0)?.end } ?? week)
+        let until = min(week, first.effectiveExpiry ?? week)
         FridgeSnapshot.current = FridgeSnapshot(name: first.name, amount: first.food.amount, revision: ExpiryReminder.revision(first),
-                                               expiry: first.expiresAt, ideas: ideas, validUntil: until)
+                                               expiry: first.effectiveExpiry, ideas: ideas, validUntil: until)
     }
 
     func finishGrocery(_ revision: String) async throws {
@@ -116,7 +118,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
                   $0.available && ExpiryReminder.revision($0) == revision
               }) else { await refresh(); return }
         let batch = try AssistantUpdate(checking: .init(item), remaining: 0, hour: profile.checkinHour)
-        try batch.save(in: context, profile: profile, excluding: [], undo: false)
+        try KitchenStore.shared.dispatch(.review(batch), in: context)
         widgetChange = batch
         await refresh()
     }
@@ -125,8 +127,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         guard schedule.kitchen.recipeAlerts, let date = schedule.nextRecipeDate else { return nil }
         let eligible = items.filter {
             $0.frozenAt == nil && $0.claimedBy == nil && ($0.reservedUntil ?? .distantPast) <= date &&
-                ($0.expiresAt ?? .distantFuture) >= Calendar.current.startOfDay(for: date) && schedule.kitchen.permits($0.name)
-        }.sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
+                ($0.effectiveExpiry ?? .distantFuture) > date && schedule.kitchen.permits($0.name)
+        }.sorted { ($0.effectiveExpiry ?? .distantFuture) < ($1.effectiveExpiry ?? .distantFuture) }
         guard let first = eligible.first else { return nil }
         let content = UNMutableNotificationContent()
         content.title = "What's cooking?"
@@ -135,10 +137,13 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
                                 energy: .automatic, weather: nil, now: date)
         let favorites = memory.bookmarks + memory.events.reversed().filter { $0.kind == .cooked }.compactMap(\.recipe)
         let ideas = favorites + OfflineRecipes.ideas(stock: stock, brief: brief)
-        let idea = ideas.first { recipe in
-            schedule.kitchen.permits(recipe) && recipe.ingredients.allSatisfy { ingredient in
-                stock.contains { $0.name == ingredient.name && ($0.unit ?? "") == ingredient.unit && ($0.quantity ?? 1) >= ingredient.quantity }
-            }
+        let fits = ideas.filter(schedule.kitchen.permits)
+        let matches = KitchenCalculationEngine(catalog: .standard).calculate(
+            batches: eligible.map(\.batch), events: [], recipes: fits.map(\.spec),
+            targets: UserTargets(servings: schedule.kitchen.people), now: date, calendar: schedule.calendar
+        ).recipes
+        let idea = matches.first(where: { $0.maxServings >= schedule.kitchen.people }).flatMap { match in
+            fits.first { $0.key == match.id }
         }
         if let idea {
             content.body = "How about \(idea.title) today? Tap for ideas from your fridge."
@@ -199,15 +204,9 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             guard let profile = try context.fetch(FetchDescriptor<UserProfile>()).first, profile.remindersEnabled,
                   let item = try context.fetch(FetchDescriptor<FridgeItem>()).first(where: {
                       $0.claimedBy == nil && $0.frozenAt == nil && identifier.hasPrefix(ExpiryReminder.revision($0)) &&
-                          ($0.expiresAt ?? .distantPast) >= Calendar.current.startOfDay(for: .now)
+                          ($0.effectiveExpiry ?? .distantPast) > .now
                   }) else { return }
-            try context.save()
-            do {
-                try ExpiryReminder.apply(action, to: item, in: context)
-            } catch {
-                context.rollback()
-                throw error
-            }
+            try ExpiryReminder.apply(action, to: item, in: context)
             await refresh()
         } catch {
             log.error("Couldn't save an expiry response.")

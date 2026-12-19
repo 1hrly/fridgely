@@ -25,6 +25,8 @@ final class UserProfile {
     var remindersEnabled: Bool = true
     var aiConsentVersion: Int = 0
     var createdAt: Date
+    var inventoryOwner: String?
+    var inventoryCursor: Int?
     // Optional attributes keep existing profiles eligible for lightweight migration.
     private var kitchenData: Data?
     private var memoryData: Data?
@@ -37,13 +39,6 @@ final class UserProfile {
     var memory: KitchenMemory {
         get { memoryData.flatMap { try? JSONDecoder().decode(KitchenMemory.self, from: $0) } ?? KitchenMemory() }
         set { memoryData = try? JSONEncoder().encode(newValue) }
-    }
-
-    static func record(_ kind: KitchenEvent.Kind, food: AssistantFood, amount: Double? = nil, in context: ModelContext) {
-        guard let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else { return }
-        let entry = AssistantFood(name: food.name, category: food.category, quantity: amount ?? food.quantity,
-                                  unit: food.unit, expiry: food.expiry)
-        profile.memory.record(KitchenEvent(kind: kind, foods: [entry], people: profile.kitchen.people))
     }
 
     init(name: String, age: Int, gender: Gender, checkinHour: Int, createdAt: Date = .now) {
@@ -73,7 +68,7 @@ final class UserProfile {
 
 // A different provider or a material change to the data shared requires a new opt-in.
 nonisolated struct AIConsent: Sendable {
-    static let version = 1
+    static let version = 2
 
     @MainActor init(_ profile: UserProfile) throws {
         guard profile.aiConsentVersion == Self.version else { throw APIError.permissionRequired }

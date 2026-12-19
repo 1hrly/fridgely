@@ -13,15 +13,7 @@ import SwiftUI
     }
 
     static func reset(_ profile: UserProfile, in context: ModelContext) throws {
-        do {
-            for item in try context.fetch(FetchDescriptor<FridgeItem>()) { context.delete(item) }
-            for meal in try context.fetch(FetchDescriptor<MealEntry>()) { context.delete(meal) }
-            context.delete(profile)
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
+        try KitchenStore.shared.reset(profile, in: context)
         disconnect()
     }
 }
@@ -33,6 +25,8 @@ struct AccountView: View {
     @State private var identity: String?
     @State private var working = false
     @State private var failure: String?
+    @State private var syncing = false
+    @State private var connected = InventorySync.isConnected
     @AppStorage(Account.deletedNotice) private var deleted = false
 
     var body: some View {
@@ -41,10 +35,37 @@ struct AccountView: View {
                 Text("Your local fridge works without an account. Use the same Apple Account you used for the assistant or Shared kitchen to delete your Fridgely account.")
                 Link("Privacy Policy", destination: FridgelyLinks.privacy)
             }
+            Section("Inventory sync") {
+                Text("Optional: sync this fridge and its stock history with Cloudflare, including names, quantities, dates, zones and use or waste. Photos, diary and reservations stay on this iPhone.")
+                if syncing {
+                    KitLoading(label: "Syncing groceries")
+                } else if connected {
+                    Button("Stop syncing") {
+                        KeychainStore.set(nil, for: APIClient.tokenKey)
+                        connected = InventorySync.isConnected
+                    }
+                    Text("Stopping sync keeps the cloud copy. Use Delete Account to remove it.").font(FridgeType.detail)
+                } else {
+                    SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
+                        guard let auth = try? result.get(), let credential = auth.credential as? ASAuthorizationAppleIDCredential,
+                              let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else { return }
+                        syncing = true
+                        failure = nil
+                        Task {
+                            do { try await InventorySync.connect(token, profile: profile, in: context) }
+                            catch { failure = "Couldn't sync. Use the same Apple Account and try again. Local edits were kept." }
+                            connected = InventorySync.isConnected
+                            syncing = false
+                        }
+                    }
+                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
+                }
+            }.disabled(verifying || working)
             Section {
                 Text("Deletion permanently removes your membership, shared posts, linked reports, cloud inventory and stored scans. It also clears this iPhone's profile, groceries, diary, meal photos and saved recipes. Other devices may still have local copies.")
                 if working {
-                    ProgressView("Deleting account...")
+                    KitLoading(label: "Deleting account")
                 } else if verifying {
                     Text("Verify with Apple, then confirm deletion. Nothing is deleted by signing in.").font(FridgeType.detail)
                     SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
@@ -59,9 +80,9 @@ struct AccountView: View {
                     .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
                     Button("Cancel", role: .cancel) { verifying = false }
                 } else {
-                    Button("Delete Account", role: .destructive) { verifying = true }
+                    Button("Delete Account", role: .destructive) { verifying = true }.disabled(syncing)
                 }
-                if let failure { Text(failure).foregroundStyle(Palette.cherry) }
+                if let failure { KitAlert(message: failure) }
             }
             Link("Contact Support", destination: FridgelyLinks.support)
         }

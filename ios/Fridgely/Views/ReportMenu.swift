@@ -33,9 +33,13 @@ struct ReportMenu: View {
             Button(label, role: .destructive) { confirming = true }
             Link("Contact Support", destination: FridgelyLinks.support)
         } label: {
-            FridgeIcon(.iconMore, size: 26).frame(width: 44, height: 44).contentShape(Rectangle())
+            Group {
+                if sending { KitLoadingIndicator() }
+                else { FridgeIcon(.kitDotsHorizontal, size: 24) }
+            }
+            .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .accessibilityLabel(kind == "recipe" ? "Recipe options" : "Result options")
+        .accessibilityLabel(sending ? "Sending report" : kind == "recipe" ? "Recipe options" : "Result options")
         .disabled(sending)
         .confirmationDialog("Send this \(kind) to Fridgely for review?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Send report") { Task { await send() } }

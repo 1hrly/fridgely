@@ -11,24 +11,59 @@ struct FoodListField: View {
     let title: String
     @Binding var values: [String]
     @State private var input = ""
+    @State private var draftIndex: Int?
+    @FocusState private var focused: Bool
 
-    private var names: [String] {
-        input.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    // Keep even an unsubmitted last tag in the binding: Save must never lose an exclusion.
+    private func update(_ text: String) {
+        var tags = values
+        if let draftIndex, tags.indices.contains(draftIndex) { tags.remove(at: draftIndex) }
+        let parts = text.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+        tags += parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        input = parts.last ?? ""
+        draftIndex = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : tags.indices.last
+        values = tags
+    }
+
+    private func commit() {
+        draftIndex = nil
+        input = ""
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(FridgeType.label)
-            TextField("Separate with commas", text: $input, axis: .vertical)
+            if values.count > (draftIndex == nil ? 0 : 1) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6)], spacing: 6) {
+                    ForEach(values.indices, id: \.self) { index in
+                        if index != draftIndex {
+                            let tag = values[index]
+                            Button {
+                                commit()
+                                values.remove(at: index)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(tag).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                    FridgeIcon(.kitX, size: 16)
+                                }
+                                .frame(minHeight: 40).kitBadge(.discovery)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(tag)")
+                        }
+                    }
+                }
+            }
+            TextField("Separate with commas", text: Binding(get: { input }, set: { update($0) }))
+                .focused($focused)
+                .kitInput(focused: focused, invalid: !values.validFoodList)
                 .accessibilityLabel(title)
                 .autocorrectionDisabled()
-                .onChange(of: values, initial: true) {
-                    if names != values { input = values.joined(separator: ", ") }
-                }
-                .onChange(of: input) { values = names }
+                .onSubmit { commit() }
+                .onChange(of: focused) { if !focused { commit() } }
             if !values.validFoodList {
-                Text("Use up to 30 names, each 1-100 characters long.").foregroundStyle(Palette.cherry)
+                KitAlert(message: "Use up to 30 names, each 1-100 characters long.")
             }
         }
     }
@@ -53,6 +88,7 @@ struct KitchenSettingsView: View {
         Form {
             Section("At home") {
                 TextField("Your name (optional)", text: $name)
+                    .kitInput()
                 KitchenPreferences(kitchen: $kitchen)
                 Picker("Skill", selection: $kitchen.confident) {
                     Text("Beginner").tag(false)
@@ -77,6 +113,19 @@ struct KitchenSettingsView: View {
                 KitchenAppliances(kitchen: $kitchen)
             }
             Section {
+                TextField("Daily protein (g)", value: $kitchen.dailyProtein, format: .number).keyboardType(.numberPad).kitInput()
+                TextField("Daily calories (kcal)", value: $kitchen.dailyKcal, format: .number).keyboardType(.numberPad).kitInput()
+                ForEach(IngredientCatalog.standard.ingredients.keys.sorted(), id: \.self) { id in
+                    if let entry = IngredientCatalog.standard.ingredients[id], let name = entry.names.first {
+                        staple(id, name: name, unit: entry.unit)
+                    }
+                }
+            } header: {
+                Text("Optional targets and restocks")
+            } footer: {
+                Text("Turn on staples to add them to your list at the threshold or when less than 36 hours remain. These estimates use logged portions, not medical guidance.")
+            }
+            Section {
                 Picker("Freshness", selection: $kitchen.freshness) {
                     ForEach(FreshnessMode.allCases, id: \.self) { Text($0.rawValue) }
                 }
@@ -90,11 +139,12 @@ struct KitchenSettingsView: View {
             tripSection
             #if !IPHONE_PREVIEW
             Section {
-                TextField("City for weather (optional)", text: $kitchen.weatherCity)
+                TextField("City for weather (optional)", text: $kitchen.weatherCity).kitInput()
                 Link("Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
                 // Swift 6.3 crashes during code generation with a direct method reference here.
                 Toggle("Apple Health workouts", isOn: Binding(get: { kitchen.useWorkouts }, set: { enableHealth($0) }))
                     .disabled(authorizing)
+                if authorizing { KitLoading(label: "Requesting Apple Health access") }
             } header: {
                 Text("Meal ideas")
             } footer: {
@@ -102,7 +152,7 @@ struct KitchenSettingsView: View {
             }
             #endif
             Section {
-                Button("Save kitchen", action: save).buttonStyle(PrimaryActionStyle())
+                Button("Save kitchen", action: save).buttonStyle(KitButtonStyle())
                     .disabled(!canSave)
             } footer: {
                 Text("Your history stays here. For AI recipes, Mistral receives kitchen preferences, exclusions, meal and portion preferences, priority groceries and weather, not your name, city or trip dates.")
@@ -140,7 +190,34 @@ struct KitchenSettingsView: View {
         }
     }
 
-    private var canSave: Bool { !authorizing && kitchen.avoid.validFoodList && kitchen.pantry.validFoodList }
+    private func staple(_ id: String, name: String, unit: IngredientCatalog.Unit) -> some View {
+        let step = unit == .pcs ? 1.0 : 50.0
+        let suffix = unit.rawValue
+        func set(_ value: UserTargets.Staple?) {
+            var staples = kitchen.staples ?? [:]
+            staples[id] = value
+            kitchen.staples = staples
+        }
+        return VStack(alignment: .leading) {
+            Toggle(name, isOn: Binding(get: { kitchen.staples?[id] != nil }, set: { enabled in
+                let low = unit == .pcs ? 3.0 : unit == .ml ? 250.0 : 100.0
+                set(enabled ? .init(threshold: low, target: low * 4) : nil)
+            }))
+            if let rule = kitchen.staples?[id] {
+                Stepper("At \(Int(rule.threshold)) \(suffix)", value: Binding(get: { rule.threshold }, set: {
+                    set(.init(threshold: $0, target: rule.target))
+                }), in: 0...(rule.target - step), step: step)
+                Stepper("Fill to \(Int(rule.target)) \(suffix)", value: Binding(get: { rule.target }, set: {
+                    set(.init(threshold: rule.threshold, target: $0))
+                }), in: (rule.threshold + step)...(step * 200), step: step)
+            }
+        }
+    }
+
+    private var canSave: Bool {
+        !authorizing && kitchen.avoid.validFoodList && kitchen.pantry.validFoodList &&
+            [kitchen.dailyKcal, kitchen.dailyProtein].compactMap { $0 }.allSatisfy { (1...100000).contains($0) }
+    }
 
     #if !IPHONE_PREVIEW
     private func enableHealth(_ enabled: Bool) {
