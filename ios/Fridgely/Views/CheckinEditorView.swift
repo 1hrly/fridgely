@@ -17,8 +17,9 @@ struct CheckinEditorView: View {
                 .frame(height: 164)
                 .clipped()
             }
-            .navigationTitle("Daily check-in")
-            .navigationBarTitleDisplayMode(.inline)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .fridgeBackground()
+            .fridgeNavigationTitle(Text("Daily check-in"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {

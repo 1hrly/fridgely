@@ -3,7 +3,6 @@ import SwiftUI
 struct OnboardingWelcomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flipTrigger = false
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 48
 
     var body: some View {
         GeometryReader { proxy in
@@ -12,33 +11,26 @@ struct OnboardingWelcomeView: View {
                     hero
                         .frame(height: max(248, proxy.size.height * 0.57))
                     VStack(spacing: 18) {
-                        VStack(spacing: -4) {
+                        VStack(spacing: 0) {
                             Text("Good food.")
+                                .foregroundStyle(Palette.ink)
                             Text("Less waste.")
-                                .foregroundStyle(Setup.green)
-                                .background(alignment: .bottom) {
-                                    Capsule()
-                                        .fill(Setup.lime)
-                                        .frame(height: 12)
-                                        .rotationEffect(.degrees(-2))
-                                        .offset(y: -4)
-                                }
+                                .foregroundStyle(Palette.heading)
                         }
-                        .font(.system(size: titleSize, weight: .black, design: .rounded))
-                        .tracking(-1.6)
+                        .font(FridgeType.hero)
+                        .tracking(-1)
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
                         Text("See what's in your fridge and what to eat first, before it goes bad.")
-                            .font(.title3.weight(.medium))
-                            .foregroundStyle(Setup.muted)
-                            .lineSpacing(3)
-                            .frame(maxWidth: 340)
+                            .font(FridgeType.body)
+                            .foregroundStyle(Palette.muted)
+                            .lineSpacing(5)
+                            .frame(maxWidth: 310)
                     }
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 18)
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height * 0.43)
-                    .background(Setup.paper)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -48,9 +40,7 @@ struct OnboardingWelcomeView: View {
     private var hero: some View {
         VStack(spacing: 12) {
             Text("Fridgely")
-                .font(.system(size: 29, weight: .black, design: .rounded))
-                .tracking(-1)
-                .foregroundStyle(Setup.ink)
+                .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
                 .accessibilityLabel("Welcome to Fridgely")
                 .padding(.top, 10)
             Button {
@@ -72,19 +62,10 @@ struct OnboardingWelcomeView: View {
             .buttonStyle(SetupPressStyle())
             .accessibilityLabel("Make the skater flip")
             .accessibilityHidden(reduceMotion)
-            .frame(maxWidth: 440, maxHeight: .infinity)
-            .padding(.bottom, 12)
+            .frame(maxWidth: 300, maxHeight: .infinity)
+            .padding(.vertical, 16)
         }
         .frame(maxWidth: .infinity)
-        .background(alignment: .bottom) {
-            Ellipse()
-                .fill(Setup.paper)
-                .frame(height: 128)
-                .scaleEffect(x: 1.45, y: 1)
-                .offset(y: 76)
-        }
-        .background(Setup.sunshine)
-        .clipped()
     }
 }
 

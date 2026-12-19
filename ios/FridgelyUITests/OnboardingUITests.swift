@@ -21,6 +21,7 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Welcome to Fridgely"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["dashboardGuide"].exists)
         snapshot("welcome")
         let skater = app.buttons["Make the skater flip"]
         if skater.exists {
@@ -80,6 +81,7 @@ final class OnboardingUITests: XCTestCase {
         primary.tap()
 
         XCTAssertTrue(app.staticTexts["Hi, Rahul"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["dashboardGuide"].waitForExistence(timeout: 5))
         snapshot("dashboard-empty")
 
         app.buttons["Add item"].tap()
@@ -107,6 +109,40 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts["Member since"].waitForExistence(timeout: 5))
         snapshot("profile")
+    }
+
+    @MainActor
+    func testGuideOpensEditorThenShowsWhatToUseFirst() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+
+        let guide = app.buttons["dashboardGuide"]
+        let shortcut = app.buttons["guideShortcut"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10))
+        guide.tap()
+        XCTAssertTrue(shortcut.wait(for: \.label, toEqual: "Add an item", timeout: 5))
+        app.buttons["How do I mark food as used?"].tap()
+        XCTAssertTrue(shortcut.wait(for: \.label, toEqual: "Open my fridge", timeout: 5))
+        app.buttons["How do I add groceries?"].tap()
+        XCTAssertTrue(shortcut.wait(for: \.label, toEqual: "Add an item", timeout: 5))
+        snapshot("guide-getting-started")
+        shortcut.tap()
+
+        let name = app.textFields["Name, e.g. Milk"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Yogurt\n")
+        app.buttons["Tomorrow"].tap()
+        app.buttons["Add"].tap()
+
+        XCTAssertTrue(app.buttons["Actions for Yogurt"].waitForExistence(timeout: 5))
+        guide.tap()
+        XCTAssertTrue(shortcut.wait(for: \.label, toEqual: "See what's expiring", timeout: 5))
+        snapshot("guide-use-first")
+        shortcut.tap()
+        XCTAssertTrue(app.buttons["editItem-Yogurt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Soon"].isSelected)
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
     }
 
     @MainActor

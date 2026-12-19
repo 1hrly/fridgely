@@ -1,14 +1,5 @@
 import SwiftUI
 
-enum Setup {
-    static let paper = Color(hex: 0xFFFCF3)
-    static let sunshine = Color(hex: 0xFFEA9E)
-    static let ink = Color(hex: 0x093F34)
-    static let green = Color(hex: 0x007755)
-    static let muted = Color(hex: 0x50685F)
-    static let lime = Color(hex: 0xDEFA80)
-}
-
 struct SetupPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,18 +15,11 @@ extension View {
     func setupIconButton() -> some View {
         labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .font(.headline.bold())
-            .foregroundStyle(Setup.ink)
+            .font(.body)
+            .foregroundStyle(Palette.ink)
             .frame(width: 44, height: 44)
-            .background(.white.opacity(0.9), in: Circle())
+            .background(Palette.surface.opacity(0.75), in: Circle())
             .contentShape(Circle())
-    }
-
-    func setupSurface(selected: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return background(.white, in: shape)
-            .overlay { shape.strokeBorder(selected ? Setup.green : Setup.ink.opacity(0.1), lineWidth: selected ? 2 : 1) }
-            .shadow(color: Setup.ink.opacity(0.06), radius: 0, y: 4)
     }
 }
 
@@ -56,13 +40,13 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
                         .accessibilityHidden(true)
                     VStack(spacing: 10) {
                         Text(title)
-                            .font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                            .tracking(-0.8)
+                            .fridgeHeading()
                             .accessibilityAddTraits(.isHeader)
                         Text(message)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Setup.muted)
-                            .lineSpacing(3)
+                            .font(FridgeType.body)
+                            .foregroundStyle(Palette.muted)
+                            .lineSpacing(4)
+                            .frame(maxWidth: 330)
                     }
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

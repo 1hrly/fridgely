@@ -20,14 +20,16 @@ struct ProfileView: View {
                             .frame(width: 134, height: 134)
                             .overlay(alignment: .bottomTrailing) {
                                 Text(profile.initials)
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(.white)
+                                    .font(FridgeType.medium(14, relativeTo: .subheadline))
+                                    .foregroundStyle(Palette.actionInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.65)
                                     .frame(width: 38, height: 38)
-                                    .background(Setup.green, in: Circle())
+                                    .background(Palette.action, in: Circle())
                                     .accessibilityHidden(true)
                             }
                         Text(profile.name)
-                            .font(.title2.bold())
+                            .fridgeHeading(FridgeType.heading)
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -63,8 +65,8 @@ struct ProfileView: View {
                     Text("Removes your profile and saved items from this iPhone and restarts setup.")
                 }
             }
-            .navigationTitle("Profile")
-            .navigationBarTitleDisplayMode(.inline)
+            .fridgeBackground()
+            .fridgeNavigationTitle(Text("Profile"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

@@ -47,20 +47,19 @@ struct AssistantView: View {
                     }
                     if let errorMessage {
                         Label(errorMessage, systemImage: "exclamationmark.circle")
-                            .font(.callout)
-                            .foregroundStyle(.red)
+                            .font(FridgeType.detail)
+                            .foregroundStyle(Freshness.expired.color)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color(.systemGroupedBackground))
+            .fridgeBackground()
             .safeAreaInset(edge: .bottom) {
                 if signedIn && (update == nil || saved) { composer }
             }
-            .navigationTitle("Ask Fridgely")
-            .navigationBarTitleDisplayMode(.inline)
+            .fridgeNavigationTitle(Text("Ask Fridgely"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.disabled(isWorking)
@@ -94,7 +93,7 @@ struct AssistantView: View {
             assistantHeading("Tell me what changed.")
             Text("Try \"I bought six eggs and used two.\" I'll update your fridge and keep the count for you.")
             Text("Continue with Apple to use the assistant. Mistral processes your message and grocery list or the photo you choose. Photo results are yours to review before saving.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(FridgeType.detail).foregroundStyle(Palette.muted)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
                 do {
                     let authorization = try result.get()
@@ -116,14 +115,14 @@ struct AssistantView: View {
         HStack(spacing: 12) {
             FridgeMark(image: mode == .scan ? .fridgeCamera : .fridgeAssistant)
                 .frame(width: 76, height: 76)
-            Text(title).font(.system(.title2, design: .rounded, weight: .bold))
+            Text(title).fridgeHeading(FridgeType.heading)
         }
     }
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 12) {
             assistantHeading("What changed in your fridge?")
-            Text("Tell me what you bought or used, or ask for a meal idea.").foregroundStyle(.secondary)
+            Text("Tell me what you bought or used, or ask for a meal idea.").foregroundStyle(Palette.muted)
             ForEach(["I bought 6 eggs. They expire tomorrow.", "What should I use first?", "Move my check-in to 7 PM."], id: \.self) { example in
                 Button {
                     message = example
@@ -135,7 +134,8 @@ struct AssistantView: View {
                         Image(systemName: "arrow.up.left").foregroundStyle(Color.accentColor)
                     }
                     .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                    .foregroundStyle(Palette.ink)
+                    .softSurface()
                 }
                 .buttonStyle(.plain)
             }
@@ -151,6 +151,7 @@ struct AssistantView: View {
             .labelStyle(.iconOnly)
             .frame(width: 44, height: 44)
             TextField("Ask or update your fridge", text: $message, axis: .vertical)
+                .font(FridgeType.body)
                 .focused($typing)
                 .lineLimit(1...5)
                 .padding(.vertical, 12)
@@ -170,7 +171,7 @@ struct AssistantView: View {
     private func changes(_ batch: AssistantUpdate) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(saved ? "Fridge updated" : "Review changes", systemImage: saved ? "checkmark.circle.fill" : "checklist")
-                .font(.title2.bold())
+                .fridgeHeading(FridgeType.heading)
             ForEach(batch.edits) { edit in
                 if !saved || !skipped.contains(edit.id) {
                     Button {
@@ -182,13 +183,14 @@ struct AssistantView: View {
                                     .foregroundStyle(Color.accentColor)
                             }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(edit.after?.food.name ?? edit.before?.food.name ?? "").font(.headline)
-                                Text(detail(edit)).font(.subheadline).foregroundStyle(.secondary)
+                                Text(edit.after?.food.name ?? edit.before?.food.name ?? "").font(FridgeType.label)
+                                Text(detail(edit)).font(FridgeType.detail).foregroundStyle(Palette.muted)
                             }
                             Spacer()
                         }
                         .padding(14)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                        .foregroundStyle(Palette.ink)
+                        .softSurface()
                     }
                     .buttonStyle(.plain)
                     .disabled(saved)
@@ -201,7 +203,7 @@ struct AssistantView: View {
                 Button("Undo changes", systemImage: "arrow.uturn.backward") { save(batch, undo: true) }
             } else {
                 Button("Apply changes") { save(batch) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryActionStyle())
                     .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour)
                 Button("Discard", role: .cancel) {
                     update = nil

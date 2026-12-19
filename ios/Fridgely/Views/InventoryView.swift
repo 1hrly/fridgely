@@ -49,6 +49,9 @@ struct InventoryView: View {
                     .accessibilityIdentifier("editItem-\(item.name)")
                     ItemMenu(item: item) { editing = item }
                 }
+                .padding(.vertical, 4)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Palette.surface)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(item.tossLabel, systemImage: "trash", role: .destructive) {
                         modelContext.delete(item)
@@ -68,11 +71,11 @@ struct InventoryView: View {
                 if results.isEmpty { emptyState }
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .fridgeBackground()
         .onChange(of: isAdding || editing != nil) { _, opened in
             if opened { Haptics.tap() }
         }
-        .navigationTitle("Fridge")
+        .fridgeNavigationTitle(Text("Fridge"))
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by name or category")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -108,8 +111,7 @@ struct InventoryView: View {
                 Text("Add a grocery to start tracking it on this iPhone.")
             } actions: {
                 Button("Add item") { isAdding = true }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(PrimaryActionStyle())
             }
         }
     }
@@ -118,7 +120,7 @@ struct InventoryView: View {
         VStack(spacing: 8) {
             FridgeMark(image: mascot)
                 .frame(height: query.isEmpty ? 148 : 104)
-            Text(title).font(.system(.title2, design: .rounded, weight: .bold))
+            Text(title).fridgeHeading(FridgeType.heading)
         }
     }
 }

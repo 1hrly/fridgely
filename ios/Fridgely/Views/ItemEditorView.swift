@@ -48,7 +48,7 @@ struct ItemEditorView: View {
                     HStack(spacing: 12) {
                         CategoryIcon(category: category)
                         TextField("Name, e.g. Milk", text: $name)
-                            .font(.headline)
+                            .font(FridgeType.body)
                             .textInputAutocapitalization(.sentences)
                             .focused($isNameFocused)
                             .submitLabel(.done)
@@ -74,7 +74,7 @@ struct ItemEditorView: View {
                         TextField("Quantity", text: $quantity)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.center)
-                            .font(.system(.title3, design: .rounded, weight: .semibold))
+                            .font(FridgeType.label.monospacedDigit())
                             .frame(minWidth: 60, maxWidth: 104)
                             .accessibilityIdentifier("itemQuantity")
                         Button("Increase quantity", systemImage: "plus.circle.fill") {
@@ -112,8 +112,8 @@ struct ItemEditorView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: category) { Haptics.tick() }
             .onChange(of: unit) { Haptics.tick() }
-            .navigationTitle(item == nil ? "Add Item" : "Edit Item")
-            .navigationBarTitleDisplayMode(.inline)
+            .fridgeBackground()
+            .fridgeNavigationTitle(Text(item == nil ? "Add Item" : "Edit Item"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -147,14 +147,9 @@ struct ItemEditorView: View {
             hasExpiry = true
             Haptics.tap()
         } label: {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
+            Text(title).choiceLabel(selected: selected)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .tint(selected ? Color.accentColor : .secondary)
+        .buttonStyle(SetupPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

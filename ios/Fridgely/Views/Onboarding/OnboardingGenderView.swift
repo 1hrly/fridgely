@@ -23,21 +23,20 @@ struct OnboardingGenderView: View {
                     } label: {
                         HStack {
                             Text(option.label)
-                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .font(selected ? FridgeType.label : FridgeType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                .font(.title2)
-                                .foregroundStyle(selected ? Setup.lime : Setup.ink.opacity(0.26))
-                                .contentTransition(.symbolEffect(.replace))
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(Color.accentColor)
+                                .opacity(selected ? 1 : 0)
                                 .accessibilityHidden(true)
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
                         .frame(minHeight: 56)
-                        .foregroundStyle(selected ? .white : Setup.ink)
-                        .background(selected ? Setup.ink : .white, in: RoundedRectangle(cornerRadius: 24))
-                        .setupSurface()
+                        .foregroundStyle(Palette.ink)
+                        .softSurface(highlighted: selected)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SetupPressStyle())

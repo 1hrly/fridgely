@@ -4,7 +4,9 @@ import SwiftUI
 struct DashboardView: View {
     @Bindable var profile: UserProfile
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
+    @State private var path = NavigationPath()
     @State private var assistantMode: AssistantView.Mode?
     @State private var isAdding = false
     @State private var editing: FridgeItem?
@@ -43,32 +45,41 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        let stats = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 14))
+        NavigationStack(path: $path) {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     fridgeCard
                     if !urgent.isEmpty { useFirstCard }
                     if !items.isEmpty { freshnessCard }
-                    HStack(spacing: 14) {
+                    stats {
                         if !items.isEmpty { expiringCard }
                         checkinCard
                     }
                     .frame(minHeight: 140)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Hi, \(firstName)")
+            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                DashboardGuide(items: items, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+                    .padding(.trailing, 20)
+                    .padding(.vertical, 12)
+            }
+            .fridgeBackground()
+            .fridgeNavigationTitle(Text("Hi, \(firstName)"))
             .onChange(of: presentingSheet) { if presentingSheet { Haptics.tap() } }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { isShowingProfile = true } label: {
                         Text(profile.initials)
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.white)
+                            .font(FridgeType.medium(14, relativeTo: .subheadline))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
                             .frame(width: 34, height: 34)
-                            .background(Color.accentColor, in: Circle())
+                            .background(Palette.surface, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Profile")
@@ -97,33 +108,48 @@ struct DashboardView: View {
         }
     }
 
+    private func openShortcut(_ shortcut: DashboardGuide.Shortcut) {
+        switch shortcut {
+        case .add: isAdding = true
+        case .inventory(let filter):
+            if let filter { path.append(filter) } else { path.append("all") }
+        case .checkin: isEditingCheckin = true
+        case .profile: isShowingProfile = true
+        #if !IPHONE_PREVIEW
+        case .assistant(let mode): assistantMode = mode
+        #endif
+        }
+    }
+
     private var fridgeCard: some View {
         let status = summary
         return VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: "all") {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("In your fridge").font(.subheadline.weight(.semibold))
+                        Text("In your fridge").cardCaption()
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(stockCount)")
-                                .font(.system(size: 56, weight: .bold, design: .rounded))
+                                .fridgeHeading(FridgeType.hero.monospacedDigit())
                                 .contentTransition(.numericText())
                             Text(stockCount == 1 ? "item" : "items")
-                                .font(.title3.weight(.medium))
-                                .opacity(0.85)
+                                .font(FridgeType.body)
+                                .foregroundStyle(Palette.muted)
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         Text(status.text)
-                            .font(.subheadline)
+                            .font(FridgeType.detail)
+                            .lineSpacing(3)
+                            .foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     FridgeMark(image: status.mascot)
-                        .frame(width: 104, height: 108)
+                        .frame(width: typeSize.isAccessibilitySize ? 64 : 104, height: 108)
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .opacity(0.7)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
                 }
                 .contentShape(Rectangle())
             }
@@ -135,15 +161,15 @@ struct DashboardView: View {
             #if !IPHONE_PREVIEW
             Button { assistantMode = .ask } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "sparkles").foregroundStyle(Color(hex: 0x08744C))
-                    Text("Ask Fridgely").font(.headline)
+                    Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
+                    Text("Ask Fridgely").font(FridgeType.label)
                     Spacer()
-                    Image(systemName: "arrow.up.right").font(.subheadline.bold())
+                    Image(systemName: "arrow.up.right").font(.subheadline)
                 }
-                .foregroundStyle(Color(hex: 0x11291D))
+                .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 50)
-                .background(.white, in: Capsule())
+                .background(Palette.surface, in: Capsule())
             }
             .buttonStyle(.plain)
             .padding(.top, 18)
@@ -153,67 +179,64 @@ struct DashboardView: View {
             HStack(spacing: 10) {
                 Button { isAdding = true } label: {
                     Label("Add item", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(.black.opacity(0.18), in: Capsule())
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(PrimaryActionStyle())
                 #if !IPHONE_PREVIEW
                 Button { assistantMode = .scan } label: {
-                    Label("Scan fridge", systemImage: "camera.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(.black.opacity(0.18), in: Capsule())
+                    Label("Scan fridge", systemImage: "camera")
+                        .font(FridgeType.label)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Palette.surface.opacity(0.78), in: Capsule())
                 }
+                .buttonStyle(.plain)
                 #endif
             }
-            .buttonStyle(.plain)
-            .padding(.top, 10)
+            .padding(.top, 14)
         }
-        .card(.green)
+        .card(highlighted: true)
         .animation(.snappy, value: stockCount)
     }
 
     private var freshnessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Freshness").cardCaption()
+            let segments = Freshness.allCases.filter { count($0) > 0 }
             GeometryReader { proxy in
+                let available = max(0, proxy.size.width - 3 * CGFloat(max(0, segments.count - 1)))
                 HStack(spacing: 3) {
-                    if items.isEmpty {
-                        Capsule().fill(.white.opacity(0.25))
-                    } else {
-                        ForEach(Freshness.allCases.filter { count($0) > 0 }) { freshness in
-                            Capsule()
-                                .fill(freshness.onColor)
-                                .frame(width: max(0, proxy.size.width - 6) * CGFloat(count(freshness)) / CGFloat(max(1, stockCount)))
-                        }
+                    ForEach(segments) { freshness in
+                        Capsule()
+                            .fill(freshness.marker)
+                            .frame(width: available * CGFloat(count(freshness)) / CGFloat(max(1, stockCount)))
                     }
                 }
             }
-            .frame(height: 10)
+            .frame(height: 6)
             .animation(.snappy, value: Freshness.allCases.map { count($0) })
             VStack(spacing: 0) {
                 ForEach(Freshness.allCases) { freshness in
-                    if freshness != .fresh { Divider().overlay(.white.opacity(0.25)) }
                     NavigationLink(value: freshness) {
                         HStack(spacing: 10) {
-                            Circle().fill(freshness.onColor).frame(width: 10, height: 10)
+                            Circle().fill(freshness.marker).frame(width: 9, height: 9)
                             Text(freshness.label)
+                                .font(FridgeType.body)
                             Spacer()
                             Text("\(count(freshness))")
-                                .font(.body.monospacedDigit().weight(.semibold))
+                                .font(FridgeType.label.monospacedDigit())
                                 .contentTransition(.numericText())
                             Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .opacity(0.6)
+                                .font(.footnote)
+                                .foregroundStyle(Palette.muted)
                         }
-                        .frame(height: 40)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .card(.blue)
+        .card()
     }
 
     private var expiringCard: some View {
@@ -222,13 +245,13 @@ struct DashboardView: View {
                 Text("Expiring soon").cardCaption()
                 Spacer()
                 Text("\(count(.soon))")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .fridgeHeading(FridgeType.medium(36, relativeTo: .largeTitle).monospacedDigit())
                     .contentTransition(.numericText())
                 Text("in the next 2 days")
-                    .font(.caption)
-                    .opacity(0.85)
+                    .font(FridgeType.caption)
+                    .foregroundStyle(Palette.muted)
             }
-            .card(.copper)
+            .card()
         }
         .buttonStyle(.plain)
     }
@@ -240,19 +263,19 @@ struct DashboardView: View {
                     Text("Check-in").cardCaption()
                     Spacer()
                     Image(systemName: "pencil")
-                        .font(.footnote.weight(.semibold))
-                        .opacity(0.7)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 Text(profile.checkinTimeLabel)
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .fridgeHeading(FridgeType.medium(26, relativeTo: .title2))
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
                 Text("in \(hoursUntilCheckin) \(hoursUntilCheckin == 1 ? "hour" : "hours")")
-                    .font(.caption)
-                    .opacity(0.85)
+                    .font(FridgeType.caption)
+                    .foregroundStyle(Palette.muted)
             }
-            .card(.lime)
+            .card()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("checkinCard")
@@ -263,17 +286,15 @@ struct DashboardView: View {
             Text("Use these first").cardCaption()
             VStack(spacing: 0) {
                 ForEach(urgent.prefix(5)) { item in
-                    if item.id != urgent.first?.id { Divider().overlay(.white.opacity(0.25)) }
                     HStack {
-                        ItemRow(item: item, isOnColor: true)
+                        ItemRow(item: item, compactIcon: true)
                         ItemMenu(item: item) { editing = item }
                     }
                     .frame(minHeight: 52)
                 }
             }
         }
-        .tint(.white)
-        .card(.pink)
+        .card()
     }
 
     private func sync() async {
@@ -297,9 +318,3 @@ struct DashboardView: View {
         .modelContainer(PreviewData.container)
 }
 #endif
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-}

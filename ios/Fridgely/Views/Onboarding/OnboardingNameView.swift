@@ -18,18 +18,19 @@ struct OnboardingNameView: View {
         } accessory: {
             HStack(spacing: 12) {
                 ZStack {
-                    Circle().fill(Setup.lime)
+                    Circle().fill(Palette.mint)
                     if initials.isEmpty {
                         Image(systemName: "person.fill")
                     } else {
                         Text(initials).lineLimit(1).minimumScaleFactor(0.6)
                     }
                 }
-                .font(.system(.headline, design: .rounded, weight: .heavy))
+                .font(FridgeType.label)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: 48, height: 48)
                 .accessibilityHidden(true)
                 TextField("Your name", text: $name)
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(FridgeType.body)
                     .textContentType(.givenName)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
@@ -43,12 +44,12 @@ struct OnboardingNameView: View {
                         isNameFocused = true
                     }
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(Setup.muted)
+                    .foregroundStyle(Palette.muted)
                     .frame(width: 44, height: 44)
                 }
             }
             .padding(12)
-            .setupSurface(selected: isNameFocused)
+            .softSurface(highlighted: isNameFocused)
         }
         .onAppear { isNameFocused = true }
     }

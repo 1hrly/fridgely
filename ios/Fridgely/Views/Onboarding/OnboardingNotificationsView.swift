@@ -12,24 +12,23 @@ struct OnboardingNotificationsView: View {
         } accessory: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Fridgely", systemImage: "bell.fill")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
+                    Label("Fridgely", systemImage: "bell")
+                        .font(FridgeType.label)
                     Spacer()
                     Text(UserProfile.label(forHour: checkinHour))
-                        .font(.subheadline)
-                        .foregroundStyle(Setup.muted)
+                        .font(FridgeType.detail)
+                        .foregroundStyle(Palette.muted)
                 }
                 Text("Your strawberries expire today. Do you still have them?")
-                Divider()
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { actions }
                     VStack(alignment: .leading) { actions }
                 }
-                .font(.subheadline.bold())
-                .foregroundStyle(Setup.green)
+                .font(FridgeType.medium(14, relativeTo: .subheadline))
+                .foregroundStyle(Color.accentColor)
             }
             .padding(20)
-            .setupSurface()
+            .softSurface()
             .accessibilityElement(children: .combine)
             .accessibilityHint("Example notification")
         }

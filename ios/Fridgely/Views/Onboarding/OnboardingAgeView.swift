@@ -25,11 +25,13 @@ struct OnboardingAgeView: View {
                     Spacer()
                     VStack(spacing: 0) {
                         Text("\(age)")
-                            .font(.system(size: 58, weight: .black, design: .rounded).monospacedDigit())
+                            .fridgeHeading(FridgeType.hero.monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.55)
                             .contentTransition(.numericText())
                         Text("years old")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Setup.muted)
+                            .font(FridgeType.detail)
+                            .foregroundStyle(Palette.muted)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Age")
@@ -45,7 +47,7 @@ struct OnboardingAgeView: View {
                 ruler
             }
             .padding(.vertical, 20)
-            .setupSurface()
+            .softSurface()
             .onChange(of: age) {
                 if age.isMultiple(of: 5) { Haptics.confirm() } else { Haptics.tick() }
             }
@@ -57,9 +59,10 @@ struct OnboardingAgeView: View {
             withAnimation(reduceMotion ? nil : .snappy) { age += delta }
         } label: {
             Image(systemName: symbol)
-                .font(.title3.bold())
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: 48, height: 48)
-                .background(Setup.lime, in: Circle())
+                .background(Palette.mint, in: Circle())
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)
@@ -74,8 +77,8 @@ struct OnboardingAgeView: View {
                 HStack(spacing: 0) {
                     ForEach(ages, id: \.self) { year in
                         Capsule()
-                            .fill(Setup.ink.opacity(year.isMultiple(of: 5) ? 0.55 : 0.2))
-                            .frame(width: 2, height: year.isMultiple(of: 5) ? 30 : 16)
+                            .fill(Palette.ink.opacity(year.isMultiple(of: 5) ? 0.45 : 0.16))
+                            .frame(width: 1.5, height: year.isMultiple(of: 5) ? 28 : 14)
                             .frame(width: spacing, height: 42)
                     }
                 }
@@ -86,7 +89,7 @@ struct OnboardingAgeView: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: Binding<Int?>(get: { age }, set: { if let value = $0 { age = value } }), anchor: .center)
             .overlay {
-                Capsule().fill(Setup.green).frame(width: 5, height: 42).allowsHitTesting(false)
+                Capsule().fill(Color.accentColor).frame(width: 3, height: 38).allowsHitTesting(false)
             }
         }
         .frame(height: 42)

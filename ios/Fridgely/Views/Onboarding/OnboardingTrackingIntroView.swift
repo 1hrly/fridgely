@@ -11,15 +11,15 @@ struct OnboardingTrackingIntroView: View {
         ) {
             GroceryArt(mascot: used ? .fridgePancakes : .fridgeChef)
         } accessory: {
-            VStack(spacing: 12) {
+            VStack(spacing: 20) {
                 HStack(spacing: 12) {
                     Image(.berry).resizable().scaledToFit().frame(width: 42, height: 48)
                         .opacity(used ? 0.5 : 1)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Strawberries").font(.headline).strikethrough(used)
+                        Text("Strawberries").font(FridgeType.label).strikethrough(used)
                         Text(used ? "Used today" : "Expires today")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(used ? Setup.green : Color(hex: 0xAB3D1B))
+                            .font(FridgeType.detail)
+                            .foregroundStyle(used ? Color.accentColor : Freshness.soon.color)
                     }
                     Spacer(minLength: 0)
                     Button {
@@ -27,25 +27,24 @@ struct OnboardingTrackingIntroView: View {
                         withAnimation(reduceMotion ? nil : .snappy) { used.toggle() }
                     } label: {
                         Text(used ? "Undo" : "Used")
-                            .font(.subheadline.bold())
+                            .font(FridgeType.medium(14, relativeTo: .subheadline))
                             .padding(.horizontal, 15)
                             .frame(minHeight: 44)
-                            .background(used ? Setup.ink.opacity(0.08) : Setup.lime, in: Capsule())
+                            .background(used ? Palette.sky : Palette.mint, in: Capsule())
                     }
                     .buttonStyle(SetupPressStyle())
                 }
-                Divider()
                 HStack(spacing: 12) {
                     Image(.milkCarton).resizable().scaledToFit().frame(width: 42, height: 48)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Milk").font(.headline)
-                        Text("Expires in 4 days").font(.subheadline.weight(.medium)).foregroundStyle(Setup.muted)
+                        Text("Milk").font(FridgeType.label)
+                        Text("Expires in 4 days").font(FridgeType.detail).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                 }
             }
             .padding(18)
-            .setupSurface()
+            .softSurface()
         }
     }
 }
