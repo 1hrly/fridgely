@@ -31,8 +31,7 @@ struct KitchenDashboard: View {
         }
         if snapshot.pool.calories > 0 || snapshot.rescued > 0 || snapshot.wasted > 0 || !snapshot.rescueIds.isEmpty {
             KitchenTotals(snapshot: snapshot, kitchen: kitchen, items: items, saved: profile.memory.bookmarks)
-        }
-        if !items.isEmpty { SourcesButton() }
+        } else if !items.isEmpty { SourcesButton() }
     }
 
     @ViewBuilder private var energyPicker: some View {

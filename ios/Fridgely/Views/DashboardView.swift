@@ -17,6 +17,9 @@ struct DashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var listDraft = ""
     @State var section: Section = .fridge
+    @State var catching = false
+    @State private var catchID = 0
+    private var showCatch: Bool { catching && !reduceMotion && section == .fridge }
     @State private var isAdding = false
     @State private var editing: FridgeItem?
     @State private var isShowingProfile = false
@@ -57,11 +60,11 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Group {
+            VStack(spacing: 0) {
                 if section == .list {
                     GroceryListView(profile: profile, input: $listDraft)
                 } else {
-                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue) {
+                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue, hideTitle: showCatch) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
                         Button { isShowingProfile = true } label: {
@@ -79,8 +82,27 @@ struct DashboardView: View {
                     }
                     .id(section)
                 }
+                navigationBar
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { navigationBar }
+            .overlayPreferenceValue(MascotBounds.self) { anchor in
+                if showCatch, let anchor {
+                    GeometryReader { proxy in
+                        let target = proxy[anchor]
+                        // The lower half of the Lottie is the same size as the resting mascot.
+                        FridgeMark(image: .fridgeCatch)
+                            .frame(width: target.width * 2, height: target.height * 2)
+                            .position(x: target.midX, y: target.minY)
+                            .id(catchID)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .task(id: catchID) {
+                guard catching else { return }
+                do { try await Task.sleep(for: .milliseconds(2800)) } catch { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { catching = false }
+            }
+            .onChange(of: section) { catching = false }
             .fridgeBackground()
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
@@ -116,10 +138,11 @@ struct DashboardView: View {
             }
             .navigationDestination(for: Freshness.self) { InventoryView(filter: $0) }
             .navigationDestination(for: String.self) { _ in InventoryView() }
-            #if !IPHONE_PREVIEW
-            .refreshable { await sync() }
-            .task { await sync() }
-            #endif
+            .refreshable { await refreshDashboard() }
+            .task {
+                if catching { await refreshDashboard(replay: false) }
+                else { await sync() }
+            }
             .sheet(isPresented: $isShowingProfile) { ProfileView(profile: profile) }
             .sheet(isPresented: $isCheckingStock) { FridgePulseView(profile: profile, items: items) }
             .sheet(isPresented: $isAdding) { ItemEditorView() }
@@ -268,14 +291,19 @@ struct DashboardView: View {
         }
     }
 
+    private var basket: some View {
+        GroceryArt(mascot: .fridgeBasket)
+            .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
+            .opacity(showCatch ? 0 : 1)
+            .accessibilityHidden(true)
+    }
+
     private var fridgeSummary: some View {
         let status = summary
         return VStack(alignment: .leading, spacing: 0) {
             if items.isEmpty {
                 VStack(spacing: DS.itemSpacing) {
-                    GroceryArt(mascot: status.mascot)
-                        .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
-                        .accessibilityHidden(true)
+                    basket
                     Text("Add your first grocery")
                         .fridgeHeading(FridgeType.title)
                         .accessibilityAddTraits(.isHeader)
@@ -314,6 +342,9 @@ struct DashboardView: View {
                             .foregroundStyle(Palette.muted)
                     }
 
+                    .frame(minHeight: DS.scanMascotHeight)
+                    .opacity(showCatch ? 0 : 1)
+                    .overlay { if showCatch { basket } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -512,6 +543,17 @@ struct DashboardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             FridgeIcon(.kitChevronRight, size: 16)
         }
+    }
+
+    private func refreshDashboard(replay: Bool = true) async {
+        if replay && section == .fridge && !reduceMotion {
+            catching = true
+            catchID += 1
+        }
+        KitchenStore.shared.refresh(in: modelContext)
+        await sync()
+        KitchenStore.shared.refresh(in: modelContext)
+        await notifications.refresh()
     }
 
     private func sync() async {

@@ -57,6 +57,7 @@ struct PreviewScreenCheck: View {
             case "Motion":
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
+            case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
@@ -225,7 +226,7 @@ struct PreviewScreenCheck: View {
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            let sequence = dashboardOnly ? ["EmptyDashboard", "Dashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let sequence = dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
@@ -238,18 +239,21 @@ struct PreviewScreenCheck: View {
                 } else {
                     current = name
                 }
-                try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
-                guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                    .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
-                    current = "No active window"
-                    return
+                let delays = name.hasSuffix("Catch") ? [280, 430, 460, 450, 440, 890] : [name == "Demo" ? 3000 : 850]
+                for (index, delay) in delays.enumerated() {
+                    try await Task.sleep(for: .milliseconds(delay))
+                    guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                        .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+                        current = "No active window"
+                        return
+                    }
+                    let format = UIGraphicsImageRendererFormat()
+                    format.scale = 1
+                    let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    try image.pngData()?.write(to: folder.appending(path: (delays.count == 1 ? name : "\(name)-\(index)") + ".png"), options: .atomic)
                 }
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1
-                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
-                try image.pngData()?.write(to: folder.appending(path: name + ".png"), options: .atomic)
             }
             current = "Screen check complete"
         } catch {

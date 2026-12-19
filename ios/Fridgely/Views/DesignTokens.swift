@@ -30,6 +30,7 @@ nonisolated enum DS {
 
 struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
     let title: String
+    var hideTitle = false
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
@@ -43,6 +44,7 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
+                    .opacity(hideTitle ? 0 : 1)
                 trailing()
             }
             .frame(height: DS.headerHeight)
