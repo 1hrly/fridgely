@@ -84,7 +84,7 @@ struct PlateReview: View {
             Text("Only selected portions with known nutrition count. Unmatched foods and hidden ingredients aren't included.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             if thumbnail != nil { Toggle("Keep a small photo in my diary", isOn: $keepPhoto) }
-        }.card(fill: Palette.butter)
+        }.card()
         if plate.ingredients.isEmpty {
             KitAlert(message: "No matching groceries. You can still log the plate without changing stock.", tone: .info)
         } else {

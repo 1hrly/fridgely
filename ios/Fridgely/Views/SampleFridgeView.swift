@@ -70,7 +70,8 @@ struct SampleFridgeView: View {
                             Text(food.name)
                             Spacer()
                             Text(food.expiry ?? "No date").font(FridgeType.detail)
-                        }.padding(12).softSurface(fill: generated == nil && index < 2 ? Palette.butter : Palette.surface)
+                                .foregroundStyle(generated == nil && index < 2 ? Palette.violetFill : Palette.ink)
+                        }.padding(12).softSurface()
                     }
                     SourcesButton()
                     Link("Photo: W.carter, Wikimedia Commons (resized)", destination: URL(string: "https://commons.wikimedia.org/wiki/File:Open_refrigerator_with_food_at_night.jpg")!).kitTextLink()

@@ -31,7 +31,6 @@ enum Palette {
     static let amber = KitToken.orange700
     static let blush = KitToken.red50
     static let sky = KitToken.blue50
-    static let butter = KitToken.yellow75
     static let lilac = KitToken.purple50
 
     static let violetFill = KitToken.purple600

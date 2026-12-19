@@ -143,7 +143,7 @@ struct RecipeIdeasView: View {
             }
             .padding(DS.cardPadding)
             .deckSlot()
-            .softSurface(fill: Palette.butter)
+            .softSurface()
             .background {
                 if options.count > 1 {
                     RoundedRectangle(cornerRadius: DS.cardRadius).fill(Palette.blush).padding(.horizontal, 10).offset(y: 7)

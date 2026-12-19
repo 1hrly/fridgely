@@ -379,7 +379,7 @@ struct DashboardView: View {
                     .font(FridgeType.caption)
                     .foregroundStyle(Palette.muted)
             }
-            .card(fill: Palette.butter)
+            .card()
         }
         .buttonStyle(.plain)
     }
@@ -441,7 +441,7 @@ struct DashboardView: View {
         }
         .padding(DS.cardPadding)
         .frame(height: typeSize.isAccessibilitySize ? nil : DS.statusBannerHeight)
-        .softSurface(fill: calm ? KitTone.success.soft : Palette.butter)
+        .softSurface(fill: calm ? KitTone.success.soft : Palette.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expiryStatus")
     }
