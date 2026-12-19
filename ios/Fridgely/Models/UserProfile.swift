@@ -31,6 +31,9 @@ final class UserProfile {
     private var kitchenData: Data?
     private var memoryData: Data?
     @Attribute(.externalStorage) var chatArchive: Data?
+    // Local only: a produce artwork key from `AvatarArt`, or a small square JPEG. Never uploaded.
+    var avatarIcon: String?
+    @Attribute(.externalStorage) var avatarPhoto: Data?
 
     var kitchen: Kitchen {
         get { kitchenData.flatMap { try? JSONDecoder().decode(Kitchen.self, from: $0) } ?? Kitchen() }

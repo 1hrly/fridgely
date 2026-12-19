@@ -56,7 +56,7 @@ struct DashboardView: View {
                 DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
             } trailing: {
                 Button { isShowingProfile = true } label: {
-                    KitAvatar(initials: profile.initials)
+                    ProfileAvatar(profile: profile)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Profile")

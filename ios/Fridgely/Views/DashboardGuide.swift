@@ -96,7 +96,7 @@ struct GuideSheet: View {
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
         case .profile:
             Reply(mascot: .fridgeSettings,
-                  message: "Tap your initials at the top of the dashboard to see your profile and check-in time. Turn off App haptics there if you prefer not to feel taps.",
+                  message: "Tap your picture at the top of the dashboard to see your profile and check-in time. Turn off App haptics there if you prefer not to feel taps.",
                   action: "Open profile", shortcut: .profile)
         }
     }

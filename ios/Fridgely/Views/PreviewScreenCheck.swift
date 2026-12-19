@@ -19,7 +19,8 @@ struct PreviewScreenCheck: View {
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
                            "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
-                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Scanning", "ScanMiss", "ScanMatch", "Loading"]
+                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Scanning", "ScanMiss", "ScanMatch", "Loading",
+                           "Avatar", "AvatarProfile", "AvatarDashboard"]
 
     var body: some View {
         ZStack { screen.id(current) }
@@ -61,6 +62,10 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
                                   remindersEnabled: .constant(false), smartTiming: .constant(false), learnedTime: "6 PM")
             case "Profile": ProfileView(profile: profile)
+            // Pick produce artwork, then show it where the initials used to be.
+            case "Avatar": AvatarPicker(profile: profile).onAppear { profile.avatarIcon = "Pomegranate" }
+            case "AvatarProfile": ProfileView(profile: profile)
+            case "AvatarDashboard": DashboardView(profile: profile)
             case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
             case "Inventory": NavigationStack { InventoryView() }
             case "Add": ItemEditorView()
