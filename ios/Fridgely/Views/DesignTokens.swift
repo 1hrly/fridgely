@@ -19,6 +19,9 @@ nonisolated enum DS {
     static let badgeWidth: CGFloat = 48
     static let amountWidth: CGFloat = 72
     static let deckHeight: CGFloat = 440
+    static let scanPhotoHeight: CGFloat = 160
+    static let scanMascotHeight: CGFloat = 120
+    static let scanMessageHeight: CGFloat = 144
     static let inspectorHeight: CGFloat = 560
     static let cardRadius: CGFloat = 20
     static let innerRadius: CGFloat = 12

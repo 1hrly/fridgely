@@ -9,6 +9,10 @@ struct PreviewScreenCheck: View {
     @State private var profile = UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18)
     @State private var item = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 6,
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
+                                              unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var sliderFraction = 1.0
+    @State private var showingInspector = false
     @State private var motionHour = 8
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
@@ -18,6 +22,11 @@ struct PreviewScreenCheck: View {
     var body: some View {
         ZStack { screen.id(current) }
             .allowsHitTesting(false)
+            .sheet(isPresented: $showingInspector) {
+                ShelfInspector(item: sliderItem, profile: profile, applied: { _ in }, checkFraction: sliderFraction)
+                    .presentationDetents([.height(DS.inspectorHeight)])
+                    .allowsHitTesting(false)
+            }
             .task { await run() }
     }
 
@@ -111,6 +120,56 @@ struct PreviewScreenCheck: View {
         }
     }
 
+    private func captureTransitions(in folder: URL) async throws {
+        current = "Inventory"
+        try await Task.sleep(for: .milliseconds(700))
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        func capture(_ name: String) throws {
+            let image = renderer.image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            try image.pngData()?.write(to: folder.appending(path: name + ".png"))
+        }
+        func searchBar(in view: UIView) -> UISearchBar? {
+            if let bar = view as? UISearchBar { return bar }
+            for child in view.subviews {
+                if let bar = searchBar(in: child) { return bar }
+            }
+            return nil
+        }
+        guard let bar = searchBar(in: window) else { throw CocoaError(.fileNoSuchFile) }
+        var log = "sample,searchY,keyboardTop,focused\n"
+        for i in 0..<26 {
+            if i == 1 { bar.becomeFirstResponder() }
+            if i == 14 { bar.resignFirstResponder() }
+            try await Task.sleep(for: .milliseconds(55))
+            let frame = bar.convert(bar.bounds, to: window)
+            let top = window.keyboardLayoutGuide.layoutFrame.minY
+            log += "\(i),\(frame.minY),\(top),\(bar.searchTextField.isFirstResponder)\n"
+            try capture("Keyboard-\(i)")
+        }
+        try log.write(to: folder.appending(path: "Keyboard.csv"), atomically: true, encoding: .utf8)
+        current = "Dashboard"
+        try await Task.sleep(for: .milliseconds(400))
+        showingInspector = true
+        try await Task.sleep(for: .milliseconds(800))
+        for value in [100, 99, 50, 10, 9, 1, 0, 9, 10, 99, 100] {
+            sliderFraction = Double(value) / 100
+            try await Task.sleep(for: .milliseconds(80))
+            try capture("Moving-\(value)")
+            try await Task.sleep(for: .milliseconds(350))
+            try capture("Slider-\(value)")
+        }
+        showingInspector = false
+        try await Task.sleep(for: .milliseconds(600))
+    }
+
     private func run() async {
         guard current == "Preparing" else { return }
         context.insert(profile)
@@ -120,13 +179,19 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-layoutCheck") {
+                context.insert(sliderItem)
+                try await captureTransitions(in: folder)
+            }
             if ProcessInfo.processInfo.arguments.contains("-motionCheck") {
                 try await captureMotion(in: folder)
                 current = "Motion check complete"
                 return
             }
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
-            for name in tour + screens {
+            let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
+                ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile"] : tour + screens
+            for name in checks {
                 current = name
                 try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
                 guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

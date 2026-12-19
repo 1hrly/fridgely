@@ -59,10 +59,10 @@ struct CookSteps: View {
     }
 
     private var instructions: some View {
-        VStack(alignment: .leading, spacing: DS.sectionSpacing) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Button("Back to ingredients", action: back).buttonStyle(KitButtonStyle(variant: .ghost))
             Text(recipe.title).fridgeHeading(FridgeType.heading)
-            Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted)
+            if !portions.isEmpty { Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted) }
             if warnAllergens {
                 KitAlert(message: "Check labels and cross-contact risks. Recipe suggestions can't verify allergens.", tone: .warning)
             }
@@ -80,6 +80,7 @@ struct CookSteps: View {
             if step + 1 == recipe.steps.count {
                 Text("Mark as cooked to subtract these amounts. You can undo it here.").font(FridgeType.detail)
             }
+            timerControls
             Button {
                 if voice.enabled { voice.stop() }
                 else { Task { await voice.start(step: recipe.steps[step], perform: respond) } }
@@ -90,7 +91,7 @@ struct CookSteps: View {
             if !voice.status.isEmpty { Text(voice.status).font(FridgeType.label).foregroundStyle(Palette.blue) }
             Text("Try \"Next step\", \"Repeat step\", \"Start a 6 minute timer for onions\" or \"Swap spinach\".")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
-            timerControls
+            timerAlerts
             Text("From your fridge").cardCaption()
             ForEach(recipe.ingredients, id: \.index) { ingredient in
                 Text("\(ingredient.quantity.formatted()) \(ingredient.unit) \(ingredient.name)").font(FridgeType.detail)
@@ -141,18 +142,21 @@ struct CookSteps: View {
                     .buttonStyle(KitButtonStyle())
                     .accessibilityIdentifier("startCookTimer")
             }
-            if !alerts {
-                Button("Enable timer alerts") {
-                    Task {
-                        alerts = await NotificationManager.shared.requestAuthorization()
-                        if alerts { timers.forEach(schedule) }
-                    }
-                }.buttonStyle(KitButtonStyle(variant: .soft))
-            }
-            Text(alerts ? "Timers alert while locked. Leaving Cook mode cancels them." :
-                    "No background alerts. Leaving Cook mode cancels timers.")
-                .font(FridgeType.detail).foregroundStyle(Palette.muted)
         }.card()
+    }
+
+    @ViewBuilder private var timerAlerts: some View {
+        if !alerts {
+            Button("Enable timer alerts") {
+                Task {
+                    alerts = await NotificationManager.shared.requestAuthorization()
+                    if alerts { timers.forEach(schedule) }
+                }
+            }.buttonStyle(KitButtonStyle(variant: .soft))
+        }
+        Text(alerts ? "Timers alert while locked. Leaving Cook mode cancels them." :
+                "No background alerts. Leaving Cook mode cancels timers.")
+            .font(FridgeType.detail).foregroundStyle(Palette.muted)
     }
 
     private func start(_ label: String, seconds: Int) -> String {

@@ -294,6 +294,9 @@ struct ShelfInspector: View {
     @Environment(\.dismiss) private var dismiss
     @State private var original: AssistantUpdate.Snapshot?
     @State private var fraction = 1.0
+    #if IPHONE_PREVIEW
+    var checkFraction: Double? = nil
+    #endif
     @State private var failed = false
 
     private func remaining(_ food: AssistantFood) -> Double {
@@ -310,10 +313,14 @@ struct ShelfInspector: View {
                 let whole = AssistantFood.isCount(food.unit) && amount.rounded() == amount
                 let left = remaining(food)
                 VStack(spacing: DS.itemSpacing) {
-                    ShelfArt(item: item, size: 74)
-                    Text(food.name).fridgeHeading()
-                    Text(item.expiryLabel).foregroundStyle(item.freshness.color)
-                    FreshnessNotice()
+                    HStack(spacing: DS.itemSpacing) {
+                        ShelfArt(item: item, size: DS.rowHeight)
+                        VStack(alignment: .leading, spacing: DS.small) {
+                            Text(food.name).fridgeHeading(FridgeType.heading)
+                            Text(item.expiryLabel).foregroundStyle(item.freshness.color)
+                        }
+                        .multilineTextAlignment(.leading)
+                    }
                     Text("\(left.formatted()) \(food.unit ?? "") left").font(FridgeType.heading).liveValue()
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
@@ -329,7 +336,6 @@ struct ShelfInspector: View {
                         Spacer()
                         Text("Current amount")
                     }.font(FridgeType.caption)
-                    ClaimControl(item: item)
                     if item.openedAt == nil {
                         Button("Mark opened") {
                             guard KitchenStore.shared.perform(.open(item), in: context) else { failed = true; return }
@@ -347,6 +353,8 @@ struct ShelfInspector: View {
                         dismiss()
                     }.buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
                         .disabled(item.frozenAt == nil && item.freshness == .expired)
+                    ClaimControl(item: item)
+                    FreshnessNotice()
                 }
                 .multilineTextAlignment(.center)
                 .padding(DS.screenPadding)
@@ -364,6 +372,11 @@ struct ShelfInspector: View {
         }
         .fridgeBackground()
         .onAppear { original = AssistantUpdate.Snapshot(item) }
+        #if IPHONE_PREVIEW
+        .onChange(of: checkFraction) { _, value in
+            if let value { fraction = value }
+        }
+        #endif
         .alert("That amount changed. Reopen the item to check it.", isPresented: $failed) {
             Button("OK") { dismiss() }
         }

@@ -55,17 +55,18 @@ struct ScanFeedback: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: DS.sectionSpacing) {
+            VStack(spacing: DS.itemSpacing) {
                 Image(uiImage: image)
                     .resizable().scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: 230)
-                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: DS.scanPhotoHeight)
+                    .frame(height: DS.scanPhotoHeight)
+                    .padding(DS.inset)
                     .background(Palette.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: DS.cardRadius))
                     .accessibilityLabel("Selected photo")
                 FridgeMark(image: stage.mascot, looping: stage == .scanning)
-                    .frame(height: 158)
+                    .frame(height: DS.scanMascotHeight)
                     .background(Circle().fill(stage.tone.soft))
-                VStack(spacing: 10) {
+                VStack(spacing: DS.inset) {
                     if stage == .scanning {
                         KitLoading(label: stage.title, kind: .generation)
                     } else {
@@ -74,7 +75,7 @@ struct ScanFeedback: View {
                     Text(stage.detail).font(FridgeType.body).foregroundStyle(Palette.ink)
                 }
                 .multilineTextAlignment(.center)
-                .padding(DS.cardPadding).frame(maxWidth: .infinity, minHeight: DS.gridCardHeight)
+                .padding(DS.cardPadding).frame(maxWidth: .infinity, minHeight: DS.scanMessageHeight)
                 .background(stage.tone.soft, in: RoundedRectangle(cornerRadius: DS.cardRadius))
                 .accessibilityElement(children: .combine)
                 .accessibilityFocused($focused)
