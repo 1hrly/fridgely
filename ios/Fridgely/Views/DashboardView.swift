@@ -58,13 +58,11 @@ struct DashboardView: View {
 
     private var firstName: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
 
-    private var summary: (text: String, mascot: ImageResource) {
-        if items.isEmpty { return ("Add your first grocery to get started.", .fridgeBasket) }
+    private var summary: String {
         let expired = count(.expired), soon = count(.soon)
-        if expired > 0 { return ("\(expired) expired, \(soon) expiring soon", .fridgeCalendar) }
-        if soon > 0 { return ("\(soon) expiring in the next 2 days", .fridgeSoon) }
-        if items.contains(where: { $0.effectiveExpiry == nil }) { return ("No upcoming expiry dates", .fridgeLabel) }
-        return ("No dates in the next 2 days", .fridgeFresh)
+        if expired > 0 { return "\(expired) expired" }
+        if soon > 0 { return "\(soon) expiring soon" }
+        return "No dates due soon"
     }
 
     private var screenTitle: String {
@@ -129,7 +127,7 @@ struct DashboardView: View {
                                          anchor: UnitPoint(x: 0.5, y: 0.85))
                             .position(x: returning ? target.midX : proxy.size.width / 2,
                                       y: target.midY - side * 0.35)
-                            .opacity(settling ? 0 : 1)
+                            .opacity(items.isEmpty && settling ? 0 : 1)
                             .id(catchID)
                     }
                     .ignoresSafeArea(.container, edges: .top)
@@ -384,16 +382,41 @@ struct DashboardView: View {
         }
     }
 
-    private var basket: some View {
-        GroceryArt(mascot: .fridgeBasket)
+    private var stockLabel: some View {
+        VStack(alignment: .leading, spacing: DS.small) {
+            Text("In your fridge").cardCaption()
+            HStack(alignment: .firstTextBaseline, spacing: DS.inset) {
+                Text("\(stockCount)")
+                    .fridgeHeading(FridgeType.title.monospacedDigit(), color: Palette.blue)
+                    .contentTransition(.numericText())
+                Text(stockCount == 1 ? "item" : "items")
+                    .font(FridgeType.body)
+            }
+            Text(summary)
+                .font(FridgeType.detail)
+                .foregroundStyle(count(.expired) > 0 ? Palette.cherry : Palette.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, DS.cardPadding)
+    }
+
+    private var stockMascot: some View {
+        // Keep one drawing on screen. Re-enter the idle loop at frame zero,
+        // which matches the final catch pose, instead of blending two props.
+        Color.clear
             .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
-            .opacity(catchVisible ? 0 : 1)
+            .anchorPreference(key: MascotBounds.self, value: .bounds) { $0 }
+            .overlay {
+                if !showCatch {
+                    GroceryArt(mascot: .fridgeBasket)
+                        .transition(.identity)
+                }
+            }
             .accessibilityHidden(true)
     }
 
     private var fridgeSummary: some View {
-        let status = summary
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             if items.isEmpty {
                 DashboardIntro(mascot: .fridgeBasket, title: "Add your first grocery",
                                detail: "Start with milk, eggs or anything you have. Add a date to track when it expires.",
@@ -401,41 +424,27 @@ struct DashboardView: View {
                     .padding(.bottom, DS.sectionSpacing)
             } else {
                 NavigationLink(value: "all") {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("In your fridge").cardCaption()
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(stockCount)")
-                                    .fridgeHeading(FridgeType.hero.monospacedDigit(), color: Palette.blue)
-                                    .contentTransition(.numericText())
-                                Text(stockCount == 1 ? "item" : "items")
-                                    .font(FridgeType.body)
-                                    .foregroundStyle(Palette.muted)
+                    HStack(spacing: DS.inset) {
+                        if typeSize >= .xxLarge {
+                            VStack(spacing: 0) {
+                                stockMascot
+                                stockLabel.frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            Text(status.text).font(FridgeType.detail).foregroundStyle(Palette.muted)
-                        }
-                        Spacer(minLength: 0)
-                        if !typeSize.isAccessibilitySize {
-                            GroceryArt(mascot: status.mascot)
-                                .aspectRatio(1, contentMode: .fit)
-                                .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
+                        } else {
+                            stockLabel
+                            Spacer(minLength: 0)
+                            stockMascot
                         }
                         FridgeIcon(.kitChevronRight, size: 16)
                             .foregroundStyle(Palette.muted)
                     }
-
-                    .frame(minHeight: DS.scanMascotHeight)
                     .padding(.horizontal, DS.cardPadding)
-                    .softSurface(fill: Palette.sky.opacity(0.85))
-                    .opacity(catchVisible ? 0 : 1)
-                    .overlay { if typeSize.isAccessibilitySize && showCatch { basket.opacity(0) } }
+                    .softSurface(fill: Palette.sky)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("In your fridge, \(stockCount) \(stockCount == 1 ? "item" : "items")")
-                .accessibilityValue(status.text)
+                .accessibilityValue(summary)
                 .accessibilityIdentifier("fridgeSummary")
 
             }
@@ -583,7 +592,7 @@ struct DashboardView: View {
                 NavigationLink {
                     InventoryView(filter: .expired)
                 } label: {
-                    statusLabel("Check expired items", detail: summary.text)
+                    statusLabel("Check expired items", detail: summary)
                 }
                 .buttonStyle(.plain)
             } else {

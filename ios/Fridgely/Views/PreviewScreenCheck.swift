@@ -67,6 +67,7 @@ struct PreviewScreenCheck: View {
             // Pick produce artwork, then show it where the initials used to be.
             case "Avatar": AvatarPicker(profile: profile).onAppear { profile.avatarIcon = "Pomegranate" }
             case "AvatarProfile": ProfileView(profile: profile)
+            case "LargeDashboard": DashboardView(profile: profile).dynamicTypeSize(.accessibility2)
             case "ListTab": DashboardView(profile: profile, section: .list)
             case "ScanTab": DashboardView(profile: profile, section: .scan)
             case "MealsTab": DashboardView(profile: profile, section: .meals)
@@ -237,7 +238,7 @@ struct PreviewScreenCheck: View {
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
             let welcomeOnly = ProcessInfo.processInfo.arguments.contains("-welcomeCheck")
-            let sequence = welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let sequence = welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
