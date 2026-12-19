@@ -37,7 +37,7 @@ struct AppScreenHeader<Leading: View, Trailing: View>: View {
     var body: some View {
         ZStack {
             Text(title)
-                .font(FridgeType.brush)
+                .font(FridgeType.medium(24, relativeTo: .title2)).tracking(-0.5)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, DS.headerHeight)
                 .accessibilityAddTraits(.isHeader)

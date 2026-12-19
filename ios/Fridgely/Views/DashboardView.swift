@@ -411,7 +411,7 @@ struct DashboardView: View {
                 .padding(.bottom, DS.itemSpacing)
             if items.isEmpty {
                 VStack(spacing: DS.itemSpacing) {
-                    Text("Add your first grocery").fridgeHeading(FridgeType.brush, color: Palette.midnight)
+                    Text("Add your first grocery").fridgeHeading(FridgeType.title, color: Palette.midnight)
                         .accessibilityAddTraits(.isHeader)
                     Text("Start with milk, eggs or anything you have. Add a date to track when it expires.")
                         .font(FridgeType.body).foregroundStyle(Palette.muted)
