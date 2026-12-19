@@ -74,10 +74,11 @@ struct OnboardingView: View {
                 closePreview.frame(maxWidth: .infinity, alignment: .trailing)
             } else if step == .welcome {
                 Button("Skip tour", action: finish)
-                    .opacity(stage == 5 ? 1 : 0)
-                    .allowsHitTesting(stage == 5)
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .background(Palette.ivory, in: Capsule())
+                    .opacity(stage == 5 ? 1 : 0)
+                    .allowsHitTesting(stage == 5)
+                    .accessibilityHidden(stage != 5)
                     .frame(height: DS.headerHeight)
                     .padding(.trailing, DS.screenPadding)
                     .frame(maxWidth: .infinity, alignment: .trailing)

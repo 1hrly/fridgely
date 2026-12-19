@@ -181,7 +181,7 @@ struct DaylightScene: View {
             let progress = light.sunPosition
             let level = framing.horizon
             // Keep the welcome sun above the skater rather than behind the board.
-            let sunLevel = framing == .welcome ? 0.168 : level - (framing == .fridge && light.night ? 0.13 : 0.05)
+            let sunLevel = framing == .welcome ? 0.184 : level - (framing == .fridge && light.night ? 0.13 : 0.05)
             let glow = Color(hex: light.night ? 0xFFF2BF : 0xFFDA3E)
             let highlight = light.night ? glow : Color.white
             let size = min(width * 0.21, height * 0.115)
