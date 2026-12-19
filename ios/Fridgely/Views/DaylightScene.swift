@@ -101,13 +101,19 @@ struct DaylightScene: View {
     private func landscape(_ hour: Int) -> some View {
         let light = Daylight(hour: hour)
         let horizon = framing.horizon
-        let fridge = framing == .fridge
-        let canvas = fridge ? Palette.cream : Palette.canvas
+        let illustrated = framing == .fridge || framing == .welcome
+        let canvas = illustrated ? Palette.ivory : Palette.canvas
+        let nightSky = illustrated && light.night
+        let sky: [Color] = if nightSky {
+            [Palette.midnight, Palette.midnight, Palette.dusk, Color(hex: 0xA95E86)]
+        } else if (16...18).contains(hour) {
+            [light.sky, Color(hex: 0xFF8899), light.horizon, Color(hex: 0xFFE49A)]
+        } else {
+            [light.sky, illustrated ? Palette.ivory : light.horizon]
+        }
         return ZStack {
             LinearGradient(
-                colors: (16...18).contains(hour)
-                    ? [light.sky, Color(hex: 0xFF8899), light.horizon, Color(hex: 0xFFE49A)]
-                    : [light.sky, fridge ? (light.night ? Palette.roseMist : Palette.cream) : light.horizon],
+                colors: sky,
                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: horizon + 0.06)
             )
             skyDetails(light)
@@ -125,17 +131,17 @@ struct DaylightScene: View {
                     GeometryReader { bounds in
                         let height = max(1, bounds.size.height)
                         Hills(horizon: (ground - side * 0.16) / height)
-                            .fill(fridge ? Palette.coral : light.ridge)
+                            .fill(illustrated ? (light.night ? Palette.berry : Palette.watermelon) : light.ridge)
                         Group {
                             if framing == .welcome {
-                                SkateHill(ground: ground, side: side).fill(light.hill)
+                                SkateHill(ground: ground, side: side).fill(Palette.honey)
                             } else {
-                                Meadow(ground: ground, side: side).fill(fridge ? Palette.apricot : light.hill)
+                                Meadow(ground: ground, side: side).fill(illustrated ? Palette.honey : light.hill)
                             }
                         }
                         .offset(y: intro >= 2 ? 0 : 48)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.53).delay(0.09), value: intro >= 2)
-                        LinearGradient(colors: [.clear, canvas.opacity(fridge ? 1 : 0.96)],
+                        LinearGradient(colors: [.clear, canvas.opacity(illustrated ? 1 : 0.96)],
                                        startPoint: UnitPoint(x: 0.5, y: ground / height),
                                        endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
                     }
@@ -152,7 +158,7 @@ struct DaylightScene: View {
             .opacity(intro >= 2 ? 1 : 0)
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
-                .init(color: canvas.opacity(fridge ? 0.86 : 0.62), location: 0),
+                .init(color: canvas.opacity(nightSky ? 0 : 0.62), location: 0),
                 .init(color: canvas.opacity(0), location: 0.16),
                 .init(color: canvas.opacity(0), location: mascot == nil ? horizon - 0.01 : 0.16),
                 .init(color: canvas.opacity(mascot == nil ? 0.97 : 0), location: horizon + 0.12),
@@ -175,7 +181,7 @@ struct DaylightScene: View {
             let progress = light.sunPosition
             let level = framing.horizon
             // Keep the welcome sun above the skater rather than behind the board.
-            let sunLevel = framing == .welcome ? 0.168 : level - 0.05
+            let sunLevel = framing == .welcome ? 0.168 : level - (framing == .fridge && light.night ? 0.13 : 0.05)
             let glow = Color(hex: light.night ? 0xFFF2BF : 0xFFDA3E)
             let highlight = light.night ? glow : Color.white
             let size = min(width * 0.21, height * 0.115)

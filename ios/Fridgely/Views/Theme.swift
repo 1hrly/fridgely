@@ -7,6 +7,7 @@ extension Color {
 }
 
 enum FridgeType {
+    static let brush = Font.custom("CaveatBrush-Regular", size: 32, relativeTo: .title2)
     static let hero = medium(44, relativeTo: .largeTitle)
     static let title = medium(KitToken.headingXL, relativeTo: .title)
     static let heading = medium(KitToken.headingMD, relativeTo: .title2)
@@ -26,10 +27,12 @@ enum Palette {
     static let canvas = KitToken.gray50
     static let surface = KitToken.gray0
 
-    static let cream = Color(hex: 0xFFFAF3)
-    static let roseMist = Color(hex: 0xFFCEE2)
-    static let coral = Color(hex: 0xFA7886)
-    static let apricot = Color(hex: 0xFFB26D)
+    static let ivory = Color(hex: 0xFFFCF6)
+    static let midnight = Color(hex: 0x14243F)
+    static let dusk = Color(hex: 0x40567D)
+    static let berry = Color(hex: 0xB82D57)
+    static let watermelon = Color(hex: 0xFB6573)
+    static let honey = Color(hex: 0xFFCB59)
 
     static let cherry = KitToken.red600
     static let blue = KitToken.blue600

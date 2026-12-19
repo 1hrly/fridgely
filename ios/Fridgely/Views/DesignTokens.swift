@@ -37,7 +37,7 @@ struct AppScreenHeader<Leading: View, Trailing: View>: View {
     var body: some View {
         ZStack {
             Text(title)
-                .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
+                .font(FridgeType.brush)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, DS.headerHeight)
                 .accessibilityAddTraits(.isHeader)
@@ -76,6 +76,7 @@ struct DashboardIntro: View {
 struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
     let title: String
     var hideTitle = false
+    var overFridgeSky = false
     var ownsScrollView = false
     var pageOffset: CGFloat = 0
     @ViewBuilder var leading: () -> Leading
@@ -84,7 +85,11 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AppScreenHeader(title: title, hideTitle: hideTitle, leading: leading, trailing: trailing)
+            TimelineView(.everyMinute) { tick in
+                let night = Daylight(hour: Calendar.current.component(.hour, from: tick.date)).night
+                AppScreenHeader(title: title, hideTitle: hideTitle, leading: leading, trailing: trailing)
+                    .foregroundStyle(overFridgeSky && night ? Palette.ivory : Palette.midnight)
+            }
             if ownsScrollView {
                 content().offset(x: pageOffset)
             } else {
