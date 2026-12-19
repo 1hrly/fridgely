@@ -26,6 +26,11 @@ enum Palette {
     static let canvas = KitToken.gray50
     static let surface = KitToken.gray0
 
+    static let cream = Color(hex: 0xFFFAF3)
+    static let roseMist = Color(hex: 0xFFCEE2)
+    static let coral = Color(hex: 0xFA7886)
+    static let apricot = Color(hex: 0xFFB26D)
+
     static let cherry = KitToken.red600
     static let blue = KitToken.blue600
     static let amber = KitToken.orange700
