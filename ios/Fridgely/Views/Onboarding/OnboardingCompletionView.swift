@@ -5,6 +5,7 @@ struct OnboardingCompletionView: View {
     let age: Int
     let gender: Gender
     let checkinHour: Int
+    @Binding var kitchen: Kitchen
 
     var body: some View {
         OnboardingPage(
@@ -33,6 +34,23 @@ struct OnboardingCompletionView: View {
                     Label("Daily check-in", fridgeIcon: .iconClock)
                         .font(FridgeType.detail)
                 }
+                Divider()
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 14) {
+                        KitchenPreferences(kitchen: $kitchen)
+                        Text("Appliances").font(FridgeType.label)
+                        KitchenAppliances(kitchen: $kitchen)
+                        Text("You can change these anytime in Profile > My kitchen.")
+                            .font(FridgeType.detail)
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .padding(.top, 14)
+                } label: {
+                    Label("Personalize my kitchen", fridgeIcon: .iconRecipes)
+                        .font(FridgeType.label)
+                        .frame(minHeight: 44)
+                }
+                .tint(Palette.violetFill)
             }
             .padding(22)
             .foregroundStyle(Palette.ink)

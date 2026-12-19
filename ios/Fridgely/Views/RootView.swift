@@ -21,7 +21,7 @@ struct RootView: View {
                 }
                 #endif
         } else {
-            QuickSetupView()
+            OnboardingView()
                 .transition(.opacity)
                 .alert("Account deleted", isPresented: $deleted) {
                     Button("OK", role: .cancel) {}

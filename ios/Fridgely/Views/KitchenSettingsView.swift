@@ -53,16 +53,10 @@ struct KitchenSettingsView: View {
         Form {
             Section("At home") {
                 TextField("Your name (optional)", text: $name)
-                Stepper("Cooking for \(kitchen.people)", value: $kitchen.people, in: 1...24)
+                KitchenPreferences(kitchen: $kitchen)
                 Picker("Skill", selection: $kitchen.confident) {
                     Text("Beginner").tag(false)
                     Text("Confident").tag(true)
-                }
-                Picker("Goal", selection: $kitchen.goal) {
-                    ForEach(KitchenGoal.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                Picker("Diet", selection: $kitchen.diet) {
-                    ForEach(Diet.allCases, id: \.self) { Text($0.rawValue) }
                 }
             }
             Section {
@@ -80,11 +74,7 @@ struct KitchenSettingsView: View {
                 Text("Add staples like olive oil, garlic or soy sauce once. They won't be deducted. Filters can't check product labels or cross-contact. Always verify ingredients.")
             }
             Section("Appliances") {
-                ForEach(Appliance.allCases, id: \.self) { tool in
-                    Toggle(tool.rawValue, isOn: Binding(get: { kitchen.equipment.contains(tool) }, set: { enabled in
-                        if enabled { kitchen.equipment.insert(tool) } else { kitchen.equipment.remove(tool) }
-                    }))
-                }
+                KitchenAppliances(kitchen: $kitchen)
             }
             Section {
                 Picker("Freshness", selection: $kitchen.freshness) {

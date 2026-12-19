@@ -16,7 +16,7 @@ struct OnboardingView: View {
     }
 
     #if IPHONE_PREVIEW
-    private let steps: [Step] = [.welcome, .track, .name, .age, .gender, .checkin, .notifications, .done]
+    private let steps = Step.allCases.filter { $0 != .scan }
     #else
     private let steps = Step.allCases
     #endif
@@ -30,6 +30,7 @@ struct OnboardingView: View {
     @State private var name = ""
     @State private var age = 25
     @State private var gender: Gender?
+    @State private var kitchen = Kitchen()
     @State private var checkinHour = 18
     @State private var wantsReminders = false
     @State private var isRequesting = false
@@ -66,8 +67,17 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if step != .welcome && step != .done { progress }
-            else if replay { closePreview.frame(maxWidth: .infinity, alignment: .trailing) }
+            if step != .welcome && step != .done {
+                progress
+            } else if replay {
+                closePreview.frame(maxWidth: .infinity, alignment: .trailing)
+            } else if step == .welcome {
+                Button("Skip tour", action: finish)
+                    .font(FridgeType.label)
+                    .frame(minHeight: 44)
+                    .padding(.trailing, 20)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             page
                 .id(step)
                 .transition(reduceMotion ? .opacity : .asymmetric(
@@ -82,7 +92,7 @@ struct OnboardingView: View {
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Tap Go to Dashboard to try again.")
+            Text("Please try again.")
         }
     }
 
@@ -210,22 +220,35 @@ struct OnboardingView: View {
                 go(to: .done)
             }
         case .done:
-            if replay { Haptics.confirm(); dismiss(); return }
-            withAnimation {
-                let profile = UserProfile(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
-                profile.remindersEnabled = wantsReminders
-                modelContext.insert(profile)
-                do {
-                    try modelContext.save()
-                    Haptics.confirm()
-                } catch {
-                    modelContext.delete(profile)
-                    Haptics.notify(.error)
-                    showSaveError = true
-                }
-            }
+            finish()
         default:
             go(to: steps[position + 1])
+        }
+    }
+
+    private func finish() {
+        if replay { Haptics.confirm(); dismiss(); return }
+        let profile: UserProfile
+        if step == .welcome {
+            // Ignore any answers left over after navigating back to skip the tour.
+            profile = UserProfile(name: "", age: 0, gender: .undisclosed, checkinHour: 18)
+            profile.remindersEnabled = false
+            profile.kitchen.smartTiming = true
+        } else {
+            profile = UserProfile(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
+            profile.remindersEnabled = wantsReminders
+            profile.kitchen = kitchen
+        }
+        withAnimation {
+            modelContext.insert(profile)
+            do {
+                try modelContext.save()
+                Haptics.confirm()
+            } catch {
+                modelContext.delete(profile)
+                Haptics.notify(.error)
+                showSaveError = true
+            }
         }
     }
 
@@ -249,7 +272,8 @@ struct OnboardingView: View {
         case .notifications:
             OnboardingNotificationsView(checkinHour: checkinHour)
         case .done:
-            OnboardingCompletionView(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
+            OnboardingCompletionView(name: trimmedName, age: age, gender: gender ?? .undisclosed,
+                                     checkinHour: checkinHour, kitchen: $kitchen)
         }
     }
 }

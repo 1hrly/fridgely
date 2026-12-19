@@ -76,7 +76,7 @@ struct ProfileView: View {
                         Label("Replay onboarding", fridgeIcon: .iconReplay, size: 26)
                     }
                     .fullScreenCover(isPresented: $replaying) {
-                        QuickSetupView(replay: true)
+                        OnboardingView(replay: true)
                     }
                     #endif
                 }

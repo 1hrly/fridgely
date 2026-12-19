@@ -14,29 +14,57 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    func testQuickSetupAndReplayDoNotOverwriteKitchen() {
+    private func assertWelcome(in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["primaryButton"].wait(for: \.label, toEqual: "Get Started", timeout: 10))
+        XCTAssertTrue(app.staticTexts["Welcome to Fridgely"].exists)
+        XCTAssertFalse(app.staticTexts["Who are you cooking for?"].exists)
+        XCTAssertFalse(app.buttons["dashboardGuide"].exists)
+    }
+
+    @MainActor
+    private func microwaveSwitch(in app: XCUIApplication) -> XCUIElement {
+        let microwave = app.switches["Microwave"].firstMatch
+        for _ in 0..<3 where !microwave.isHittable { app.swipeUp() }
+        XCTAssertTrue(microwave.isHittable)
+        return microwave
+    }
+
+    @MainActor
+    private func personalizeOnCompletion(in app: XCUIApplication) {
+        let preferences = app.buttons["Personalize my kitchen"]
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+        if !preferences.isHittable { app.swipeUp() }
+        preferences.tap()
+        let microwave = microwaveSwitch(in: app)
+        microwave.tap()
+        XCTAssertEqual(microwave.value as? String, "1")
+        XCTAssertTrue(app.buttons["primaryButton"].isHittable)
+    }
+
+    @MainActor
+    func testSkipTourAndEditKitchenFromProfile() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launch()
-        for choice in ["2 people", "High protein", "Microwave only"] {
-            XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 8))
-            snapshot("setup-\(choice)")
-            app.buttons[choice].tap()
-        }
-        XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 5))
+        assertWelcome(in: app)
+        app.buttons["Skip tour"].tap()
+        XCTAssertTrue(app.staticTexts["My fridge"].waitForExistence(timeout: 5))
         app.buttons["Profile"].tap()
+        let kitchen = app.buttons["My kitchen"]
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 5))
+        kitchen.tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Guided kitchen setup"].exists)
+        microwaveSwitch(in: app).tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 5))
         app.buttons["Replay onboarding"].tap()
-        for choice in ["Just me", "Vegan", "Stovetop only"] {
-            XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 5))
-            app.buttons[choice].tap()
-        }
-        XCTAssertTrue(app.buttons["My kitchen"].waitForExistence(timeout: 5))
-        app.buttons["My kitchen"].tap()
-        XCTAssertTrue(app.staticTexts["Cooking for 2"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["High protein"].exists)
-        app.swipeUp()
-        XCTAssertEqual(app.switches["Microwave"].value as? String, "1")
-        XCTAssertEqual(app.switches["Stovetop"].value as? String, "0")
+        assertWelcome(in: app)
+        app.buttons["Close preview"].tap()
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 5))
+        kitchen.tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        XCTAssertEqual(microwaveSwitch(in: app).value as? String, "1")
     }
 
     @MainActor
@@ -69,10 +97,7 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = ["-uiTesting"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Fridgely"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["dashboardGuide"].exists)
-        app.buttons["Take the full tour instead"].tap()
-        XCTAssertTrue(primary.waitForExistence(timeout: 5))
+        assertWelcome(in: app)
         snapshot("welcome")
         let skater = app.buttons["Make the skater flip"]
         if skater.exists {
@@ -80,9 +105,11 @@ final class OnboardingUITests: XCTestCase {
             snapshot("flip")
         }
         primary.tap()
+        #if !IPHONE_PREVIEW
         XCTAssertTrue(app.staticTexts["Snap your fridge"].waitForExistence(timeout: 5))
         snapshot("scan")
         primary.tap()
+        #endif
         XCTAssertTrue(app.staticTexts["Waste less food"].waitForExistence(timeout: 5))
         app.buttons["Used"].tap()
         XCTAssertTrue(app.staticTexts["Used today"].waitForExistence(timeout: 5))
@@ -129,6 +156,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "26 years old")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Male")).firstMatch.exists)
         snapshot("done")
+        personalizeOnCompletion(in: app)
+        snapshot("kitchen-preferences")
         primary.tap()
 
         XCTAssertTrue(app.staticTexts["Hi, Rahul"].waitForExistence(timeout: 5))
@@ -163,6 +192,9 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts["Member since"].waitForExistence(timeout: 5))
         snapshot("profile")
+        app.buttons["My kitchen"].tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        XCTAssertEqual(microwaveSwitch(in: app).value as? String, "1")
     }
 
     @MainActor
@@ -239,13 +271,15 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         app.buttons["Replay onboarding"].tap()
 
-        XCTAssertTrue(app.buttons["Take the full tour instead"].waitForExistence(timeout: 5))
-        app.buttons["Take the full tour instead"].tap()
-        XCTAssertTrue(primary.waitForExistence(timeout: 5))
-        for title in ["Welcome to Fridgely", "Snap your fridge", "Waste less food"] {
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
-            primary.tap()
-        }
+        assertWelcome(in: app)
+        XCTAssertFalse(app.buttons["Skip tour"].exists)
+        primary.tap()
+        #if !IPHONE_PREVIEW
+        XCTAssertTrue(app.staticTexts["Snap your fridge"].waitForExistence(timeout: 5))
+        primary.tap()
+        #endif
+        XCTAssertTrue(app.staticTexts["Waste less food"].waitForExistence(timeout: 5))
+        primary.tap()
         let name = app.textFields["Your name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -259,9 +293,14 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Answer in one tap"].waitForExistence(timeout: 5))
         primary.tap()
         XCTAssertTrue(app.staticTexts["You're all set, Sam!"].waitForExistence(timeout: 5))
+        personalizeOnCompletion(in: app)
         XCTAssertEqual(primary.label, "Finish preview")
         primary.tap()
         XCTAssertTrue(app.staticTexts["Taylor"].waitForExistence(timeout: 5))
+        app.buttons["My kitchen"].tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        XCTAssertEqual(microwaveSwitch(in: app).value as? String, "0")
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["Hi, Taylor"].waitForExistence(timeout: 5))
     }
