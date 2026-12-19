@@ -30,7 +30,6 @@ struct ProfileView: View {
                                                 .foregroundStyle(.white)
                                                 .padding(4)
                                                 .background(Palette.violetFill, in: Circle())
-                                                .offset(x: 4, y: -4)
                                         }
                                 }
                                 .buttonStyle(KitPressStyle())
