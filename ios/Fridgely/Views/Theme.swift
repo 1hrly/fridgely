@@ -128,7 +128,14 @@ extension View {
         font(FridgeType.body)
             .toggleStyle(KitSwitchStyle())
             .scrollContentBackground(.hidden)
-            .background { DaylightScene(hour: hour, framing: framing) }
+            .backgroundPreferenceValue(MascotBounds.self) { anchor in
+                GeometryReader { proxy in
+                    DaylightScene(hour: hour, framing: framing,
+                                  mascot: framing.hasTextOverSky ? nil : anchor.map { proxy[$0] })
+                }
+                .ignoresSafeArea(.container)
+                .allowsHitTesting(false)
+            }
     }
 
     func fridgeNavigationTitle(_ title: Text) -> some View {

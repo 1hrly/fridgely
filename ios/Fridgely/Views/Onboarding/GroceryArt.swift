@@ -15,6 +15,7 @@ struct GroceryArt: View {
                     .offset(y: h * 0.425)
                 FridgeMark(image: mascot, enteringFrom: enteringFrom, looping: true)
                     .frame(width: h, height: h)
+                    .anchorPreference(key: MascotBounds.self, value: .bounds) { $0 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

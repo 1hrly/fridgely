@@ -47,6 +47,14 @@ struct Daylight {
     }
 }
 
+struct MascotBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct DaylightScene: View {
     enum Framing {
         case welcome, onboarding, header, list
@@ -66,6 +74,7 @@ struct DaylightScene: View {
 
     let hour: Int?
     var framing: Framing = .onboarding
+    var mascot: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.scenePhase) private var phase
@@ -103,18 +112,35 @@ struct DaylightScene: View {
                 SkyMotion(hour: hour, paused: reduceMotion || phase != .active)
                     .frame(height: bounds.size.height * horizon)
             }
-            Hills(horizon: horizon)
-                .fill(light.ridge)
-            Hills(horizon: horizon + 0.04)
-                .fill(light.hill)
-                .scaleEffect(x: -1, y: 1)
+            if let mascot {
+                let side = min(mascot.width, mascot.height)
+                // Match GroceryArt's shadow and the resting wheels of the skater.
+                let ground = mascot.midY + side * 0.425
+                GeometryReader { bounds in
+                    let height = max(1, bounds.size.height)
+                    Hills(horizon: (ground - side * 0.16) / height)
+                        .fill(light.ridge)
+                    Meadow(ground: ground, side: side)
+                        .fill(light.hill)
+                    LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
+                                   startPoint: UnitPoint(x: 0.5, y: ground / height),
+                                   endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                }
+                .clipped()
+            } else {
+                Hills(horizon: horizon)
+                    .fill(light.ridge)
+                Hills(horizon: horizon + 0.04)
+                    .fill(light.hill)
+                    .scaleEffect(x: -1, y: 1)
+            }
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
                 .init(color: Palette.canvas.opacity(0.62), location: 0),
                 .init(color: Palette.canvas.opacity(0), location: 0.16),
-                .init(color: Palette.canvas.opacity(0), location: horizon - 0.01),
-                .init(color: Palette.canvas.opacity(0.97), location: horizon + 0.12),
-                .init(color: Palette.canvas.opacity(0.84), location: 1)
+                .init(color: Palette.canvas.opacity(0), location: mascot == nil ? horizon - 0.01 : 0.16),
+                .init(color: Palette.canvas.opacity(mascot == nil ? 0.97 : 0), location: horizon + 0.12),
+                .init(color: Palette.canvas.opacity(mascot == nil ? 0.84 : 0), location: 1)
             ], startPoint: .top, endPoint: .bottom)
             if framing.hasTextOverSky {
                 Palette.canvas.opacity(light.night ? 0.64 : 0.46)
@@ -156,6 +182,26 @@ struct DaylightScene: View {
                 .foregroundStyle(highlight)
                 .opacity(framing.hasTextOverSky ? 0.2 : 0.75)
                 .position(x: width * 0.88, y: height * level * 0.53)
+        }
+    }
+}
+
+// A shallow crest leaves room for the full stance, including the widest poses.
+private struct Meadow: Shape {
+    let ground: CGFloat
+    let side: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let top = ground - side * 0.095
+        let edge = ground + side * 0.08
+        return Path { path in
+            path.move(to: CGPoint(x: 0, y: edge))
+            path.addCurve(to: CGPoint(x: rect.width, y: edge),
+                          control1: CGPoint(x: rect.width * 0.22, y: top - side * 0.06),
+                          control2: CGPoint(x: rect.width * 0.78, y: top - side * 0.06))
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
         }
     }
 }

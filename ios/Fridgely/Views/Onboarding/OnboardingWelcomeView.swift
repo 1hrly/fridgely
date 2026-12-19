@@ -63,6 +63,7 @@ struct OnboardingWelcomeView: View {
             .accessibilityLabel("Make the skater flip")
             .accessibilityHidden(reduceMotion)
             .frame(maxWidth: 300, maxHeight: .infinity)
+            .anchorPreference(key: MascotBounds.self, value: .bounds) { $0 }
             .padding(.vertical, 16)
         }
         .frame(maxWidth: .infinity)
