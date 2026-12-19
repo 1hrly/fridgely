@@ -257,3 +257,56 @@ struct KitEmptyMessage: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+extension View {
+    func kitSelectControl() -> some View {
+        pickerStyle(.menu)
+            .font(FridgeType.body)
+            .tint(Palette.violetFill)
+            .padding(.horizontal, 10)
+            .frame(minHeight: KitToken.control)
+            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+    }
+
+    func kitSlider() -> some View {
+        tint(Palette.violetFill)
+            .frame(minHeight: KitToken.control)
+    }
+
+    func kitTextLink() -> some View {
+        tint(Palette.ink)
+            .underline()
+            .frame(minHeight: KitToken.control, alignment: .leading)
+    }
+}
+
+struct KitRadioGroup<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(String, Value)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(FridgeType.label)
+            ForEach(options, id: \.1) { option in
+                let selected = selection == option.1
+                Button {
+                    selection = option.1
+                } label: {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .strokeBorder(selected ? Palette.violetFill : Palette.muted, lineWidth: selected ? 6 : 1)
+                            .frame(width: 20, height: 20)
+                        Text(option.0).font(FridgeType.body)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, minHeight: KitToken.control, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}

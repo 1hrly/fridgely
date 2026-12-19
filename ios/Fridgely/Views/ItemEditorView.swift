@@ -58,7 +58,7 @@ struct ItemEditorView: View {
                             Label(choice, image: GroceryIcon.category(choice))
                         }
                         if !Self.categories.contains(category) { Text(category).tag(category) }
-                    }
+                    }.kitSelectControl()
                 } footer: {
                     if trimmedName.utf16.count > 100 { Text("Use a name of 100 characters or less.") }
                 }
@@ -75,7 +75,7 @@ struct ItemEditorView: View {
                     Picker("Unit", selection: $unit) {
                         ForEach(Self.units, id: \.self) { Text($0.isEmpty ? "Items" : $0) }
                         if !Self.units.contains(unit) { Text(unit).tag(unit) }
-                    }
+                    }.kitSelectControl()
                     .accessibilityIdentifier("itemUnit")
                 } footer: {
                     if amount == nil {

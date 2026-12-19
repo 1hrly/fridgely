@@ -75,7 +75,7 @@ struct StoreCheckView: View {
                 if !message.isEmpty {
                     KitAlert(message: message, tone: .warning)
                     if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
-                        Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+                        Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!).kitTextLink()
                     }
                 }
                 #endif

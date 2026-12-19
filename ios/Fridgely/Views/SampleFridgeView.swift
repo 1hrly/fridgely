@@ -73,8 +73,8 @@ private struct SampleFridgeView: View {
                         }.padding(12).softSurface(fill: generated == nil && index < 2 ? Palette.butter : Palette.surface)
                     }
                     SourcesButton()
-                    Link("Photo: W.carter, Wikimedia Commons (resized)", destination: URL(string: "https://commons.wikimedia.org/wiki/File:Open_refrigerator_with_food_at_night.jpg")!)
-                    Link("Photo licensed under CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+                    Link("Photo: W.carter, Wikimedia Commons (resized)", destination: URL(string: "https://commons.wikimedia.org/wiki/File:Open_refrigerator_with_food_at_night.jpg")!).kitTextLink()
+                    Link("Photo licensed under CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!).kitTextLink()
                 }.padding(20)
             }
             .fridgeBackground(hour: 10)

@@ -8,12 +8,12 @@ struct KitchenPreferences: View {
         LabeledContent("Goal") {
             Picker("Goal", selection: $kitchen.goal) {
                 ForEach(KitchenGoal.allCases, id: \.self) { Text($0.rawValue) }
-            }.labelsHidden()
+            }.kitSelectControl().labelsHidden()
         }
         LabeledContent("Diet") {
             Picker("Diet", selection: $kitchen.diet) {
                 ForEach(Diet.allCases, id: \.self) { Text($0.rawValue) }
-            }.labelsHidden()
+            }.kitSelectControl().labelsHidden()
         }
     }
 }

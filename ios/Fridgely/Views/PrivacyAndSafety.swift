@@ -35,7 +35,7 @@ struct AIConsentView: View {
                 }.card()
                 Text("Workout data and voice commands stay on your iPhone. Turn off AI anytime in Profile. You can add groceries manually without sharing.")
                 #endif
-                Link("Privacy Policy", destination: FridgelyLinks.privacy).font(FridgeType.label)
+                Link("Privacy Policy", destination: FridgelyLinks.privacy).font(FridgeType.label).kitTextLink()
                 if failed { KitAlert(message: "Couldn't save your choice. Please try again.") }
             }
             .font(FridgeType.detail)
@@ -89,13 +89,13 @@ private struct FoodSourcesView: View {
                 Section("Estimated Freshness") {
                     Text("Entered or scanned labels take priority. For some undated groceries we estimate a date from storage time, zone, opening and visible ripeness. Soon means today through the next two days outside the freezer. Fresh includes undated items. Neither is a safety rating.")
                     Text("Check the label, storage time and temperature. Harmful germs may have no smell or visible signs. Never taste food to test it. When in doubt, throw it out.")
-                    Link("USDA FoodKeeper", destination: URL(string: "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app")!)
-                    Link("Safe cooking temperatures", destination: URL(string: "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures")!)
+                    Link("USDA FoodKeeper", destination: URL(string: "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app")!).kitTextLink()
+                    Link("Safe cooking temperatures", destination: URL(string: "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures")!).kitTextLink()
                 }
                 Section("Nutrition") {
                     Text("Fridgely multiplies known portions by estimates per 100 g from a small built-in catalog. Recipe values are per serving. The diary counts logged plates only. The dashboard counts cooked and logged deductions. Unmatched foods are omitted. Compare with labels; these are not USDA calculations.")
                     Text("Rescued and wasted values use illustrative US prices for those same foods, not receipts or actual savings. Run-out estimates use your recorded pace.")
-                    Link("USDA FoodData Central", destination: URL(string: "https://fdc.nal.usda.gov/")!)
+                    Link("USDA FoodData Central", destination: URL(string: "https://fdc.nal.usda.gov/")!).kitTextLink()
                     Text("Check ingredients and allergens yourself. Ask a healthcare professional before making medical or dietary decisions.")
                 }
                 Section("Fridge score") {

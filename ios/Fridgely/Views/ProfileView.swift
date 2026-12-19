@@ -89,9 +89,9 @@ struct ProfileView: View {
                         Text("AI processing is off. We'll ask before using AI.")
                             .font(FridgeType.detail)
                     }
-                    Link("Privacy Policy", destination: FridgelyLinks.privacy)
-                    Link("Terms of Use (EULA)", destination: FridgelyLinks.terms)
-                    Link("Contact Support", destination: FridgelyLinks.support)
+                    Link("Privacy Policy", destination: FridgelyLinks.privacy).kitTextLink()
+                    Link("Terms of Use (EULA)", destination: FridgelyLinks.terms).kitTextLink()
+                    Link("Contact Support", destination: FridgelyLinks.support).kitTextLink()
                     SourcesButton()
                 } header: { Text("Privacy and support") }
                 Section {
