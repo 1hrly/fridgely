@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fridgely-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fridgely",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "fridgely-photos"
+    }
+  ],
+  "vars": {
+    "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+    "VISION_MODEL": "",
+    "TEXT_MODEL": "",
+    "APNS_TOPIC": "com.fridgely.app",
+    "EXPIRY_WINDOW_DAYS": "2"
+  },
+  "secrets": {
+    "required": [
+      "JWT_SECRET",
+      "OPENROUTER_API_KEY",
+      "APNS_KEY_ID",
+      "APNS_TEAM_ID",
+      "APNS_PRIVATE_KEY",
+      "TWILIO_ACCOUNT_SID",
+      "TWILIO_AUTH_TOKEN"
+    ]
+  }
+}

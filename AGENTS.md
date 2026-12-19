@@ -1,0 +1,16 @@
+# Fridgely
+
+Monorepo: `backend/` (Cloudflare Worker, Hono, D1, R2, hourly cron) and `ios/` (SwiftUI, SwiftData).
+
+## Backend (`cd backend`)
+- Verify: `npm run typecheck && npm test` (typecheck regenerates `worker-configuration.d.ts` via `wrangler types`; never hand-edit it)
+- Packaging check: `npx wrangler deploy --dry-run`
+- Tests run in workerd via `@cloudflare/vitest-plugin`; D1 migrations in `migrations/` are applied by `test/apply-migrations.ts`
+- Schema changes: add a new numbered file in `migrations/`, never edit applied ones
+- Dependencies are pinned exactly; unimplemented routes return 501 via `notImplemented()`
+
+## iOS (`cd ios`)
+- Verify: `xcodebuild test -project Fridgely.xcodeproj -scheme Fridgely -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO | xcbeautify -q` (builds and runs the onboarding UI test; prefix `TEST_RUNNER_SCREENSHOT_DIR=/some/dir` to save screenshots; the `-uiTesting` launch argument uses an in-memory store)
+- The project uses a file-system-synchronized group: files added under `ios/Fridgely/` are picked up automatically, no pbxproj edits
+- Swift 6 mode with default MainActor isolation; mark non-UI types `nonisolated`
+- `Info.plist` and `Fridgely.entitlements` live in `ios/`, outside the synchronized folder, on purpose
