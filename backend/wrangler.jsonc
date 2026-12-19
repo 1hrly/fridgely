@@ -1,7 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fridgely-api",
+  "account_id": "20796cd3a0f5eb63e56d87b9224ad76b",
   "main": "src/index.ts",
+  "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
@@ -15,6 +18,7 @@
     {
       "binding": "DB",
       "database_name": "fridgely",
+      "database_id": "f73d95b4-8d92-4fc0-b86c-7c4ebe5fd85b",
       "migrations_dir": "migrations"
     }
   ],
@@ -32,14 +36,6 @@
     "EXPIRY_WINDOW_DAYS": "2"
   },
   "secrets": {
-    "required": [
-      "JWT_SECRET",
-      "OPENROUTER_API_KEY",
-      "APNS_KEY_ID",
-      "APNS_TEAM_ID",
-      "APNS_PRIVATE_KEY",
-      "TWILIO_ACCOUNT_SID",
-      "TWILIO_AUTH_TOKEN"
-    ]
+    "required": ["JWT_SECRET"]
   }
 }

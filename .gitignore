@@ -14,3 +14,5 @@ DerivedData/
 !.env.example
 .dev.vars*
 !.dev.vars.example
+/.devin/config.local.json
+/.devin/mcp_config.local.json

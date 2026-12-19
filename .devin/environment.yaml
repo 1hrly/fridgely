@@ -1,0 +1,29 @@
+initialize:
+  - name: Install Node.js
+    uses: github.com/actions/setup-node@v4
+    with:
+      node-version: "24.22.3"
+
+maintenance:
+  - name: Prepare the Worker and local D1
+    run: |
+      set -eu
+      cd backend
+      npm ci --no-audit --no-fund
+      npm run types
+      npm run db:migrate:local
+
+knowledge:
+  - name: test
+    contents: |
+      From backend/: npm run typecheck && npm test
+      The tests use isolated storage and do not need production credentials.
+  - name: build
+    contents: |
+      From backend/: npx wrangler deploy --dry-run
+      For iOS, use the macOS GitHub Actions build. Run UI tests on a physical
+      iPhone only, never a simulator.
+  - name: startup
+    contents: |
+      From backend/: npm run dev -- --local
+      Check http://localhost:8787/health. Use local D1, not --remote.

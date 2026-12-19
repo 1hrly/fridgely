@@ -1,0 +1,81 @@
+name: Backend
+
+on:
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      deploy_ready: ${{ steps.deployment.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.3"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx --no-install wrangler deploy --dry-run
+      - name: Report deployment setup
+        id: deployment
+        if: github.event_name == 'push'
+        env:
+          DEPLOY_READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "ready=$DEPLOY_READY" >> "$GITHUB_OUTPUT"
+          if [[ "$DEPLOY_READY" != true ]]; then
+            echo "::warning::Deployment skipped. Add CLOUDFLARE_API_TOKEN to GitHub Actions secrets."
+          fi
+
+  deploy:
+    needs: check
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && needs.check.outputs.deploy_ready == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: fridgely-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.3"
+      - run: npm ci
+      - name: Migrate D1 and deploy the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN Actions secret to deploy."
+            exit 1
+          fi
+          npm run db:migrate:remote
+          npm run deploy
+      - name: Verify the public API
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors \
+            https://fridgely-api.1hrly.workers.dev/health | jq -e '.ok == true'
