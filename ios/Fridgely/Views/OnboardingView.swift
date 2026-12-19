@@ -97,11 +97,16 @@ struct OnboardingView: View {
         .task {
             guard stage == 0 else { intro = 5; return }
             let start = ContinuousClock.now
-            for (index, delay) in [60, 410, 880, 1780, 3010].enumerated() {
+            for (index, delay) in [40, 380, 890, 1990, 3320].enumerated() {
                 do { try await Task.sleep(until: start.advanced(by: .milliseconds(delay)), clock: .continuous) }
                 catch { return }
                 if index == 3 { intro = 4 }
-                else { withAnimation(.easeOut(duration: index == 2 ? 0.9 : 0.45)) { intro = index + 1 } }
+                else {
+                    let motion: Animation = index == 2
+                        ? .timingCurve(0.19, 0.53, 0.32, 1, duration: 1.08)
+                        : .easeInOut(duration: 0.55)
+                    withAnimation(motion) { intro = index + 1 }
+                }
             }
         }
         .alert("Couldn't save your profile", isPresented: $showSaveError) {

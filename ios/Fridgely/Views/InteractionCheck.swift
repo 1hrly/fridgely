@@ -68,7 +68,7 @@ enum InteractionCheck {
             let start = ContinuousClock.now
             control.sendActions(for: .valueChanged)
             scroll.setContentOffset(rest, animated: true)
-            for time in [240, 380, 820, 1280, 1750, 2180, 2410, 2630, 2780, 2920, 3080, 3400] {
+            for time in [240, 380, 820, 1280, 1750, 2180, 2410, 2630, 2780, 2920, 3080, 3230, 3600] {
                 try await Task.sleep(until: start.advanced(by: .milliseconds(time)), clock: .continuous)
                 try capture("\(name)-\(time)")
             }
@@ -79,7 +79,7 @@ enum InteractionCheck {
         try await refresh("Repeat")
         try addStock()
         try await Task.sleep(for: .milliseconds(550))
-        for name in ["List", "Scan", "Meals", "Ask", "Done", "Fridge"] {
+        for name in ["List", "Scan", "Meals", "Ask", "Done", "Ask", "Fridge"] {
             NotificationCenter.default.post(name: press, object: name)
             try await Task.sleep(for: .milliseconds(180))
             try capture(name + "-motion")

@@ -113,12 +113,13 @@ struct DashboardView: View {
                         let target = proxy[anchor]
                         // FridgeCatch places the mascot in the bottom 30% of the artboard.
                         // Keep its feet anchored while the flight path extends above the display.
-                        let size = returning ? target.height : DS.scanMascotHeight
-                        let side = size / 0.30
+                        let side = DS.scanMascotHeight / 0.30
                         BasketCatch()
                             .frame(width: side, height: side)
+                            .scaleEffect(returning ? target.height / DS.scanMascotHeight : 1,
+                                         anchor: UnitPoint(x: 0.5, y: 0.85))
                             .position(x: returning ? target.midX : proxy.size.width / 2,
-                                      y: target.midY + size / 2 - side / 2)
+                                      y: target.midY - side * 0.35)
                             .opacity(settling ? 0 : 1)
                             .id(catchID)
                     }
@@ -130,11 +131,11 @@ struct DashboardView: View {
                 guard catching else { return }
                 // Keep the target mounted through the fade so the overlay never loses its anchor.
                 do {
-                    try await Task.sleep(for: .milliseconds(2490))
+                    try await Task.sleep(for: .milliseconds(2660))
                     withAnimation(.easeInOut(duration: 0.34)) { returning = true }
-                    try await Task.sleep(for: .milliseconds(330))
+                    try await Task.sleep(for: .milliseconds(340))
                     withAnimation(.easeInOut(duration: 0.42)) { settling = true }
-                    try await Task.sleep(for: .milliseconds(460))
+                    try await Task.sleep(for: .milliseconds(480))
                     catching = false
                 } catch { return }
             }
@@ -371,7 +372,7 @@ struct DashboardView: View {
                         if !typeSize.isAccessibilitySize {
                             GroceryArt(mascot: status.mascot)
                                 .aspectRatio(1, contentMode: .fit)
-                                .frame(width: DS.statusBannerHeight, height: DS.statusBannerHeight)
+                                .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
                         }
                         FridgeIcon(.kitChevronRight, size: 16)
                             .foregroundStyle(Palette.muted)
@@ -442,6 +443,8 @@ struct DashboardView: View {
 
     @ViewBuilder private var mealTools: some View {
         if items.contains(where: { $0.available }) {
+            DashboardIntro(mascot: .fridgeDeck, title: "What’s for dinner?",
+                           detail: "Find recipes using what’s in your fridge, or pick a craving below.")
             dinnerDeck
         } else {
             DashboardIntro(mascot: .fridgeDeck, title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.")
