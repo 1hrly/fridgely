@@ -5,9 +5,25 @@ cd "$(dirname "$0")/.."
 repo=1hrly/fridgely
 branch=iphone-preview
 mode=${1:-build}
+tools="$PWD/ios/DerivedData/preview-tools"
+installer="$PWD/ios/preview-install.py"
 case "$mode" in
-  build|--check|--download) ;;
-  *) echo "Usage: bash ios/preview.sh [--check|--download]" >&2; exit 2 ;;
+  --setup)
+    if [[ ! -x "$tools/bin/python" ]]; then
+      python3.12 -m venv "$tools"
+    fi
+    "$tools/bin/python" -m pip install --disable-pip-version-check -q pymobiledevice3==9.40.0
+    exec "$tools/bin/python" "$installer" --setup
+    ;;
+  --install|--launch|--verify)
+    if [[ ! -f "$tools/device" ]]; then
+      echo "Connect your iPhone and run bash ios/preview.sh --setup first." >&2
+      exit 1
+    fi
+    exec "$tools/bin/python" "$installer" "$mode"
+    ;;
+  build|--build-only|--check|--download) ;;
+  *) echo "Usage: bash ios/preview.sh [--setup|--check|--build-only|--download|--install|--launch|--verify]" >&2; exit 2 ;;
 esac
 
 if [[ -z ${GH_CONFIG_DIR:-} && -d "$HOME/.config/gh-fridgely" ]]; then
@@ -34,7 +50,7 @@ if [[ $mode != --download ]]; then
   export GIT_INDEX_FILE="$tmp/index"
   git read-tree "$commit"
   git add -A -- ios/Fridgely ios/FridgelyUITests ios/Fridgely.xcodeproj \
-    ios/Fridgely.entitlements ios/Info.plist ios/preview.sh .github/workflows/ios.yml
+    ios/Fridgely.entitlements ios/Info.plist ios/preview.sh ios/preview-install.py .github/workflows/ios.yml
   git diff --cached --check "$commit"
   git diff --cached --stat "$commit"
   if [[ $mode == --check ]]; then exit 0; fi
@@ -78,5 +94,11 @@ unzip -tqq "$ipa"
 unzip -p "$ipa" Payload/Fridgely.app/Info.plist | plutil -extract CFBundleVersion raw - | \
   awk '{print "Fridgely Preview build " $0}'
 echo "$ipa"
-echo "Option-click AltServer > Sideload .ipa, then select this file and your iPhone."
-open -R "$ipa"
+if [[ $mode == --build-only ]]; then
+  echo "Build saved. Run bash ios/preview.sh --install when your iPhone is reachable."
+elif [[ $mode == build && -f "$tools/device" ]]; then
+  "$tools/bin/python" "$installer" --update "$ipa"
+else
+  echo "Option-click AltServer > Sideload .ipa, then select this file and your iPhone."
+  open -R "$ipa"
+fi

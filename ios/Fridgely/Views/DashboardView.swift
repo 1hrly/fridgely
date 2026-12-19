@@ -38,7 +38,7 @@ struct DashboardView: View {
         let expired = count(.expired), soon = count(.soon)
         if expired > 0 { return ("\(expired) expired, \(soon) expiring soon", .fridgeCalendar) }
         if soon > 0 { return ("\(soon) expiring in the next 2 days", .fridgeSoon) }
-        if items.contains(where: { $0.expiresAt == nil }) { return ("No upcoming expiry dates", .sproutFridge) }
+        if items.contains(where: { $0.expiresAt == nil }) { return ("No upcoming expiry dates", .fridgeWelcome) }
         return ("Everything is fresh", .fridgeFresh)
     }
 

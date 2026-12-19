@@ -1,9 +1,8 @@
-import Lottie
 import SwiftUI
 
 struct OnboardingWelcomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var flipping = false
+    @State private var flipTrigger = false
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 48
 
     var body: some View {
@@ -51,21 +50,24 @@ struct OnboardingWelcomeView: View {
             Text("Fridgely")
                 .font(.system(size: 29, weight: .black, design: .rounded))
                 .tracking(-1)
-                .foregroundStyle(.white)
+                .foregroundStyle(Setup.ink)
                 .accessibilityLabel("Welcome to Fridgely")
                 .padding(.top, 10)
             Button {
-                guard !reduceMotion, !flipping else { return }
+                guard !reduceMotion else { return }
                 Haptics.tap()
-                flipping = true
+                flipTrigger.toggle()
             } label: {
-                if flipping, let animation = LottieAnimation.named("WelcomeSkater") {
-                    LottieView(animation: animation)
-                        .playbackMode(.playing(.marker("Flip", loopMode: .playOnce)))
-                        .animationDidFinish { _ in flipping = false }
-                } else {
-                    GroceryArt(mascot: .fridgeWelcome)
-                }
+                FridgeMark(image: .fridgeWelcome, looping: true)
+                    .keyframeAnimator(initialValue: 0.0, trigger: flipTrigger) { art, progress in
+                        art.rotation3DEffect(.degrees(360 * progress), axis: (x: 0, y: 1, z: 0))
+                            .offset(y: -24 * sin(progress * .pi))
+                    } keyframes: { _ in
+                        MoveKeyframe(0.0)
+                        CubicKeyframe(1.0, duration: 0.65)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SetupPressStyle())
             .accessibilityLabel("Make the skater flip")
@@ -81,17 +83,7 @@ struct OnboardingWelcomeView: View {
                 .scaleEffect(x: 1.45, y: 1)
                 .offset(y: 76)
         }
-        .background {
-            ZStack {
-                LinearGradient(colors: [Setup.green, Color(hex: 0x21B889)], startPoint: .top, endPoint: .bottom)
-                ForEach(0..<3) { ring in
-                    Circle()
-                        .stroke(.white.opacity(0.14), lineWidth: 1.5)
-                        .scaleEffect(0.7 + Double(ring) * 0.32)
-                        .offset(y: 48)
-                }
-            }
-        }
+        .background(Setup.sunshine)
         .clipped()
     }
 }

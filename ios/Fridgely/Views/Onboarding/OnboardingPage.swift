@@ -2,6 +2,7 @@ import SwiftUI
 
 enum Setup {
     static let paper = Color(hex: 0xFFFCF3)
+    static let sunshine = Color(hex: 0xFFEA9E)
     static let ink = Color(hex: 0x093F34)
     static let green = Color(hex: 0x007755)
     static let muted = Color(hex: 0x50685F)

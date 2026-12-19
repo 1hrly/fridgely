@@ -84,7 +84,7 @@ struct OnboardingView: View {
 
     private var wash: Color {
         switch step {
-        case .welcome: Setup.green
+        case .welcome: Setup.sunshine
         case .age: Color(hex: 0xFFF0BF)
         case .gender: Color(hex: 0xFFE6D8)
         case .checkin, .scan: Color(hex: 0xDDEFFF)

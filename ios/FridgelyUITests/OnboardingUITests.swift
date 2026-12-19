@@ -29,10 +29,12 @@ final class OnboardingUITests: XCTestCase {
         }
         primary.tap()
         XCTAssertTrue(app.staticTexts["Snap your fridge"].waitForExistence(timeout: 5))
+        snapshot("scan")
         primary.tap()
         XCTAssertTrue(app.staticTexts["Waste less food"].waitForExistence(timeout: 5))
         app.buttons["Used"].tap()
         XCTAssertTrue(app.staticTexts["Used today"].waitForExistence(timeout: 5))
+        snapshot("berries-used")
         app.buttons["Undo"].tap()
         XCTAssertTrue(app.staticTexts["Expires today"].waitForExistence(timeout: 5))
         snapshot("freshness-demo")
@@ -53,8 +55,13 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["What's your gender?"].waitForExistence(timeout: 5))
         XCTAssertFalse(primary.isEnabled)
-        app.buttons["Male"].tap()
-        snapshot("gender")
+        for choice in ["Female", "Non-binary", "Prefer not to say", "Male"] {
+            let option = app.buttons[choice]
+            option.tap()
+            XCTAssertTrue(option.isSelected)
+            XCTAssertTrue(primary.isEnabled)
+            snapshot(choice == "Male" ? "gender" : "gender-\(choice)")
+        }
         primary.tap()
 
         XCTAssertTrue(app.staticTexts["Pick your check-in time"].waitForExistence(timeout: 5))
@@ -63,6 +70,7 @@ final class OnboardingUITests: XCTestCase {
         snapshot("check-in")
         primary.tap()
         XCTAssertTrue(app.staticTexts["Answer in one tap"].waitForExistence(timeout: 5))
+        snapshot("reminders")
         app.buttons["Not now"].tap()
 
         XCTAssertTrue(app.staticTexts["You're all set, Rahul Sharma!"].waitForExistence(timeout: 5))
