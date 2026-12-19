@@ -89,12 +89,15 @@ struct DashboardView: View {
                 if showCatch, let anchor {
                     GeometryReader { proxy in
                         let target = proxy[anchor]
-                        // The lower half of the Lottie is the same size as the resting mascot.
+                        // FridgeCatch places the mascot in the bottom 30% of the artboard.
+                        // Keep its feet anchored while the flight path extends above the display.
+                        let side = target.height / 0.30
                         FridgeMark(image: .fridgeCatch)
-                            .frame(width: target.width * 2, height: target.height * 2)
-                            .position(x: target.midX, y: target.minY)
+                            .frame(width: side, height: side)
+                            .position(x: proxy.size.width / 2, y: target.maxY - side / 2)
                             .id(catchID)
                     }
+                    .ignoresSafeArea(.container, edges: .top)
                     .allowsHitTesting(false)
                 }
             }
