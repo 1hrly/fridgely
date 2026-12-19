@@ -48,10 +48,13 @@ struct ProfileView: View {
                         LabeledContent {
                             ProfileAvatar(profile: profile, size: 28)
                         } label: {
-                            Label("Profile picture", fridgeIcon: .kitUser)
+                            Label {
+                                Text("Profile picture").foregroundStyle(Palette.ink)
+                            } icon: {
+                                FridgeIcon(.kitUser)
+                            }
                         }
                     }
-                    .foregroundStyle(Palette.ink)
                     NavigationLink {
                         KitchenSettingsView(profile: profile)
                     } label: {
