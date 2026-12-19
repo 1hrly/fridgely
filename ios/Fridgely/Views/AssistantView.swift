@@ -39,6 +39,9 @@ struct AssistantView: View {
     var mood: Craving?
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
+    #if IPHONE_PREVIEW
+    var chatCheck: ((Bool) -> Void)? = nil
+    #endif
     @State private var maxMinutes: Int?
     @State private var focus: String?
     @State private var swaps: [String: String] = [:]
@@ -54,6 +57,22 @@ struct AssistantView: View {
     @State private var photoOptions = false
     @State private var adding = false
     @State private var activity: Activity?
+    private struct Conversation: Identifiable {
+        let id = UUID()
+        var draft = ""
+        var turns: [ChatTurn] = []
+        var style = ChatRequest.ReplyStyle.balanced
+        var result: (kind: String, text: String)?
+        var review: AssistantUpdate?
+        var excluded = Set<String>()
+        var applied = false
+
+        var title: String { String((turns.first?.question ?? draft).prefix(48)) }
+    }
+
+    @State private var otherChats: [Conversation] = []
+    @State private var conversationID = UUID()
+    @State private var confirmingDelete = false
     @State private var message = ""
     @State private var searchingStock = false
     @State private var replyStyle = ChatRequest.ReplyStyle.balanced
@@ -100,6 +119,54 @@ struct AssistantView: View {
         return mode == .recipes ? "Dinner Deck" : mode == .plate ? "Snap plate" : "Scan fridge"
     }
 
+    private var hasConversation: Bool { !history.isEmpty || !message.isEmpty }
+
+    private func openChat(_ next: Conversation, discardCurrent: Bool = false) {
+        typing = false
+        if !discardCurrent && hasConversation {
+            otherChats.insert(Conversation(draft: message, turns: history, style: replyStyle,
+                                           result: output, review: update, excluded: skipped, applied: saved), at: 0)
+        }
+        otherChats.removeAll { $0.id == next.id }
+        conversationID = next.id
+        message = next.draft
+        history = next.turns
+        replyStyle = next.style
+        output = next.result
+        update = next.review
+        skipped = next.excluded
+        saved = next.applied
+        errorMessage = nil
+        chatPosition = ScrollPosition(edge: history.isEmpty ? .top : .bottom)
+    }
+
+    private var conversations: some View {
+        Menu {
+            Button("New Chat", image: .kitPlus) { openChat(Conversation()) }
+                .disabled(!hasConversation)
+            if !otherChats.isEmpty {
+                Section("Other chats") {
+                    ForEach(otherChats) { chat in
+                        Button { openChat(chat) } label: { Text(verbatim: chat.title) }
+                    }
+                }
+            }
+            Button("Delete Chat", image: .kitTrash, role: .destructive) { confirmingDelete = true }
+                .disabled(!hasConversation)
+            Text("Chats clear when you close the assistant.")
+        } label: {
+            FridgeIcon(.kitDotsHorizontal)
+        }
+        .accessibilityLabel("Chat options")
+        .accessibilityIdentifier("chatOptions")
+        .disabled(isWorking)
+        .confirmationDialog("Delete this chat?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete Chat", role: .destructive) { openChat(Conversation(), discardCurrent: true) }
+        } message: {
+            Text("This removes the conversation and any pending review. Applied changes will stay saved.")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             content
@@ -118,11 +185,31 @@ struct AssistantView: View {
                             ReportMenu(kind: output.kind, content: output.text)
                         }
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if mode == .ask && !requestingChatAccess { conversations }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }.disabled(isWorking)
                     }
                 }
                 .interactiveDismissDisabled(isWorking)
+                #if IPHONE_PREVIEW
+                .task {
+                    guard let chatCheck else { return }
+                    history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
+                    message = "What about tomatoes?"
+                    replyStyle = .brief
+                    openChat(Conversation())
+                    guard history.isEmpty, message.isEmpty, let first = otherChats.first else { chatCheck(false); return }
+                    message = "Second draft"
+                    openChat(first)
+                    guard history.first?.answer == "6 eggs.", replyStyle == .brief,
+                          message == "What about tomatoes?" else { chatCheck(false); return }
+                    openChat(Conversation(), discardCurrent: true)
+                    try? await Task.sleep(for: .milliseconds(650))
+                    chatCheck(history.isEmpty && message.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Second draft")
+                }
+                #endif
                 .sheet(isPresented: $searchingStock) {
                     ChatStockSearch(items: chatStock)
                 }
@@ -311,6 +398,7 @@ struct AssistantView: View {
             }
             .padding(18)
         }
+        .id(conversationID)
         .scrollPosition($chatPosition)
         .onChange(of: pendingQuestion) {
             if pendingQuestion == nil, update != nil, !saved {

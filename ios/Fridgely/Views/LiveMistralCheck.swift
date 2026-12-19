@@ -10,6 +10,8 @@ struct LiveMistralCheck: View {
     @State private var running = "Starting"
     @State private var sample: UserProfile?
     @State private var turns: [ChatTurn] = []
+    @State private var checkingChats = false
+    @State private var chatsPassed: Bool?
     private let api = APIClient.shared
 
     var body: some View {
@@ -20,11 +22,15 @@ struct LiveMistralCheck: View {
                 Text(lines[i]).font(.footnote).foregroundStyle(lines[i].hasPrefix("FAIL") ? Color.red : Color.primary)
             }
             Text(running).bold()
-        }.padding().overlay {
-            if let sample {
+        }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).overlay {
+            if let sample, checkingChats {
+                AssistantView(profile: sample, mode: .ask, chatCheck: { passed in
+                    chatsPassed = passed
+                })
+            } else if let sample {
                 VStack(alignment: .leading, spacing: 18) {
                     ChatTranscript(profile: sample, history: turns,
-                                   pending: turns.isEmpty ? "How many eggs do I have?" : nil, latestResult: nil) {}
+                                   pending: turns.isEmpty ? "How many eggs are in my fridge? Give the number in digits." : nil, latestResult: nil) {}
                 }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.surface)
             }
         }.task { await run() }
@@ -108,6 +114,17 @@ struct LiveMistralCheck: View {
             try await Task.sleep(for: .milliseconds(400))
             try capture("reply")
             return "captured"
+        }
+        await check("New, switch and delete chats") {
+            checkingChats = true
+            sample = user
+            defer { sample = nil; checkingChats = false }
+            for _ in 0..<50 where chatsPassed == nil {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            try capture("chats")
+            guard chatsPassed == true else { throw APIError.http(422) }
+            return "draft and history isolated"
         }
         await check("Forgotten grocery and settings") {
             let prompt = "Forgot to add one carton of milk. Add it. Save my kitchen preferences: cook for 4, add oven, avoid walnuts, keep oil as a pantry staple, vegetarian diet. Change daily check-in to 7 pm."
