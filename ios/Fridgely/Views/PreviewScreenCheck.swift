@@ -11,8 +11,8 @@ struct PreviewScreenCheck: View {
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
-                           "Amount", "Pulse", "Checkin", "Guide", "Sources", "Chat", "Consent",
-                           "Recipes", "Cook", "Diary", "Store", "Sample", "Demo", "Loading"]
+                           "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
+                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Loading"]
 
     var body: some View {
         ZStack { screen.id(current) }
@@ -34,7 +34,7 @@ struct PreviewScreenCheck: View {
             case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
             case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
             case "Pulse": FridgePulseView(profile: profile, items: [item])
-            case "Checkin":
+            case "DailyEditor":
                 CheckinEditorView(checkinHour: .constant(18), remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Guide": GuideSheet(items: [item], checkinTime: "6 PM") { _ in }
@@ -47,6 +47,13 @@ struct PreviewScreenCheck: View {
                                                    steps: ["Crack the eggs into a bowl.", "Whisk."]),
                           available: [item], back: {}, finish: {}, errorMessage: nil, warnAllergens: false)
             case "Diary": NavigationStack { MealDiary(profile: profile) }
+            case "Plate":
+                PlateReview(plate: PlateEstimate(title: "Eggs", ingredients: [
+                    .init(index: 0, name: "Eggs", quantity: 2, unit: "pcs")
+                ]), original: [.init(item)], thumbnail: nil, recentlyCooked: [],
+                            confirm: { _, _ in }, retake: {}, errorMessage: nil)
+            case "Saved": NavigationStack { SavedMealsView(profile: profile) }
+            case "Shopping": NavigationStack { GroceryListView(profile: profile) }
             case "Store": StoreCheckView(profile: profile)
             case "Sample": SampleFridgeView(profile: nil)
             case "Demo": DemoScanView()
@@ -68,7 +75,7 @@ struct PreviewScreenCheck: View {
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
-            let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck")
+            let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
             for name in tour + screens {

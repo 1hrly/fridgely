@@ -68,7 +68,7 @@ struct ItemEditorView: View {
                         HStack(spacing: 6) {
                             quantityControls
                         }
-                        .buttonStyle(KitPressStyle())
+                        .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
                     } label: {
                         Text("Quantity")
                     }

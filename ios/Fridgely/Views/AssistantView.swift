@@ -29,11 +29,7 @@ struct AssistantView: View {
             case .plate: "Matching ingredients to your plate"
             case .prepareRecipes: "Checking your kitchen preferences"
             case .generateRecipes:
-                #if IPHONE_PREVIEW
-                "Finding offline recipes"
-                #else
                 "Generating recipes"
-                #endif
             }
         }
     }
@@ -51,6 +47,9 @@ struct AssistantView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
+    #if IPHONE_PREVIEW
+    @State private var pairingCode = ""
+    #endif
     @State private var signedIn = APIClient.hasAssistantSession
     @State private var photoOptions = false
     @State private var adding = false
@@ -78,17 +77,10 @@ struct AssistantView: View {
     private var isWorking: Bool { activity != nil }
 
     private var needsConsent: Bool {
-        #if IPHONE_PREVIEW
-        mode == .ask && profile.aiConsentVersion != AIConsent.version
-        #else
         profile.aiConsentVersion != AIConsent.version
-        #endif
     }
 
     private var canUseAssistant: Bool {
-        #if IPHONE_PREVIEW
-        return mode == .recipes || (mode == .ask && !needsConsent)
-        #else
         guard !needsConsent else { return false }
         #if DEBUG
         if mode == .ask, APIClient.chatFixture != nil { return true }
@@ -97,7 +89,6 @@ struct AssistantView: View {
         if mode == .plate, APIClient.plateFixture != nil { return true }
         #endif
         return signedIn
-        #endif
     }
 
     private var title: String {
@@ -186,9 +177,7 @@ struct AssistantView: View {
                         if !answer.isEmpty { KitMarkdown(text: answer) }
                         ScanView(profile: profile, plate: mode == .plate, onCapture: captured)
                     } else if mode == .recipes {
-                        #if !IPHONE_PREVIEW
                         remixControls
-                        #endif
                         if let recipes {
                             RecipeIdeasView(options: recipes, profile: profile, mood: mood, weather: weather,
                                             recovery: recovery, cook: cook, skip: skip, start: startCooking,
@@ -253,11 +242,21 @@ struct AssistantView: View {
                 Text("I'll look for meals that use what's expiring first. You decide when to take ingredients out of your fridge.")
             } else if chatting {
                 assistantHeading("Let's talk about your kitchen.")
-                Text("Your message is ready. Sign in to send it and get a reply based on your profile and fridge.")
+                Text("Your message is ready. Connect to send it and get a reply based on your profile and fridge.")
             } else {
                 assistantHeading("What's in your fridge?")
                 Text("Take a photo or choose one from your library. Review the groceries before adding them.")
             }
+            #if IPHONE_PREVIEW
+            Text("Pair this iPhone once to use Mistral. Enter your private tester code.")
+            SecureField("Tester code", text: $pairingCode)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().kitInput()
+            Button("Pair this iPhone") {
+                Task { await connect(pairingCode.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+            .buttonStyle(KitButtonStyle())
+            .disabled(isWorking || pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count != 64)
+            #else
             Text("Continue with Apple to use the assistant. Mistral processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
@@ -274,6 +273,7 @@ struct AssistantView: View {
             .signInWithAppleButtonStyle(.black)
             .frame(height: 50)
             .disabled(isWorking)
+            #endif
             if let activity { KitLoading(label: activity.label) }
             SampleFridgeButton()
             Button("Add manually") { adding = true }.buttonStyle(KitButtonStyle(variant: .ghost))
@@ -325,7 +325,6 @@ struct AssistantView: View {
                 KitAlert(message: "Use 1,000 characters or fewer.")
             }
             HStack(alignment: .bottom, spacing: 4) {
-                #if !IPHONE_PREVIEW
                 Button {
                     typing = false
                     if chatting {
@@ -339,7 +338,6 @@ struct AssistantView: View {
                 }
                 .buttonStyle(KitButtonStyle(variant: .ghost, uniform: true))
                 .accessibilityLabel("Scan fridge")
-                #endif
                 TextField("Message Fridgely", text: $message, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(FridgeType.body)
@@ -348,9 +346,6 @@ struct AssistantView: View {
                     .lineLimit(1...5)
                     .padding(.vertical, 10)
                     .frame(minHeight: KitToken.control)
-                    #if IPHONE_PREVIEW
-                    .padding(.leading, 12)
-                    #endif
                     .accessibilityIdentifier("chatMessage")
                 Button {
                     Task { await ask() }
@@ -495,9 +490,14 @@ struct AssistantView: View {
         activity = .signIn
         defer { activity = nil }
         do {
+            #if IPHONE_PREVIEW
+            try await APIClient.shared.pair(code: identity)
+            pairingCode = ""
+            #else
             let token = try await APIClient.shared.signIn(identityToken: identity)
             KeychainStore.set(token, for: APIClient.assistantKey)
             guard KeychainStore.get(APIClient.assistantKey) != nil else { throw APIError.unauthorized }
+            #endif
             signedIn = true
             errorMessage = nil
         } catch {
@@ -512,9 +512,6 @@ struct AssistantView: View {
         let question = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if photo == nil {
             guard !question.isEmpty, question.utf16.count <= 1000 else { return }
-            #if IPHONE_PREVIEW
-            if let reason = PreviewChat.unavailableReason { errorMessage = reason; return }
-            #endif
             guard canUseAssistant else {
                 requestingChatAccess = true
                 return
@@ -670,11 +667,7 @@ struct AssistantView: View {
             brief.maxMinutes = maxMinutes
             brief.focus = focus
             activity = .generateRecipes
-            #if IPHONE_PREVIEW
-            let ideas = OfflineRecipes.ideas(stock: stock, brief: brief)
-            #else
             let ideas = try await APIClient.shared.recipes(inventory: stock, kitchen: brief, consent: AIConsent(profile))
-            #endif
             let matches = KitchenStore.shared.matches(ideas, items: recipeStock, servings: kitchen.people)
             let ranked = ideas.filter { recipe in
                 kitchen.permits(recipe) && recipe.minutes <= (maxMinutes ?? 360) &&

@@ -119,6 +119,9 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
                 Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Palette.surface.opacity(0.9), in: Capsule())
             Spacer(minLength: 0)
             if replay { closePreview }
             else { Color.clear.frame(width: 44, height: 44) }

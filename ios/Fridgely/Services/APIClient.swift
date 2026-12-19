@@ -9,7 +9,12 @@ nonisolated enum APIError: Error, LocalizedError {
         switch self {
         case .permissionRequired: "Allow AI processing before using the assistant."
         case .http(403): "This request was blocked. Check the content or sign in again."
+        #if IPHONE_PREVIEW
+        case .unauthorized: "Check your tester code and pair this iPhone again."
+        case .http(404): "Tester access isn't configured on the server."
+        #else
         case .unauthorized: "Your session has expired. Please sign in again."
+        #endif
         case .http(400): "Check the message and inventory. Fridgely can review up to 150 groceries at a time."
         case .http(413): "This photo is too large. Try a closer shot."
         case .http(422): "I couldn't match that to your fridge. Try the exact item name and amount."
@@ -28,11 +33,7 @@ nonisolated struct APIClient: Sendable {
     static let householdKey = "household_session"
 
     static var hasAssistantSession: Bool {
-        #if IPHONE_PREVIEW
-        false
-        #else
         !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
-        #endif
     }
 
     static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String ?? "")!
@@ -57,6 +58,36 @@ nonisolated struct APIClient: Sendable {
         return response.token
     }
 
+    #if IPHONE_PREVIEW
+    static let pairingKey = "tester_pairing"
+
+    func pair(code: String) async throws {
+        struct Response: Decodable { let token: String }
+        let response: Response = try await send("POST", "auth/preview", body: JSONEncoder().encode(["code": code]),
+                                                contentType: "application/json")
+        KeychainStore.set(code, for: Self.pairingKey)
+        KeychainStore.set(response.token, for: Self.assistantKey)
+        guard KeychainStore.get(Self.pairingKey) == code, KeychainStore.get(Self.assistantKey) == response.token
+        else { throw APIError.unauthorized }
+    }
+    #endif
+
+    private func assistantPost<T: Decodable>(_ path: String, body: Data) async throws -> T {
+        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
+        do {
+            return try await send("POST", path, body: body, contentType: "application/json", session: session)
+        } catch APIError.unauthorized {
+            #if IPHONE_PREVIEW
+            guard let code = KeychainStore.get(Self.pairingKey) else { throw APIError.unauthorized }
+            try await pair(code: code)
+            guard let renewed = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
+            return try await send("POST", path, body: body, contentType: "application/json", session: renewed)
+            #else
+            throw APIError.unauthorized
+            #endif
+        }
+    }
+
     private struct Receipt: Decodable { let ok: Bool }
 
     func deleteAccount(identityToken: String) async throws {
@@ -66,9 +97,8 @@ nonisolated struct APIClient: Sendable {
     }
 
     func report(kind: String, content: String) async throws {
-        guard let token = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
         let body = try JSONEncoder().encode(["kind": kind, "content": content])
-        let response: Receipt = try await send("POST", "v1/reports", body: body, contentType: "application/json", session: token)
+        let response: Receipt = try await assistantPost("v1/reports", body: body)
         guard response.ok else { throw APIError.http(500) }
     }
 
@@ -80,8 +110,7 @@ nonisolated struct APIClient: Sendable {
     func share(_ change: HouseholdChange) async throws -> String? {
         struct Response: Decodable { let code: String? }
         guard let token = KeychainStore.get(Self.householdKey) else { throw APIError.unauthorized }
-        let response: Response = try await send("POST", "v1/household", body: JSONEncoder().encode(change),
-                                                contentType: "application/json", session: token)
+        let response: Response = try await send("POST", "v1/household", body: JSONEncoder().encode(change), contentType: "application/json", session: token)
         return response.code
     }
 
@@ -112,13 +141,7 @@ nonisolated struct APIClient: Sendable {
             return plans[input.history.count]
         }
         #endif
-        #if IPHONE_PREVIEW
-        return try await PreviewChat.reply(to: input)
-        #else
-        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
-        return try await send("POST", "v1/assistant", body: JSONEncoder().encode(input),
-                              contentType: "application/json", session: session)
-        #endif
+        return try await assistantPost("v1/assistant", body: JSONEncoder().encode(input))
     }
 
     func scan(photo: Data, inventory: [AssistantFood], consent: AIConsent) async throws -> AssistantPlan {
@@ -133,10 +156,8 @@ nonisolated struct APIClient: Sendable {
         #if DEBUG
         if let fixture = Self.scanFixture { return try decoder.decode(AssistantPlan.self, from: fixture) }
         #endif
-        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
         let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory)
-        return try await send("POST", "v1/scans",
-                              body: JSONEncoder().encode(input), contentType: "application/json", session: session)
+        return try await assistantPost("v1/scans", body: JSONEncoder().encode(input))
     }
 
     #if DEBUG
@@ -176,10 +197,8 @@ nonisolated struct APIClient: Sendable {
         #if DEBUG
         if let fixture = Self.plateFixture { return try decoder.decode(Response.self, from: fixture).plate }
         #endif
-        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
         let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), inventory: inventory, photo: photo)
-        let response: Response = try await send("POST", "v1/scans", body: JSONEncoder().encode(input),
-                                                contentType: "application/json", session: session)
+        let response: Response = try await assistantPost("v1/scans", body: JSONEncoder().encode(input))
         return response.plate
     }
 
@@ -194,10 +213,8 @@ nonisolated struct APIClient: Sendable {
         #if DEBUG
         if let fixture = Self.recipeFixture { return try decoder.decode(Response.self, from: fixture).recipes }
         #endif
-        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
         let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), inventory: inventory, kitchen: kitchen)
-        let response: Response = try await send("POST", "v1/recipes/optimize",
-                                               body: JSONEncoder().encode(input), contentType: "application/json", session: session)
+        let response: Response = try await assistantPost("v1/recipes/optimize", body: JSONEncoder().encode(input))
         guard response.recipes.allSatisfy({ $0.servings != nil && $0.equipment != nil && $0.pantry != nil }) else {
             throw APIError.http(422)
         }

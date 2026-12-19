@@ -329,18 +329,19 @@ struct ShelfInspector: View {
                         Button("Mark opened") {
                             guard KitchenStore.shared.perform(.open(item), in: context) else { failed = true; return }
                             dismiss()
-                        }
+                        }.buttonStyle(KitButtonStyle(variant: .soft))
                     }
                     if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
                     Button(item.reserved ? "Release reservation" : "Save for tonight") {
                         guard KitchenStore.shared.perform(.reserve(item), in: context) else { failed = true; return }
                         dismiss()
-                    }
+                    }.buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
                     Button(item.frozenAt == nil ? "Move to freezer" : "Return to fridge") {
                         guard KitchenStore.shared.perform(.move(item, item.frozenAt == nil ? .freezer : .fridge), in: context) else { failed = true; return }
                         Haptics.confirm()
                         dismiss()
-                    }.disabled(item.frozenAt == nil && item.freshness == .expired)
+                    }.buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
+                        .disabled(item.frozenAt == nil && item.freshness == .expired)
                 }
                 .multilineTextAlignment(.center)
                 .padding(20)

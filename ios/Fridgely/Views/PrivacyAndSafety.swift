@@ -17,11 +17,6 @@ struct AIConsentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 FridgeMark(image: .fridgePrivacy).frame(height: 118).frame(maxWidth: .infinity)
-                #if IPHONE_PREVIEW
-                Text("Use on-device AI?").fridgeHeading()
-                Text("Apple Intelligence will use your message, recent chat, groceries, first name, age, gender if provided, check-in settings and kitchen preferences to personalize answers on this iPhone.")
-                Text("This preview doesn't send your chat to Fridgely or Mistral. It can't change your groceries. Turn off AI anytime in Profile.")
-                #else
                 Text("Share with Mistral AI?").fridgeHeading()
                 Text("Fridgely sends requests through Cloudflare to Mistral AI, a third-party provider. What we share depends on the feature:")
                 VStack(alignment: .leading, spacing: 10) {
@@ -34,7 +29,6 @@ struct AIConsentView: View {
                     Text("Chat and recipes use groceries, amounts, dates, servings, goals, diet, allergies and exclusions, equipment, pantry, cooking skill, tastes, usual portions and priority foods. Recipes can also use weather conditions.")
                 }.card()
                 Text("Workout data and voice commands stay on your iPhone. Turn off AI anytime in Profile. You can add groceries manually without sharing.")
-                #endif
                 Link("Privacy Policy", destination: FridgelyLinks.privacy).font(FridgeType.label).kitTextLink()
                 if failed { KitAlert(message: "Couldn't save your choice. Please try again.") }
             }

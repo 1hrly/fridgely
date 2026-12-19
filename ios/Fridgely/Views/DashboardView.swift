@@ -250,9 +250,7 @@ struct DashboardView: View {
             if let filter { path.append(filter) } else { path.append("all") }
         case .checkin: isEditingCheckin = true
         case .profile: isShowingProfile = true
-        #if !IPHONE_PREVIEW
         case .assistant(let mode): assistantMode = mode
-        #endif
         }
     }
 
@@ -311,17 +309,14 @@ struct DashboardView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KitButtonStyle())
-                #if !IPHONE_PREVIEW
                 Button { assistantMode = .scan } label: {
                     Label("Scan fridge", fridgeIcon: .kitCamera)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
-                #endif
             }
             .padding(.top, 14)
             if items.isEmpty { SampleFridgeButton() }
-            #if !IPHONE_PREVIEW
             FittingRow {
                 Button { assistantMode = .plate } label: {
                     Label("Snap plate", fridgeIcon: .kitCamera).frame(maxWidth: .infinity, minHeight: 44)
@@ -335,7 +330,6 @@ struct DashboardView: View {
             }
             .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
             .padding(.top, 8)
-            #endif
         }
         .foregroundStyle(Palette.ink)
         .padding(.vertical, 6)

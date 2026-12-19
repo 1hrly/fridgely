@@ -147,7 +147,7 @@ struct CookSteps: View {
                         alerts = await NotificationManager.shared.requestAuthorization()
                         if alerts { timers.forEach(schedule) }
                     }
-                }
+                }.buttonStyle(KitButtonStyle(variant: .soft))
             }
             Text(alerts ? "Timers alert while locked. Leaving Cook mode cancels them." :
                     "No background alerts. Leaving Cook mode cancels timers.")

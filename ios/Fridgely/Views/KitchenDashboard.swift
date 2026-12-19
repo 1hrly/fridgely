@@ -174,7 +174,7 @@ private struct KitchenTotals: View {
     }
 }
 
-private struct GroceryListView: View {
+struct GroceryListView: View {
     let profile: UserProfile
     @Query(sort: \FridgeItem.name) private var items: [FridgeItem]
     @State private var input = ""
@@ -235,7 +235,7 @@ private struct GroceryListView: View {
                         Button {
                             profile.memory.groceries.append(item)
                             Haptics.confirm()
-                        } label: { row(item, icon: .kitPlus) }
+                        } label: { row(item, icon: .kitPlus) }.buttonStyle(KitButtonStyle(variant: .ghost))
                     }
                 }
             }
@@ -287,7 +287,7 @@ struct SavedMealsView: View {
         let memory = profile.memory
         List {
             if memory.bookmarks.isEmpty {
-                Text("Tap Save recipe on a meal idea to keep it here.")
+                KitEmptyMessage(title: "No saved recipes yet", detail: "Tap Save on a meal idea to keep it here.", mascot: .fridgeDeck)
                 SampleFridgeButton()
             }
             ForEach(memory.bookmarks, id: \.key) { recipe in
