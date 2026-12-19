@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <ellipse cx="31" cy="34" rx="27" ry="27" fill="#D77A3B"/>
+  <ellipse cx="32" cy="31" rx="26" ry="26" fill="#FFF3D0"/>
+  <g transform="rotate(0 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(45 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(90 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(135 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(180 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(225 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(270 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g><g transform="rotate(315 32 32)">
+<ellipse cx="32" cy="16" rx="4" ry="6" fill="#FFC783"/>
+</g>
+  <ellipse cx="32" cy="32" rx="4" ry="4" fill="#D77A3B"/>
+</svg>

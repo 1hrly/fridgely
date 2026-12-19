@@ -4,10 +4,16 @@ enum GroceryIcon {
     static func image(for name: String, category: String? = nil) -> ImageResource {
         // Prefer the food over its flavour ("strawberry yogurt") and match whole words
         // so that "pineapple", "eggplant" and "buttermilk" keep their own silhouettes.
-        let words = name.lowercased().split { !$0.isLetter }
+        let words = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .lowercased().split { !$0.isLetter }
         if words.suffix(2) == ["ice", "cream"] { return .iconIceCream }
-        for word in words.reversed() {
-            if let image = ingredient(word) { return image }
+        // Work backwards so the final product wins over an earlier flavour.
+        for end in words.indices.reversed() {
+            let first = max(0, end + 1 - GroceryArtwork.maxWords)
+            for start in first...end {
+                if let image = GroceryArtwork.image(words[start...end].joined(separator: " ")) { return image }
+            }
+            if let image = ingredient(words[end]) { return image }
         }
         return self.category(category)
     }
@@ -20,6 +26,7 @@ enum GroceryIcon {
         case "meat & fish", "fish", "seafood": .iconFish
         case "meat", "protein": .iconSteak
         case "leftovers", "prepared", "cooked": .iconLeftovers
+        case "water": .iconWater
         case "beverages", "drinks": .iconJuice
         case "bakery", "bread": .iconBread
         case "grains": .iconRice

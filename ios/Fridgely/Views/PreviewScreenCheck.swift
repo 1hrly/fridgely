@@ -14,6 +14,7 @@ struct PreviewScreenCheck: View {
     @State private var sliderFraction = 1.0
     @State private var keyboardTarget: CGFloat?
     @State private var showingInspector = false
+    @State private var iconPage: [String] = []
     @State private var motionHour = 8
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
@@ -39,6 +40,19 @@ struct PreviewScreenCheck: View {
             OnboardingView(previewing: step)
         } else {
             switch current {
+            case "Icons":
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 6), spacing: DS.inset) {
+                    ForEach(iconPage, id: \.self) { name in
+                        VStack(spacing: DS.small) {
+                            let art = GroceryIcon.image(for: name)
+                            Image(art).resizable().scaledToFit().frame(width: 40, height: 40)
+                            Image(art).resizable().scaledToFit().frame(width: 20, height: 20)
+                            Text(name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                    }
+                }
+                .padding(.horizontal, DS.inset)
+                .background(.white)
             case "Motion":
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
@@ -193,10 +207,18 @@ struct PreviewScreenCheck: View {
                 return
             }
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
+            let samples = GroceryArtwork.samples.flatMap { $0 }
+            let iconChecks = ProcessInfo.processInfo.arguments.contains("-iconCheck")
+                ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            for name in checks {
-                current = name
+            for name in checks + iconChecks {
+                if name.hasPrefix("Icons-"), let offset = Int(name.dropFirst(6)) {
+                    iconPage = Array(samples.dropFirst(offset).prefix(48))
+                    current = "Icons"
+                } else {
+                    current = name
+                }
                 try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
                 guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                     .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <ellipse cx="32" cy="33" rx="28" ry="28" fill="#FFBD36"/>
+  <ellipse cx="32" cy="33" rx="23" ry="23" fill="#FFF3D0"/>
+  <ellipse cx="32" cy="33" rx="20" ry="20" fill="#FFE27B"/>
+  <g transform="rotate(0 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(45 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(90 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(135 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(180 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(225 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(270 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(315 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <ellipse cx="32" cy="32" rx="4" ry="4" fill="#FFF3D0"/>
+  <path fill="#57BD65" d="M31 16Q31 2 51 5Q50 18 31 16"/>
+</svg>
