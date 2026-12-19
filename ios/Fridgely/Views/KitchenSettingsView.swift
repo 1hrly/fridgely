@@ -102,7 +102,8 @@ struct KitchenSettingsView: View {
             Section {
                 TextField("City for weather (optional)", text: $kitchen.weatherCity)
                 Link("Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
-                Toggle("Apple Health workouts", isOn: Binding(get: { kitchen.useWorkouts }, set: enableHealth))
+                // Swift 6.3 crashes during code generation with a direct method reference here.
+                Toggle("Apple Health workouts", isOn: Binding(get: { kitchen.useWorkouts }, set: { enableHealth($0) }))
                     .disabled(authorizing)
             } header: {
                 Text("Meal ideas")
