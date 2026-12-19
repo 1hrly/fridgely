@@ -13,10 +13,11 @@ struct DashboardView: View {
     @State private var editing: FridgeItem?
     @State private var isShowingProfile = false
     @State private var isEditingCheckin = false
+    @State private var isShowingDemo = false
     @State private var errorMessage: String?
 
     private var presentingSheet: Bool {
-        isShowingProfile || isAdding || isEditingCheckin || editing != nil || assistantMode != nil
+        isShowingProfile || isAdding || isEditingCheckin || isShowingDemo || editing != nil || assistantMode != nil
     }
 
     private var stockCount: Int { items.reduce(0) { $0 + $1.stockCount } }
@@ -58,10 +59,14 @@ struct DashboardView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
-            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                DashboardGuide(items: items, checkinTime: profile.checkinTimeLabel, open: openShortcut)
-                    .padding(.trailing, 20)
-                    .padding(.vertical, 12)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: 0) {
+                    demoScanButton
+                    Spacer(minLength: 10)
+                    DashboardGuide(items: items, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
             }
             .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
             .fridgeNavigationTitle(Text("Hi, \(firstName)"))
@@ -90,6 +95,7 @@ struct DashboardView: View {
             .sheet(isPresented: $isShowingProfile) { ProfileView(profile: profile) }
             .sheet(isPresented: $isAdding) { ItemEditorView() }
             .sheet(item: $editing) { ItemEditorView(item: $0) }
+            .fullScreenCover(isPresented: $isShowingDemo) { DemoScanView() }
             .fullScreenCover(isPresented: $isEditingCheckin) {
                 CheckinEditorView(checkinHour: $profile.checkinHour, remindersEnabled: $profile.remindersEnabled)
             }
@@ -104,6 +110,29 @@ struct DashboardView: View {
                 Text(errorMessage ?? "")
             }
         }
+    }
+
+    private var demoScanButton: some View {
+        Button { isShowingDemo = true } label: {
+            HStack(spacing: 9) {
+                FridgeIcon(.iconCamera, size: 32)
+                Text("Demo scan")
+                    .font(FridgeType.label)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(Palette.actionInk)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .frame(minHeight: 56)
+            .background(Palette.action, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(SetupPressStyle())
+        .layoutPriority(1)
+        .accessibilityLabel("Demo scan")
+        .accessibilityHint("Try a sample fridge without using your camera or changing your groceries.")
+        .accessibilityIdentifier("demoScan")
     }
 
     private func openShortcut(_ shortcut: DashboardGuide.Shortcut) {

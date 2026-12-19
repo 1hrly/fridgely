@@ -23,10 +23,14 @@ struct DashboardGuide: View {
         } label: {
             HStack(spacing: 0) {
                 if items.isEmpty && !hasOpened {
-                    Text("Need a hand?")
-                        .font(FridgeType.medium(14, relativeTo: .subheadline))
-                        .foregroundStyle(Palette.ink)
-                        .padding(.leading, 18)
+                    ViewThatFits(in: .horizontal) {
+                        Text("Need a hand?")
+                            .font(FridgeType.medium(14, relativeTo: .subheadline))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.leading, 18)
+                            .fixedSize()
+                        Color.clear.frame(width: 0, height: 0)
+                    }
                 }
                 FridgeMark(image: .fridgeAssistant)
                     .frame(width: 58, height: 58)

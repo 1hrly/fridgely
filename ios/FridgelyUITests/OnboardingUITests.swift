@@ -112,6 +112,36 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testDemoScanRestocksWithoutChangingInventory() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+
+        let demo = app.buttons["demoScan"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 10))
+        let summary = app.buttons["fridgeSummary"]
+        let original = summary.label
+        demo.tap()
+
+        let replay = app.buttons["replayDemoScan"]
+        let count = app.staticTexts["demoScanCount"]
+        let first = app.staticTexts["demoGrocery-0"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, "9 of 9 added")
+        let firstName = first.label
+        snapshot("demo-scan-results")
+        replay.tap()
+        let skip = app.buttons["skipDemoScan"]
+        if skip.waitForExistence(timeout: 1) { skip.tap() }
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, "9 of 9 added")
+        XCTAssertNotEqual(first.label, firstName)
+        app.buttons["closeDemoScan"].tap()
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: original, timeout: 5))
+        XCTAssertTrue(app.buttons["dashboardGuide"].exists)
+    }
+
+    @MainActor
     func testGuideOpensEditorThenShowsWhatToUseFirst() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
