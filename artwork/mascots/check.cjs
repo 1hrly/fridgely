@@ -67,7 +67,7 @@ async function check() {
                 animation.render(canvas, kit.LTRBRect(0, 0, size, size));
                 const pixels = canvas.readPixels(0, 0, format);
                 const label = `${name} ${part} frame ${frame}`;
-                if (!expected) assert(pixels[4 * (size * size / 2 + size / 2) + 3], `${label}: empty`);
+                if (!expected) assert(pixels[4 * (size * size * (name === "FridgeCatch" ? 0.85 : 0.5) + size / 2) + 3], `${label}: empty`);
                 for (let i = 0; i < size; i++) {
                     const top = 4 * i + 3, left = 4 * size * i + 3;
                     assert(!(pixels[top] || pixels[left] || pixels[top + 4 * size * (size - 1)] ||

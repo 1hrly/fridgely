@@ -57,7 +57,8 @@ struct PreviewScreenCheck: View {
             case "Motion":
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
-            case "Dashboard": DashboardView(profile: profile)
+            case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
+            case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
                                   remindersEnabled: .constant(false), smartTiming: .constant(false), learnedTime: "6 PM")
@@ -65,6 +66,9 @@ struct PreviewScreenCheck: View {
             // Pick produce artwork, then show it where the initials used to be.
             case "Avatar": AvatarPicker(profile: profile).onAppear { profile.avatarIcon = "Pomegranate" }
             case "AvatarProfile": ProfileView(profile: profile)
+            case "ListTab": DashboardView(profile: profile, section: .list)
+            case "ScanTab": DashboardView(profile: profile, section: .scan)
+            case "MealsTab": DashboardView(profile: profile, section: .meals)
             case "AvatarDashboard": DashboardView(profile: profile)
             case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
             case "Inventory": NavigationStack { InventoryView() }
@@ -92,7 +96,7 @@ struct PreviewScreenCheck: View {
                 ]), original: [.init(item)], thumbnail: nil, recentlyCooked: [],
                             confirm: { _, _ in }, retake: {}, errorMessage: nil)
             case "Saved": NavigationStack { SavedMealsView(profile: profile) }
-            case "Shopping": NavigationStack { GroceryListView(profile: profile) }
+            case "Shopping": NavigationStack { GroceryListView(profile: profile, input: .constant("")) }
             case "Store": StoreCheckView(profile: profile)
             case "Sample": SampleFridgeView(profile: nil)
             case "Demo": DemoScanView()
@@ -196,7 +200,8 @@ struct PreviewScreenCheck: View {
     private func run() async {
         guard current == "Preparing" else { return }
         context.insert(profile)
-        context.insert(item)
+        let dashboardOnly = ProcessInfo.processInfo.arguments.contains("-dashboardCheck")
+        if !dashboardOnly { context.insert(item) }
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
@@ -221,25 +226,34 @@ struct PreviewScreenCheck: View {
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            for name in checks + iconChecks {
+            let sequence = dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            for name in sequence {
+                if dashboardOnly && name == "Dashboard" {
+                    context.insert(item)
+                    try context.save()
+                    KitchenStore.shared.refresh(in: context)
+                }
                 if name.hasPrefix("Icons-"), let offset = Int(name.dropFirst(6)) {
                     iconPage = Array(samples.dropFirst(offset).prefix(48))
                     current = "Icons"
                 } else {
                     current = name
                 }
-                try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
-                guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                    .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
-                    current = "No active window"
-                    return
+                let delays = name.hasSuffix("Catch") ? [160, 45, 45, 45, 45, 60, 350, 410, 410, 410, 880] : [name == "Demo" ? 3000 : 850]
+                for (index, delay) in delays.enumerated() {
+                    try await Task.sleep(for: .milliseconds(delay))
+                    guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                        .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+                        current = "No active window"
+                        return
+                    }
+                    let format = UIGraphicsImageRendererFormat()
+                    format.scale = 1
+                    let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    try image.pngData()?.write(to: folder.appending(path: (delays.count == 1 ? name : "\(name)-\(index)") + ".png"), options: .atomic)
                 }
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1
-                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
-                try image.pngData()?.write(to: folder.appending(path: name + ".png"), options: .atomic)
             }
             current = "Screen check complete"
         } catch {

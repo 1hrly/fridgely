@@ -84,7 +84,7 @@ struct GuideSheet: View {
                   action: "Open my fridge", shortcut: .inventory(nil))
         case .checkin:
             Reply(mascot: .fridgeAlarm,
-                  message: "Your check-in time is \(checkinTime). Tap Check-in to change it or turn on expiry reminders. Press and hold a reminder to update your fridge without opening the app.",
+                  message: "Your check-in time is \(checkinTime). On the Fridge tab, tap Check-in to change it or turn on expiry reminders. Press and hold a reminder to update your fridge without opening the app.",
                   action: "Change check-in time", shortcut: .checkin)
         case .scan:
             Reply(mascot: .fridgeLens,
@@ -92,7 +92,7 @@ struct GuideSheet: View {
                   action: "Scan fridge", shortcut: .assistant(.scan))
         case .ask:
             Reply(mascot: .fridgeAssistant,
-                  message: "Say \"I bought six eggs and used two.\" You can undo updates in Ask Fridgely. For meal ideas, open Dinner Deck. Use Snap plate to review a meal and log its estimated nutrition.",
+                  message: "Say \"I bought six eggs and used two.\" You can undo updates in Ask Fridgely. For meal ideas, open Dinner Deck. In Meals, use Snap plate to review a meal and log its estimated nutrition.",
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
         case .profile:
             Reply(mascot: .fridgeSettings,

@@ -12,6 +12,15 @@ struct DashboardView: View {
     @State private var assistantMode: AssistantView.Mode?
     @State private var mood: Craving?
     @State private var energy = CookingEnergy.automatic
+    enum Section: String { case fridge = "Fridge", list = "List", scan = "Scan", meals = "Meals" }
+    @Namespace private var tabMotion
+    @State private var iconBeats: [String: Int] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var listDraft = ""
+    @State var section: Section = .fridge
+    @State var catching = false
+    @State private var catchID = 0
+    private var showCatch: Bool { catching && !reduceMotion && section == .fridge }
     @State private var isAdding = false
     @State private var editing: FridgeItem?
     @State private var isShowingProfile = false
@@ -52,81 +61,53 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            AppScreenShell(title: firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") {
-                DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
-            } trailing: {
-                Button { isShowingProfile = true } label: {
-                    ProfileAvatar(profile: profile)
+            VStack(spacing: 0) {
+                if section == .list {
+                    GroceryListView(profile: profile, input: $listDraft)
+                } else {
+                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue, hideTitle: showCatch) {
+                        DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+                    } trailing: {
+                        Button { isShowingProfile = true } label: {
+                            ProfileAvatar(profile: profile)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Profile")
+                    } content: {
+                        switch section {
+                        case .fridge: home
+                        case .scan: scanTools
+                        case .meals: mealTools
+                        case .list: EmptyView()
+                        }
+                    }
+                    .id(section)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Profile")
-            } content: {
-                fridgeSummary
-                useFirstCard
-                if notifications.authorization == .denied,
-                   items.contains(where: { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }) {
-                    Button { isCheckingStock = true } label: {
-                        HStack(spacing: DS.itemSpacing) {
-                            FridgeIcon(.kitNotificationOffBell, size: 32)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Quick Stock Check").font(FridgeType.label)
-                                Text("Reminders are off. Check up to three groceries here.").font(FridgeType.detail)
-                            }
-                            Spacer()
-                            FridgeIcon(.kitChevronRight, size: 16)
-                        }.card(fill: Palette.lilac)
-                    }.buttonStyle(.plain)
-                }
-                #if !IPHONE_PREVIEW
-                if !Household.shared.state.shoppers.isEmpty {
-                    NavigationLink { HouseholdView() } label: {
-                        HStack {
-                            FridgeIcon(.iconBasket, size: 36)
-                            Text("Shopping now: \(Household.shared.state.shoppers)").font(FridgeType.label)
-                            Spacer()
-                            FridgeIcon(.kitPlus)
-                        }.card(fill: Palette.lilac)
-                    }.buttonStyle(.plain)
-                }
-                #endif
-                if let change = notifications.widgetChange {
-                    Button("Undo widget finish") {
-                        do {
-                            try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
-                        } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
-                        notifications.widgetChange = nil
-                    }.buttonStyle(KitButtonStyle(variant: .soft))
-                }
-                if !items.isEmpty {
-                    ShelfPreview(items: items, profile: profile, pulse: { isCheckingStock = true }, inspect: { inspecting = $0 })
-                }
-                if let shelfChange {
-                    Button("Undo amount change") {
-                        do {
-                            try KitchenStore.shared.dispatch(.review(shelfChange, undo: true), in: modelContext)
-                            Haptics.tap()
-                        } catch { errorMessage = "The item changed. Your newer edit was kept." }
-                        self.shelfChange = nil
-                    }.buttonStyle(KitButtonStyle(variant: .soft))
-                }
-                KitchenDashboard(profile: profile, items: items.filter { $0.frozenAt == nil }, energy: $energy, remix: remix)
-                if !items.isEmpty { freshnessCard }
-                FittingRow(spacing: DS.itemSpacing) {
-                    if !items.isEmpty { expiringCard }
-                    checkinCard
-                }
-                .frame(minHeight: 140)
+                navigationBar
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 0) {
-                    demoScanButton
-                    Spacer(minLength: 10)
-                    chatButton
+            .overlayPreferenceValue(MascotBounds.self) { anchor in
+                if showCatch, let anchor {
+                    GeometryReader { proxy in
+                        let target = proxy[anchor]
+                        // FridgeCatch places the mascot in the bottom 30% of the artboard.
+                        // Keep its feet anchored while the flight path extends above the display.
+                        let side = target.height / 0.30
+                        FridgeMark(image: .fridgeCatch)
+                            .frame(width: side, height: side)
+                            .position(x: proxy.size.width / 2, y: target.maxY - side / 2)
+                            .id(catchID)
+                    }
+                    .ignoresSafeArea(.container, edges: .top)
+                    .allowsHitTesting(false)
                 }
-                .padding(.horizontal, DS.screenPadding)
-                .padding(.vertical, 12)
             }
-            .fridgeBackground()
+            .task(id: catchID) {
+                guard catching else { return }
+                do { try await Task.sleep(for: .milliseconds(2800)) } catch { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { catching = false }
+            }
+            .onChange(of: section) { catching = false }
+            .fridgeBackground(framing: section == .fridge && items.isEmpty ? .onboarding : .header)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
                 profile.memory.record(KitchenEvent(kind: .opened))
@@ -161,10 +142,11 @@ struct DashboardView: View {
             }
             .navigationDestination(for: Freshness.self) { InventoryView(filter: $0) }
             .navigationDestination(for: String.self) { _ in InventoryView() }
-            #if !IPHONE_PREVIEW
-            .refreshable { await sync() }
-            .task { await sync() }
-            #endif
+            .refreshable { await refreshDashboard() }
+            .task {
+                if catching { await refreshDashboard(replay: false) }
+                else { await sync() }
+            }
             .sheet(isPresented: $isShowingProfile) { ProfileView(profile: profile) }
             .sheet(isPresented: $isCheckingStock) { FridgePulseView(profile: profile, items: items) }
             .sheet(isPresented: $isAdding) { ItemEditorView() }
@@ -196,41 +178,108 @@ struct DashboardView: View {
         assistantMode = .recipes
     }
 
-    private var chatButton: some View {
-        Button { assistantMode = .ask } label: {
-            HStack(spacing: 6) {
-                ViewThatFits(in: .horizontal) {
-                    Text("Ask Fridgely")
-                        .font(FridgeType.label)
-                        .foregroundStyle(Palette.ink)
-                        .fixedSize()
-                    Color.clear.frame(width: 0, height: 0)
-                }
-                FridgeMark(image: .fridgeAssistant).frame(width: 44, height: 44)
+    private var navigationBar: some View {
+        HStack(spacing: 0) {
+            tab(.fridge, .iconApple, "fridgeTab")
+            tab(.list, .iconBasket, "groceryList")
+            tab(.scan, .iconCamera, "scanTab")
+            tab(.meals, .iconRecipes, "mealsTab")
+            Button {
+                iconBeats["Ask", default: 0] += 1
+                assistantMode = .ask
+            } label: {
+                tabLabel("Ask", .fridgeAssistant, selected: false)
             }
+            .accessibilityLabel("Ask Fridgely")
+            .accessibilityIdentifier("askFridgely")
         }
-        .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
-        .accessibilityLabel("Ask Fridgely")
-        .accessibilityHint("Chat about your kitchen and groceries.")
-        .accessibilityIdentifier("askFridgely")
+        .buttonStyle(KitPressStyle())
+        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: section)
+        .padding(DS.small)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
+        .padding(.horizontal, DS.itemSpacing)
+        .padding(.vertical, DS.itemSpacing)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Main navigation")
     }
 
-    private var demoScanButton: some View {
-        Button { isShowingDemo = true } label: {
-            HStack(spacing: 9) {
-                FridgeIcon(.kitCamera, size: 24)
-                Text("Demo scan")
-                    .font(FridgeType.label)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(minHeight: 44)
+    private func tab(_ destination: Section, _ icon: ImageResource, _ identifier: String) -> some View {
+        Button {
+            iconBeats[destination.rawValue, default: 0] += 1
+            guard section != destination else { return }
+            Haptics.tick()
+            section = destination
+        } label: {
+            tabLabel(destination.rawValue, icon, selected: section == destination)
         }
-        .buttonStyle(KitButtonStyle(variant: .solid, tone: .discovery))
-        .layoutPriority(1)
-        .accessibilityLabel("Demo scan")
-        .accessibilityHint("Try a sample fridge without using your camera or changing your groceries.")
-        .accessibilityIdentifier("demoScan")
+        .accessibilityAddTraits(section == destination ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func tabLabel(_ label: String, _ icon: ImageResource, selected: Bool) -> some View {
+        VStack(spacing: DS.small) {
+            DashboardIcon(icon: icon, beat: iconBeats[label, default: 0])
+                .frame(width: DS.chipHeight, height: DS.chipHeight)
+                .accessibilityHidden(true)
+            Text(label).font(FridgeType.caption).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.vertical, DS.small)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .foregroundStyle(selected ? Palette.violetFill : Palette.ink)
+        .frame(maxWidth: .infinity, minHeight: DS.ctaHeight)
+        .background {
+            if selected {
+                Capsule().fill(Palette.lilac)
+                    .matchedGeometryEffect(id: "selection", in: tabMotion)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var home: some View {
+        fridgeSummary
+        if count(.soon) + count(.expired) > 0 { useFirstCard }
+        TripNotice(profile: profile, items: items.filter { $0.frozenAt == nil }, remix: remix)
+        #if !IPHONE_PREVIEW
+        if !Household.shared.state.shoppers.isEmpty {
+            NavigationLink { HouseholdView() } label: {
+                HStack {
+                    FridgeIcon(.iconBasket, size: 36)
+                    Text("Shopping now: \(Household.shared.state.shoppers)").font(FridgeType.label)
+                    Spacer()
+                    FridgeIcon(.kitPlus)
+                }.card(fill: Palette.lilac)
+            }.buttonStyle(.plain)
+        }
+        #endif
+        if let change = notifications.widgetChange {
+            Button("Undo widget finish") {
+                do {
+                    try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
+                } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
+                notifications.widgetChange = nil
+            }.buttonStyle(KitButtonStyle(variant: .soft))
+        }
+        if !items.isEmpty {
+            ShelfPreview(items: items, profile: profile, pulse: { isCheckingStock = true }, inspect: { inspecting = $0 })
+        }
+        if let shelfChange {
+            Button("Undo amount change") {
+                do {
+                    try KitchenStore.shared.dispatch(.review(shelfChange, undo: true), in: modelContext)
+                    Haptics.tap()
+                } catch { errorMessage = "The item changed. Your newer edit was kept." }
+                self.shelfChange = nil
+            }.buttonStyle(KitButtonStyle(variant: .soft))
+        }
+        VStack(spacing: DS.itemSpacing) {
+            checkinCard
+            if !items.isEmpty {
+                DisclosureGroup("Freshness details") { freshnessCard }
+                    .font(FridgeType.label).card()
+            }
+        }
     }
 
     private func openShortcut(_ shortcut: DashboardGuide.Shortcut) {
@@ -244,85 +293,150 @@ struct DashboardView: View {
         }
     }
 
+    private var basket: some View {
+        GroceryArt(mascot: .fridgeBasket)
+            .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
+            .opacity(showCatch ? 0 : 1)
+            .accessibilityHidden(true)
+    }
+
     private var fridgeSummary: some View {
         let status = summary
         return VStack(alignment: .leading, spacing: 0) {
-            NavigationLink(value: "all") {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("In your fridge").cardCaption()
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(stockCount)")
-                                .fridgeHeading(FridgeType.hero.monospacedDigit(), color: Palette.blue)
-                                .contentTransition(.numericText())
-                            Text(stockCount == 1 ? "item" : "items")
-                                .font(FridgeType.body)
-                                .foregroundStyle(Palette.muted)
-                        }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    }
-                    Spacer(minLength: 0)
-                    if !typeSize.isAccessibilitySize {
-                        GroceryArt(mascot: status.mascot)
-                            .aspectRatio(1, contentMode: .fit)
-                            .frame(width: DS.statusBannerHeight, height: DS.statusBannerHeight)
-                    }
-                    FridgeIcon(.kitChevronRight, size: 16)
+            if items.isEmpty {
+                VStack(spacing: DS.itemSpacing) {
+                    basket
+                    Text("Add your first grocery")
+                        .fridgeHeading(FridgeType.title)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Start with milk, eggs or anything you have. Add a date to track when it expires.")
+                        .font(FridgeType.body)
                         .foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("In your fridge, \(stockCount) \(stockCount == 1 ? "item" : "items")")
-            .accessibilityValue(status.text)
-            .accessibilityIdentifier("fridgeSummary")
-
-            Group {
-                if items.contains(where: { $0.available }) {
-                    Button { remix(nil) } label: {
-                        Label("Dinner Deck", fridgeIcon: .kitBookOpen)
-                            .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, DS.sectionSpacing)
+                .padding(.bottom, DS.sectionSpacing)
+            } else {
+                NavigationLink(value: "all") {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("In your fridge").cardCaption()
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("\(stockCount)")
+                                    .fridgeHeading(FridgeType.hero.monospacedDigit(), color: Palette.blue)
+                                    .contentTransition(.numericText())
+                                Text(stockCount == 1 ? "item" : "items")
+                                    .font(FridgeType.body)
+                                    .foregroundStyle(Palette.muted)
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            Text(status.text).font(FridgeType.detail).foregroundStyle(Palette.muted)
+                        }
+                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize {
+                            GroceryArt(mascot: status.mascot)
+                                .aspectRatio(1, contentMode: .fit)
+                                .frame(width: DS.statusBannerHeight, height: DS.statusBannerHeight)
+                        }
+                        FridgeIcon(.kitChevronRight, size: 16)
+                            .foregroundStyle(Palette.muted)
                     }
-                    .accessibilityIdentifier("findRecipes")
-                    .buttonStyle(KitButtonStyle(variant: .soft, tone: .danger))
-                } else {
-                    SampleFridgeButton()
-                }
-            }
-            .frame(height: typeSize.isAccessibilitySize ? nil : DS.ctaHeight)
-            .padding(.top, DS.itemSpacing)
 
-            FittingRow {
-                Button { isAdding = true } label: {
-                    Label("Add item", fridgeIcon: .kitPlus, size: 26)
-                        .frame(maxWidth: .infinity)
+                    .frame(minHeight: DS.scanMascotHeight)
+                    .padding(.horizontal, DS.cardPadding)
+                    .softSurface(fill: Palette.sky.opacity(0.85))
+                    .opacity(showCatch ? 0 : 1)
+                    .overlay { if showCatch { basket } }
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(KitButtonStyle())
-                Button { assistantMode = .scan } label: {
-                    Label("Scan fridge", fridgeIcon: .kitCamera)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+                .buttonStyle(.plain)
+                .accessibilityLabel("In your fridge, \(stockCount) \(stockCount == 1 ? "item" : "items")")
+                .accessibilityValue(status.text)
+                .accessibilityIdentifier("fridgeSummary")
+
             }
-            .padding(.top, DS.itemSpacing)
-            FittingRow {
-                Button { assistantMode = .plate } label: {
-                    Label("Snap plate", fridgeIcon: .kitCamera).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityIdentifier("snapPlate")
-                NavigationLink {
-                    MealDiary(profile: profile)
-                } label: {
-                    Label("Meal diary", fridgeIcon: .kitCalendar).frame(maxWidth: .infinity, minHeight: 44)
-                }.accessibilityIdentifier("mealDiary")
+            if items.isEmpty {
+                VStack(spacing: DS.inset) { groceryActions }
+            } else {
+                FittingRow { groceryActions }.padding(.top, DS.itemSpacing)
             }
-            .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
-            .padding(.top, 8)
+            if items.contains(where: { $0.available }) { dinnerDeck }
         }
         .foregroundStyle(Palette.ink)
-        .padding(.vertical, DS.inset)
+    }
+
+    @ViewBuilder private var groceryActions: some View {
+        Button { isAdding = true } label: {
+            Label("Add item", fridgeIcon: .kitPlus, size: 26)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(KitButtonStyle())
+        Button { assistantMode = .scan } label: {
+            Label("Scan fridge", fridgeIcon: .kitCamera)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
+    }
+
+    private var dinnerDeck: some View {
+        Button { remix(nil) } label: {
+            Label("Dinner Deck", fridgeIcon: .kitBookOpen)
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("findRecipes")
+        .buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
+        .padding(.top, DS.itemSpacing)
+    }
+
+    @ViewBuilder private var scanTools: some View {
+        VStack(spacing: DS.itemSpacing) {
+            GroceryArt(mascot: .fridgeLens)
+                .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
+            Text("Add groceries from a photo").fridgeHeading(FridgeType.title)
+            Text("Take a photo or choose one from your library. Review the items before adding them.")
+                .font(FridgeType.body).foregroundStyle(Palette.muted)
+            Button { assistantMode = .scan } label: {
+                Label("Scan fridge", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
+            }.buttonStyle(KitButtonStyle())
+        }.multilineTextAlignment(.center).card()
+        VStack(spacing: DS.inset) {
+            Text("Practice without changing your fridge").cardCaption()
+            Button { isShowingDemo = true } label: {
+                Label("Demo scan", fridgeIcon: .kitImageSquarePictureLibrary)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
+            .accessibilityIdentifier("demoScan")
+            SampleFridgeButton()
+        }.card()
+    }
+
+    @ViewBuilder private var mealTools: some View {
+        if items.contains(where: { $0.available }) {
+            dinnerDeck
+        } else {
+            KitEmptyMessage(title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.", mascot: .fridgeBasket)
+        }
+        NavigationLink { SavedMealsView(profile: profile) } label: {
+            Label("Saved recipes", fridgeIcon: .kitSparkles).frame(maxWidth: .infinity)
+        }.buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+        FittingRow {
+            Button { assistantMode = .plate } label: {
+                Label("Snap plate", fridgeIcon: .kitCamera).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .accessibilityIdentifier("snapPlate")
+            NavigationLink {
+                MealDiary(profile: profile)
+            } label: {
+                Label("Meal diary", fridgeIcon: .kitCalendar).frame(maxWidth: .infinity, minHeight: 44)
+            }.accessibilityIdentifier("mealDiary")
+        }
+        .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
+        .padding(.top, 8)
+        KitchenDashboard(profile: profile, items: items.filter { $0.frozenAt == nil }, energy: $energy, remix: remix)
     }
 
     private var freshnessCard: some View {
@@ -364,59 +478,35 @@ struct DashboardView: View {
                 }
             }
         }
-        .card()
-    }
-
-    private var expiringCard: some View {
-        NavigationLink(value: Freshness.soon) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Expiring soon").cardCaption()
-                Spacer()
-                Text("\(count(.soon))")
-                    .fridgeHeading(FridgeType.medium(36, relativeTo: .largeTitle).monospacedDigit(), color: Palette.amber)
-                    .contentTransition(.numericText())
-                Text("in the next 2 days")
-                    .font(FridgeType.caption)
-                    .foregroundStyle(Palette.muted)
-            }
-            .card()
-        }
-        .buttonStyle(.plain)
     }
 
     private var checkinCard: some View {
         Button { isEditingCheckin = true } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Check-in").cardCaption()
-                    Spacer()
-                    FridgeIcon(.kitEdit, size: 20)
-                }
-                Spacer()
-                Text(profile.checkinTimeLabel).liveValue()
-                    .fridgeHeading(FridgeType.medium(26, relativeTo: .title2), color: .accentColor)
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                Text(profile.remindersEnabled && notifications.authorized ? (profile.kitchen.smartTiming ? "Smart timing" : "Reminders on") : "Reminders off")
-                    .font(FridgeType.caption)
-                    .foregroundStyle(Palette.muted)
+            HStack(spacing: DS.inset) {
+                let enabled = profile.remindersEnabled && notifications.authorized
+                FridgeIcon(enabled ? .kitBell : .kitNotificationOffBell)
+                Text("Check-in").font(FridgeType.label)
+                Spacer(minLength: 0)
+                Text(enabled ? profile.checkinTimeLabel : "Off")
+                    .font(FridgeType.detail).foregroundStyle(Palette.muted)
+                FridgeIcon(.kitChevronRight, size: 16)
             }
-            .card(fill: Palette.lilac)
+            .frame(minHeight: DS.rowHeight)
+            .padding(.horizontal, DS.cardPadding)
+            .softSurface(fill: Palette.surface)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KitPressStyle())
         .accessibilityIdentifier("checkinCard")
     }
 
     private var useFirstCard: some View {
         let soon = urgent
-        let expired = count(.expired)
-        let calm = soon.isEmpty && expired == 0
         return VStack(spacing: 0) {
             if soon.isEmpty {
                 NavigationLink {
-                    InventoryView(filter: expired > 0 ? .expired : nil)
+                    InventoryView(filter: .expired)
                 } label: {
-                    statusLabel(expired > 0 ? "Check expired items" : "No upcoming alerts", detail: summary.text)
+                    statusLabel("Check expired items", detail: summary.text)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -441,7 +531,7 @@ struct DashboardView: View {
         }
         .padding(DS.cardPadding)
         .frame(height: typeSize.isAccessibilitySize ? nil : DS.statusBannerHeight)
-        .softSurface(fill: calm ? KitTone.success.soft : Palette.surface)
+        .softSurface(fill: Palette.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expiryStatus")
     }
@@ -459,6 +549,17 @@ struct DashboardView: View {
         }
     }
 
+    private func refreshDashboard(replay: Bool = true) async {
+        if replay && section == .fridge && !reduceMotion {
+            catching = true
+            catchID += 1
+        }
+        KitchenStore.shared.refresh(in: modelContext)
+        await sync()
+        KitchenStore.shared.refresh(in: modelContext)
+        await notifications.refresh()
+    }
+
     private func sync() async {
         guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
         #if DEBUG
@@ -470,6 +571,58 @@ struct DashboardView: View {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// Animate only the artwork, leaving the labels and touch targets stationary.
+private struct DashboardIcon: View {
+    let icon: ImageResource
+    let beat: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    private var angle: Double {
+        switch icon {
+        case .iconApple: -24
+        case .iconBasket: 17
+        case .iconRecipes: -13
+        case .iconCamera: 0
+        default: 12
+        }
+    }
+
+    var body: some View {
+        Group {
+            if icon == .fridgeAssistant {
+                FridgeMark(image: icon).frame(width: 32, height: 32)
+            } else {
+                Image(icon).resizable().scaledToFit().frame(width: 28, height: 28)
+            }
+        }
+        .keyframeAnimator(initialValue: CGFloat.zero, trigger: appeared ? beat : -1) { artwork, value in
+            let progress = reduceMotion ? 0 : value
+            artwork
+                .scaleEffect(1 + progress * (icon == .iconCamera ? 0.28 : 0.12))
+                .rotationEffect(.degrees(angle * Double(progress)))
+                .offset(y: -progress * (icon == .iconApple ? 9 : 5))
+                .overlay {
+                    if icon == .iconCamera {
+                        Circle().fill(.white).opacity(max(0, Double(progress) - 0.3))
+                            .frame(width: 14, height: 14)
+                    }
+                }
+        } keyframes: { _ in
+            CubicKeyframe(1, duration: 0.18)
+            CubicKeyframe(-0.28, duration: 0.14)
+            CubicKeyframe(0.15, duration: 0.12)
+            CubicKeyframe(0, duration: 0.14)
+        }
+        .task {
+            let order = [ImageResource.iconApple, .iconBasket, .iconCamera, .iconRecipes, .fridgeAssistant]
+            let index = order.firstIndex(of: icon) ?? 0
+            try? await Task.sleep(for: .milliseconds(100 * index))
+            appeared = true
         }
     }
 }

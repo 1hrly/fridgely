@@ -3,13 +3,15 @@ import SwiftData
 import SwiftUI
 
 struct RootView: View {
+    @State private var onboardingFinished = false
     @Query private var profiles: [UserProfile]
     @Environment(\.scenePhase) private var phase
     @AppStorage(Account.deletedNotice) private var deleted = false
 
     var body: some View {
         if let profile = profiles.first {
-            DashboardView(profile: profile)
+            DashboardView(profile: profile, catching: onboardingFinished)
+                .onAppear { onboardingFinished = false }
                 .transition(.opacity)
                 #if !IPHONE_PREVIEW
                 .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
@@ -21,7 +23,7 @@ struct RootView: View {
                 }
                 #endif
         } else {
-            OnboardingView()
+            OnboardingView(onFinish: { onboardingFinished = true })
                 .transition(.opacity)
                 .alert("Account deleted", isPresented: $deleted) {
                     Button("OK", role: .cancel) {}

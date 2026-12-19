@@ -37,7 +37,10 @@ struct OnboardingView: View {
     @State private var showSaveError = false
     @State private var movingBack = false
 
-    init(replay: Bool = false) {
+    private var onFinish: (() -> Void)?
+
+    init(replay: Bool = false, onFinish: (() -> Void)? = nil) {
+        self.onFinish = onFinish
         self.replay = replay
     }
 
@@ -227,6 +230,7 @@ struct OnboardingView: View {
             modelContext.insert(profile)
             do {
                 try modelContext.save()
+                onFinish?()
                 Haptics.confirm()
             } catch {
                 modelContext.delete(profile)

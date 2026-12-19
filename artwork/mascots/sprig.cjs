@@ -381,3 +381,43 @@ character("Dusk",together,{r:3,look:-7,up:3,peek:5,head:scarf,
 character("Bedtime",sit,{r:-4,dy:17,mood:"sleep",head:nightcap,leaves:greenLeaf(143,78,-40,61),
     ...carry(clock(10,plum),[131,265,26],[255,265,-26],sway(193,260,-4,7))},
     [spark(56,140,80,50),spark(81,100,50,38,lilac)]);
+
+// Dashboard. The top 70% extends above the bezel, even while the refresh control is visible.
+// Keep the food between the face and the front lip so it settles inside the basket.
+const catchBeats = [35, 63, 91, 119];
+const impact = k([[0,[0,0]], ...catchBeats.flatMap(t=>[
+    [t-5,[0,0]], [t+2,[0,13]], [t+9,[0,-4]], [t+18,[0,0]]
+]), [168,[0,0]]]);
+function falling(name,index,x,angle,...art) {
+    const t=catchBeats[index], y=index===3?212:223;
+    return g(name,{
+        pos:k([[0,[200,-830]],[t-32,[200,-830],[.35,0,.7,.5]],
+               [t-20,[200,-555],[.35,.22,.75,.57]],
+               [t,[x,y+10]],[t+6,[x,y-5]],[t+13,[x,y]],[168,[x,y]]]),
+        r:k([[0,angle-95],[t-32,angle-95],[t,angle+9],[t+9,angle],[168,angle]]),
+        scale:k([[0,[0,0]],[t-32,[0,0]],[t-27,[128,128]],[t-7,[118,118]],[t,[85,85]],[t+7,[96,96]],[168,[96,96]]])
+    },art);
+}
+const groceries=[
+    falling("Apple",0,148,-16,
+        p("M0 -19C-49 -42 -32 36 0 25C32 36 49 -42 0 -19Z",red),
+        l("M0 -16L-3 -33",ink,5),p("M0 -22Q0 -45 26 -39Q22 -19 0 -22Z",green),
+        l("M-18 -10L-20 -3",cream,5)),
+    falling("Carrot",1,243,23,
+        l("M0 -20L-13 -42L0 -20L1 -49L0 -20L17 -39",green,10),
+        p("M-20 -18Q0 -33 20 -18L5 39Q0 54 -5 39Z","#FF812A"),
+        l("M-14 -6L-4 -6",scarlet,4),l("M7 9L12 9",scarlet,4)),
+    falling("Steak",2,182,-12,
+        p("M-34 8C-33 -16 -4 -38 23 -25C47 -10 31 23 9 21C-12 20 -29 41 -34 8Z",scarlet),
+        p("M-34 0C-33 -24 -4 -46 23 -33C47 -18 31 15 9 13C-12 12 -29 33 -34 0Z",petal),
+        e(6,-11,21,16,red),dot(12,-12,8,cream),dot(12,-12,4,petal)),
+    falling("Milk",3,218,8,
+        b(-20,-26,40,62,4,sky),b(-17,-24,34,56,3,cream),
+        p("M-20 -24L-10 -42H10L20 -24Z",blue),b(-12,-46,24,8,3,sky),
+        b(-18,-11,36,28,2,blue),p("M0 -8C-23 17 23 17 0 -8Z",cream))
+];
+const catcher=torso({look:0,up:-9,mood:"grin",t:125,
+    ...carry(g("Shopping",{},groceries,basket),[105,245,44],[293,251,-31],{pos:impact})});
+// Keep the launch axis vertical. Leaning the cabinet also rotates the distant drop origin.
+catcher.kids[0].opts.r=0;
+scene("Catch",at("Dashboard",140,280,0,30,step,catcher));

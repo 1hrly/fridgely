@@ -49,6 +49,7 @@ struct FridgeMark: View {
         .fridgeChampion: "FridgeChampion",
 
         .fridgeBasket: "FridgeBasket",
+        .fridgeCatch: "FridgeCatch",
         .fridgeFresh: "FridgeFresh",
         .fridgeSoon: "FridgeSoon",
         .fridgeCalendar: "FridgeCalendar",
