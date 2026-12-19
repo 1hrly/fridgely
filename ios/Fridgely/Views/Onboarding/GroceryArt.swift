@@ -2,7 +2,6 @@ import SwiftUI
 
 struct GroceryArt: View {
     let mascot: ImageResource
-    var enteringFrom: Edge?
 
     var body: some View {
         GeometryReader { proxy in
@@ -13,7 +12,7 @@ struct GroceryArt: View {
                     .blur(radius: h * 0.018)
                     .frame(width: h * 0.63, height: h * 0.055)
                     .offset(y: h * 0.425)
-                FridgeMark(image: mascot, enteringFrom: enteringFrom, looping: true)
+                FridgeMark(image: mascot, grounded: true, looping: true)
                     .frame(width: h, height: h)
                     .anchorPreference(key: MascotBounds.self, value: .bounds) { $0 }
             }

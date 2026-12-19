@@ -10,10 +10,7 @@ struct OnboardingGenderView: View {
             message: "This is just for your profile. It's fine to keep it private.",
             artHeight: 160
         ) {
-            GroceryArt(
-                mascot: gender?.onboardingMascot ?? .fridgeHug,
-                enteringFrom: gender == .female || gender == .nonBinary ? .leading : .trailing
-            )
+            GroceryArt(mascot: gender?.onboardingMascot ?? .fridgeHug)
         } accessory: {
             VStack(spacing: 10) {
                 ForEach(Gender.allCases) { option in

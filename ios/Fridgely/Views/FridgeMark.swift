@@ -24,7 +24,7 @@ extension Gender {
 struct FridgeMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let image: ImageResource
-    var enteringFrom: Edge?
+    var grounded = false
     var looping = false
 
     // The catalog supplies the stills. Lottie loads its JSON by bundle name.
@@ -89,7 +89,8 @@ struct FridgeMark: View {
 
     private var swap: AnyTransition {
         guard !reduceMotion else { return .identity }
-        let arrival = enteringFrom.map { AnyTransition.move(edge: $0) } ?? .scale(scale: 0.86, anchor: .bottom)
+        if grounded { return .opacity }
+        let arrival = AnyTransition.scale(scale: 0.86, anchor: .bottom)
         return .asymmetric(
             insertion: arrival.combined(with: .opacity),
             removal: .scale(scale: 0.85).combined(with: .opacity).animation(.easeOut(duration: 0.16))

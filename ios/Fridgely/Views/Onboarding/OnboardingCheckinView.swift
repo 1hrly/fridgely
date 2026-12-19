@@ -15,7 +15,6 @@ struct CheckinTimePicker<Settings: View>: View {
                 VStack(spacing: 0) {
                     GroceryArt(mascot: isOnboarding ? scene.onboardingMascot : scene.checkinMascot)
                         .frame(width: size, height: size)
-                        .offset(x: (0.5 - scene.sunPosition) * size * 0.27)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
                     VStack(spacing: 10) {
                         Text(title)
