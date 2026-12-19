@@ -216,7 +216,7 @@ struct SkateHill: Shape {
 
     nonisolated static func drop(_ x: CGFloat, side: CGFloat) -> CGFloat {
         let distance = max(0, abs(x) - side * 0.21)
-        return min(side * 0.22, 0.42 * distance * distance / max(side, 1))
+        return 0.76 * distance * distance / max(side, 1)
     }
 
     func path(in rect: CGRect) -> Path {
