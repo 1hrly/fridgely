@@ -236,7 +236,8 @@ struct PreviewScreenCheck: View {
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
-            let sequence = dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let welcomeOnly = ProcessInfo.processInfo.arguments.contains("-welcomeCheck")
+            let sequence = welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
@@ -249,7 +250,7 @@ struct PreviewScreenCheck: View {
                 } else {
                     current = name
                 }
-                let delays = name.hasSuffix("Catch") ? [160, 45, 45, 45, 45, 60, 350, 410, 410, 410, 880] : [name == "Demo" ? 3000 : 850]
+                let delays = welcomeOnly ? [260, 430, 330, 180, 420, 340, 460, 360, 720] : name == "welcome" ? [3650] : name.hasSuffix("Catch") ? [160, 45, 45, 45, 45, 60, 350, 410, 410, 410, 880] : [name == "Demo" ? 3000 : 850]
                 for (index, delay) in delays.enumerated() {
                     try await Task.sleep(for: .milliseconds(delay))
                     guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

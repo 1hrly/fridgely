@@ -16,7 +16,8 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func assertWelcome(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["primaryButton"].wait(for: \.label, toEqual: "Get Started", timeout: 10))
-        XCTAssertTrue(app.staticTexts["Welcome to Fridgely"].exists)
+        XCTAssertTrue(app.staticTexts["Eat fresh. Waste less."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Fridgely"].exists)
         XCTAssertFalse(app.staticTexts["Who are you cooking for?"].exists)
         XCTAssertFalse(app.buttons["dashboardGuide"].exists)
     }

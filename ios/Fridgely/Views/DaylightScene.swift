@@ -75,6 +75,7 @@ struct DaylightScene: View {
     let hour: Int?
     var framing: Framing = .onboarding
     var mascot: CGRect?
+    var intro = 5
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.scenePhase) private var phase
@@ -108,32 +109,38 @@ struct DaylightScene: View {
                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: horizon + 0.06)
             )
             skyDetails(light)
+                .opacity(intro >= 1 ? 1 : 0)
+                .offset(y: intro >= 1 ? 0 : 32)
             GeometryReader { bounds in
                 SkyMotion(hour: hour, paused: reduceMotion || phase != .active)
                     .frame(height: bounds.size.height * horizon)
             }
-            if let mascot {
-                let side = min(mascot.width, mascot.height)
-                // Match GroceryArt's shadow and the resting wheels of the skater.
-                let ground = mascot.midY + side * 0.425
-                GeometryReader { bounds in
-                    let height = max(1, bounds.size.height)
-                    Hills(horizon: (ground - side * 0.16) / height)
+            Group {
+                if let mascot {
+                    let side = min(mascot.width, mascot.height)
+                    // Match GroceryArt's shadow and the resting wheels of the skater.
+                    let ground = mascot.midY + side * 0.425
+                    GeometryReader { bounds in
+                        let height = max(1, bounds.size.height)
+                        Hills(horizon: (ground - side * 0.16) / height)
+                            .fill(light.ridge)
+                        Meadow(ground: ground, side: side)
+                            .fill(light.hill)
+                        LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
+                                       startPoint: UnitPoint(x: 0.5, y: ground / height),
+                                       endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                    }
+                    .clipped()
+                } else {
+                    Hills(horizon: horizon)
                         .fill(light.ridge)
-                    Meadow(ground: ground, side: side)
+                    Hills(horizon: horizon + 0.04)
                         .fill(light.hill)
-                    LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
-                                   startPoint: UnitPoint(x: 0.5, y: ground / height),
-                                   endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                        .scaleEffect(x: -1, y: 1)
                 }
-                .clipped()
-            } else {
-                Hills(horizon: horizon)
-                    .fill(light.ridge)
-                Hills(horizon: horizon + 0.04)
-                    .fill(light.hill)
-                    .scaleEffect(x: -1, y: 1)
             }
+            .offset(y: intro >= 2 ? 0 : 80)
+            .opacity(intro >= 2 ? 1 : 0)
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
                 .init(color: Palette.canvas.opacity(0.62), location: 0),

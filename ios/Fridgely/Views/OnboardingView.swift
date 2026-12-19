@@ -27,6 +27,9 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let replay: Bool
     @State private var step = Step.welcome
+    @State private var intro = 0
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var stage: Int { step == .welcome && !reduceMotion && !voiceOver ? intro : 5 }
     @State private var name = ""
     @State private var age = 25
     @State private var gender: Gender?
@@ -71,6 +74,8 @@ struct OnboardingView: View {
                 closePreview.frame(maxWidth: .infinity, alignment: .trailing)
             } else if step == .welcome {
                 Button("Skip tour", action: finish)
+                    .opacity(stage == 5 ? 1 : 0)
+                    .allowsHitTesting(stage == 5)
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .frame(height: DS.headerHeight)
                     .padding(.trailing, DS.screenPadding)
@@ -84,9 +89,21 @@ struct OnboardingView: View {
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            footer.opacity(stage == 5 ? 1 : 0).allowsHitTesting(stage == 5)
+        }
         .foregroundStyle(Palette.ink)
-        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding)
+        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding, intro: stage)
+        .task {
+            guard stage == 0 else { intro = 5; return }
+            let start = ContinuousClock.now
+            for (index, delay) in [60, 410, 880, 1780, 3010].enumerated() {
+                do { try await Task.sleep(until: start.advanced(by: .milliseconds(delay)), clock: .continuous) }
+                catch { return }
+                if index == 3 { intro = 4 }
+                else { withAnimation(.easeOut(duration: index == 2 ? 0.9 : 0.45)) { intro = index + 1 } }
+            }
+        }
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -147,10 +164,6 @@ struct OnboardingView: View {
                 Button("Not now") { go(to: .done) }
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .disabled(isRequesting)
-            } else if step == .welcome {
-                Label("No account needed to get started", fridgeIcon: .kitLock, size: 17)
-                    .font(FridgeType.caption)
-                    .foregroundStyle(Palette.muted)
             }
         }
         .frame(maxWidth: 480)
@@ -244,7 +257,7 @@ struct OnboardingView: View {
     private var page: some View {
         switch step {
         case .welcome:
-            OnboardingWelcomeView()
+            OnboardingWelcomeView(stage: stage)
         case .scan:
             OnboardingScanIntroView()
         case .track:
