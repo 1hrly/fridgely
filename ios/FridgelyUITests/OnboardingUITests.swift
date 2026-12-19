@@ -2,7 +2,6 @@ import XCTest
 
 final class OnboardingUITests: XCTestCase {
     @MainActor
-    @MainActor
     private func snapshot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
