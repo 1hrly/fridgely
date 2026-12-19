@@ -102,7 +102,7 @@ struct OnboardingView: View {
         .task {
             guard stage == 0 else { intro = 5; return }
             let start = ContinuousClock.now
-            for (index, delay) in [40, 380, 890, 1990, 4780].enumerated() {
+            for (index, delay) in [40, 380, 890, 1990, 2950].enumerated() {
                 do { try await Task.sleep(until: start.advanced(by: .milliseconds(delay)), clock: .continuous) }
                 catch { return }
                 if index == 3 { intro = 4 }
