@@ -2,9 +2,16 @@ import SwiftData
 import SwiftUI
 
 struct OnboardingView: View {
-    enum Step: Int, CaseIterable {
+    enum Step: CaseIterable {
         case welcome, scan, track, name, age, gender, checkin, notifications, done
     }
+
+    #if IPHONE_PREVIEW
+    private let steps: [Step] = [.welcome, .name, .age, .gender, .checkin, .done]
+    #else
+    private let steps = Step.allCases
+    #endif
+    private var position: Int { steps.firstIndex(of: step) ?? 0 }
 
     @Environment(\.modelContext) private var modelContext
     @State private var step = Step.welcome
@@ -35,7 +42,7 @@ struct OnboardingView: View {
                     .font(.headline)
                     .opacity(canGoBack ? 1 : 0)
                     .disabled(!canGoBack)
-                ProgressView(value: Double(step.rawValue), total: Double(Step.allCases.count - 1))
+                ProgressView(value: Double(position), total: Double(steps.count - 1))
                     .animation(.snappy, value: step)
             }
             .padding(.horizontal, 24)
@@ -98,7 +105,8 @@ struct OnboardingView: View {
     }
 
     private func goBack() {
-        go(to: Step(rawValue: step.rawValue - 1) ?? .welcome)
+        guard position > 0 else { return }
+        go(to: steps[position - 1])
     }
 
     private func advance() {
@@ -122,7 +130,7 @@ struct OnboardingView: View {
                 }
             }
         default:
-            go(to: Step(rawValue: step.rawValue + 1) ?? .done)
+            go(to: steps[position + 1])
         }
     }
 

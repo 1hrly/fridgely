@@ -76,12 +76,12 @@ final class OnboardingUITests: XCTestCase {
         snapshot("dashboard-one-item")
 
         app.buttons["fridgeSummary"].tap()
-        XCTAssertTrue(app.staticTexts["Milk"].waitForExistence(timeout: 5))
-        let row = app.staticTexts["Milk"]
-        row.coordinate(withNormalizedOffset: CGVector(dx: 1.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 4, dy: 0.5)))
-        if app.buttons["Used"].waitForExistence(timeout: 2) { app.buttons["Used"].tap() }
-        snapshot("inventory-after-used")
+        let actions = app.buttons["Actions for Milk"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        app.buttons["Used"].tap()
         XCTAssertTrue(app.staticTexts["Nothing here yet"].waitForExistence(timeout: 5))
+        snapshot("inventory-after-used")
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["checkinCard"].tap()
@@ -91,5 +91,79 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts["Member since"].waitForExistence(timeout: 5))
         snapshot("profile")
+    }
+
+    @MainActor
+    func testInventoryTracksQuantityExpiryAndEdits() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        let add = app.buttons["Add item"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["Name, e.g. Milk"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add"].isEnabled)
+        name.typeText("Eggs\n")
+        app.buttons["Increase quantity"].tap()
+        app.buttons["Tomorrow"].tap()
+        snapshot("item-editor")
+        app.buttons["Add"].tap()
+
+        let summary = app.buttons["fridgeSummary"]
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
+        XCTAssertTrue(app.buttons["Actions for Eggs"].waitForExistence(timeout: 5))
+        snapshot("dashboard-use-first")
+        summary.tap()
+
+        let eggs = app.buttons["editItem-Eggs"]
+        XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Fresh"].tap()
+        XCTAssertTrue(app.buttons["Show all items"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Soon"].tap()
+        XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+        snapshot("inventory-soon")
+        eggs.tap()
+        app.buttons["1 week"].tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Fresh"].tap()
+        XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+
+        eggs.tap()
+        app.buttons["Increase quantity"].tap()
+        app.buttons["Cancel"].tap()
+        app.buttons["Actions for Eggs"].tap()
+        app.buttons["Use one"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 1 item", timeout: 5))
+        XCTAssertFalse(app.buttons["Actions for Eggs"].exists)
+    }
+
+    @MainActor
+    func testMeasuredPackageCountsOnce() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        let add = app.buttons["Add item"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["Name, e.g. Milk"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Rice\n")
+        app.buttons["Increase quantity"].tap()
+        app.buttons["itemUnit"].tap()
+        app.buttons["kg"].tap()
+        app.buttons["Add"].tap()
+        let summary = app.buttons["fridgeSummary"]
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 1 item", timeout: 5))
+        summary.tap()
+        let rice = app.buttons["editItem-Rice"]
+        XCTAssertTrue(rice.waitForExistence(timeout: 5))
+        XCTAssertTrue(rice.label.contains("2 kg"))
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("milk")
+        XCTAssertTrue(rice.waitForNonExistence(timeout: 5))
     }
 }

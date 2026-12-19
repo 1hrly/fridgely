@@ -28,6 +28,11 @@ struct ProfileView: View {
                     LabeledContent("Gender", value: profile.gender.label)
                     LabeledContent("Daily check-in", value: profile.checkinTimeLabel)
                     LabeledContent("Member since", value: profile.createdAt.formatted(date: .abbreviated, time: .omitted))
+                    #if IPHONE_PREVIEW
+                    if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
+                        LabeledContent("Offline preview", value: "Build \(build)")
+                    }
+                    #endif
                 }
                 Section {
                     Button("Delete Profile", role: .destructive) { isConfirmingReset = true }
@@ -45,6 +50,7 @@ struct ProfileView: View {
             .confirmationDialog("Delete your profile?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
                 Button("Delete Profile", role: .destructive) {
                     dismiss()
+                    KeychainStore.set(nil, for: APIClient.assistantKey)
                     try? modelContext.delete(model: FridgeItem.self)
                     withAnimation { modelContext.delete(profile) }
                 }

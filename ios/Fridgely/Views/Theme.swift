@@ -48,8 +48,10 @@ struct CardColor {
 extension FridgeItem {
     var freshness: Freshness {
         guard let expiresAt else { return .fresh }
-        if expiresAt < .now { return .expired }
-        return expiresAt <= Date.now.addingTimeInterval(2 * 86400) ? .soon : .fresh
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: .now), to: calendar.startOfDay(for: expiresAt)).day ?? 0
+        if days < 0 { return .expired }
+        return days <= 2 ? .soon : .fresh
     }
 
     var expiryLabel: String {
@@ -58,7 +60,7 @@ extension FridgeItem {
         switch days {
         case ..<(-1): return "Expired \(-days) days ago"
         case -1: return "Expired yesterday"
-        case 0: return expiresAt < .now ? "Expired today" : "Expires today"
+        case 0: return "Expires today"
         case 1: return "Expires tomorrow"
         default: return "Expires in \(days) days"
         }
@@ -108,15 +110,41 @@ extension View {
     }
 }
 
+struct CategoryIcon: View {
+    let category: String?
+
+    private var symbol: String {
+        switch category {
+        case "Produce": "carrot.fill"
+        case "Dairy": "drop.fill"
+        case "Meat & fish": "fish.fill"
+        case "Leftovers": "takeoutbag.and.cup.and.straw.fill"
+        case "Drinks": "cup.and.saucer.fill"
+        default: "basket.fill"
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 44, height: 44)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityHidden(true)
+    }
+}
+
 struct ItemRow: View {
     let item: FridgeItem
     var isOnColor = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(isOnColor ? item.freshness.onColor : item.freshness.color)
-                .frame(width: 10, height: 10)
+            if isOnColor {
+                Circle().fill(item.freshness.onColor).frame(width: 10, height: 10)
+            } else {
+                CategoryIcon(category: item.category)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.body.weight(.medium))
@@ -126,11 +154,20 @@ struct ItemRow: View {
                     .foregroundStyle(isOnColor ? Color.white.opacity(0.85) : item.freshness == .fresh ? Color.secondary : item.freshness.color)
             }
             Spacer()
-            if let category = item.category {
-                Text(category)
-                    .font(.caption)
-                    .foregroundStyle(isOnColor ? Color.white.opacity(0.8) : Color.secondary)
+            VStack(alignment: .trailing, spacing: 2) {
+                if item.quantity != nil && (item.quantity != 1 || item.unit != nil) {
+                    Text(item.food.amount)
+                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(isOnColor ? Color.white : Color.primary)
+                        .contentTransition(.numericText())
+                }
+                if let category = item.category {
+                    Text(category)
+                        .font(.caption)
+                        .foregroundStyle(isOnColor ? Color.white.opacity(0.8) : Color.secondary)
+                }
             }
         }
+        .contentShape(Rectangle())
     }
 }

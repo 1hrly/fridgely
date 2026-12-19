@@ -11,6 +11,12 @@ struct FridgelyApp: App {
             RootView()
         }
         .modelContainer(for: [FridgeItem.self, UserProfile.self], inMemory: isUITesting) { result in
+            #if DEBUG
+            if isUITesting, ProcessInfo.processInfo.arguments.contains("-testProfile"),
+               case .success(let container) = result {
+                container.mainContext.insert(UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18))
+            }
+            #endif
             #if DEBUG && targetEnvironment(simulator)
             guard !isUITesting, case .success(let container) = result else { return }
             let context = container.mainContext

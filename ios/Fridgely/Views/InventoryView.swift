@@ -2,44 +2,123 @@ import SwiftData
 import SwiftUI
 
 struct InventoryView: View {
-    var filter: Freshness?
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
+    @Query(sort: \FridgeItem.name) private var items: [FridgeItem]
+    @State private var filter: Freshness?
+    @State private var search = ""
     @State private var isAdding = false
+    @State private var editing: FridgeItem?
+
+    init(filter: Freshness? = nil) {
+        _filter = State(initialValue: filter)
+    }
+
+    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var visible: [FridgeItem] {
-        let filtered = filter.map { filter in items.filter { $0.freshness == filter } } ?? items
-        return filtered.sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
+        items.filter { item in
+            (filter == nil || filter == item.freshness) &&
+                (query.isEmpty || item.name.localizedStandardContains(query) || item.category?.localizedStandardContains(query) == true)
+        }
+        .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
     }
 
     var body: some View {
-        List(visible) { item in
-            ItemRow(item: item)
-                .swipeActions(edge: .trailing) {
-                    Button("Tossed", systemImage: "trash", role: .destructive) { modelContext.delete(item) }
+        let results = visible
+        VStack(spacing: 0) {
+            Picker("Freshness", selection: $filter) {
+                Text("All").tag(nil as Freshness?)
+                Text("Fresh").tag(Freshness.fresh)
+                Text("Soon").tag(Freshness.soon)
+                Text("Expired").tag(Freshness.expired)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.top, 8)
+
+            List(results) { item in
+                HStack(spacing: 4) {
+                    Button { editing = item } label: {
+                        ItemRow(item: item)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Edit item")
+                    .accessibilityIdentifier("editItem-\(item.name)")
+                    ItemMenu(item: item) { editing = item }
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(item.tossLabel, systemImage: "trash", role: .destructive) { modelContext.delete(item) }
                 }
                 .swipeActions(edge: .leading) {
-                    Button("Used", systemImage: "checkmark") { modelContext.delete(item) }
+                    Button(item.useLabel, systemImage: "checkmark") { item.useOne(in: modelContext) }
                         .tint(.accentColor)
                 }
-        }
-        .animation(.default, value: visible.map(\.id))
-        .overlay {
-            if visible.isEmpty {
-                ContentUnavailableView(
-                    filter == nil ? "Nothing here yet" : "Nothing \(filter == .fresh ? "fresh" : filter == .soon ? "expiring soon" : "expired")",
-                    systemImage: "refrigerator",
-                    description: Text(filter == nil ? "Add an item to get started." : "")
-                )
+            }
+            .animation(.snappy, value: results.map(\.id))
+            .overlay {
+                if results.isEmpty { emptyState }
             }
         }
-        .navigationTitle(filter?.label ?? "Fridge")
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("Fridge")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by name or category")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Item", systemImage: "plus") { isAdding = true }
             }
         }
-        .sheet(isPresented: $isAdding) { AddItemView() }
+        .sheet(isPresented: $isAdding) { ItemEditorView(onSave: reveal) }
+        .sheet(item: $editing) { item in ItemEditorView(item: item, onSave: reveal) }
+    }
+
+    private func reveal(_ item: FridgeItem) {
+        if filter != item.freshness { filter = nil }
+        search = ""
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if !query.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else if let filter, !items.isEmpty {
+            ContentUnavailableView {
+                Label("No \(filter.label.lowercased()) items", systemImage: "checkmark.circle")
+            } actions: {
+                Button("Show all items") { self.filter = nil }
+            }
+        } else {
+            ContentUnavailableView {
+                Label("Nothing here yet", systemImage: "refrigerator")
+            } description: {
+                Text("Add a grocery to start tracking it on this iPhone.")
+            } actions: {
+                Button("Add item") { isAdding = true }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+            }
+        }
+    }
+}
+
+struct ItemMenu: View {
+    let item: FridgeItem
+    let edit: () -> Void
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        Menu {
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button(item.useLabel, systemImage: "checkmark") {
+                withAnimation { item.useOne(in: modelContext) }
+            }
+            Button(item.tossLabel, systemImage: "trash", role: .destructive) {
+                withAnimation { modelContext.delete(item) }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Actions for \(item.name)")
     }
 }
 
