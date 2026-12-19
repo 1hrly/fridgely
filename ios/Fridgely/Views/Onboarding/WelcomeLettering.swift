@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import CoreText
 
-// Trace each Alex Brush outline with a separate pen path in 100-point font coordinates.
+// Trace each Satisfy outline with a separate pen path in 100-point font coordinates.
 struct WelcomeLettering: View {
     let writing: Bool
 
@@ -29,15 +29,14 @@ struct WelcomeLettering: View {
                 .mask {
                     ZStack(alignment: .topLeading) {
                         ForEach(letters.indices, id: \.self) { i in
-                            let offset = letters.prefix(i).reduce(CGFloat(4)) { $0 + $1.advance }
+                            let offset = letters.prefix(i).reduce(CGFloat(7)) { $0 + $1.advance }
                             let transform = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offset * scale, ty: 0)
                             letters[i].outline.applying(transform)
                                 .fill(.white)
-                                .overlay { letters[i].outline.applying(transform).stroke(.white, lineWidth: 0.8 * scale) }
                                 .mask {
                                     letters[i].pen.applying(transform)
                                         .trim(from: 0, to: writing ? 1 : 0)
-                                        .stroke(style: StrokeStyle(lineWidth: 15 * scale, lineCap: .round, lineJoin: .round))
+                                        .stroke(style: StrokeStyle(lineWidth: 17 * scale, lineCap: .round, lineJoin: .round))
                                         .animation(.easeInOut(duration: 0.19).delay(delay + Double(i) * 0.122), value: writing)
                                 }
                         }
@@ -46,18 +45,18 @@ struct WelcomeLettering: View {
             let w = proxy.size.width
             let h = proxy.size.height
             if delay == 0 {
-                sparkle(16, 0xFFAE16, delay + 0.11).position(x: w * 0.29, y: h * 0.19)
-                sparkle(10, 0xB042DB, delay + 0.49).position(x: w * 0.33, y: h * 0.83)
+                sparkle(16, 0xFFAE16, delay + 0.11).position(x: w * 0.21, y: h * 0.12)
+                sparkle(10, 0xB042DB, delay + 0.49).position(x: w * 0.28, y: h * 0.78)
                 sparkle(18, 0xFFAC12, delay + 0.91).position(x: w * 0.73, y: h * 0.12)
                 sparkle(8, 0x08AF92, delay + 1.03).position(x: w * 0.77, y: 0)
             } else {
-                sparkle(12, 0x19A6CF, delay + 0.15).position(x: w * 0.07, y: h * 0.91)
-                sparkle(14, 0xFFAA11, delay + 0.57).position(x: w * 0.47, y: h * 0.16)
+                sparkle(12, 0x19A6CF, delay + 0.15).position(x: w * 0.21, y: h * 0.9)
+                sparkle(14, 0xFFAA11, delay + 0.57).position(x: w * 0.36, y: h * 0.14)
                 sparkle(17, 0xEF4179, delay + 1.22).position(x: w * 0.97, y: h * 0.18)
                 sparkle(9, 0xFFA216, delay + 1.31).position(x: w * 0.93, y: h * 0.06)
             }
         }
-        .aspectRatio(width / 94, contentMode: .fit)
+        .aspectRatio(width / (delay == 0 ? 128 : 100), contentMode: .fit)
     }
 
     private func sparkle(_ size: CGFloat, _ tint: UInt32, _ delay: Double) -> some View {
@@ -96,14 +95,14 @@ struct WelcomeLettering: View {
         }
     }()
 
-    private static let brush = CTFontCreateWithName("AlexBrush-Regular" as CFString, 100, nil)
+    private static let brush = CTFontCreateWithName("Satisfy-Regular" as CFString, 100, nil)
 
     private static func glyph(_ letter: Character) -> (advance: CGFloat, outline: Path, pen: Path)? {
         var code = String(letter).utf16.first!
         var id: CGGlyph = 0
         guard CTFontGetGlyphsForCharacters(brush, &code, &id, 1) else { return nil }
         let advance = CTFontGetAdvancesForGlyphs(brush, .horizontal, &id, nil, 1)
-        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 70)
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 77)
         let outline = CTFontCreatePathForGlyph(brush, id, &flip).map { Path($0) } ?? Path()
         var pen = Path()
         func stroke(_ points: (CGFloat, CGFloat)...) {
@@ -114,28 +113,27 @@ struct WelcomeLettering: View {
         }
         switch letter {
         case "E":
-            stroke((67, 17), (75, 14), (75, 6), (63, 3), (42, 9), (33, 22), (39, 33), (54, 35),
-                   (59, 31), (50, 28), (30, 33), (9, 47), (3, 64), (12, 74), (35, 76), (55, 69),
-                   (65, 55), (63, 44), (55, 42), (41, 48), (34, 59), (39, 65))
+            stroke((38, 30), (47, 23), (49, 11), (43, 5), (31, 6), (18, 15), (12, 31),
+                   (16, 43), (29, 51), (33, 49), (19, 49), (5, 58), (1, 73), (5, 87),
+                   (17, 93), (31, 89), (44, 68))
         case "W":
-            stroke((31, 46), (18, 55), (5, 53), (6, 40), (20, 24), (43, 10), (60, 9), (59, 20),
-                   (22, 80), (56, 42), (84, 21), (67, 50), (62, 68), (68, 76), (88, 71),
-                   (106, 55), (116, 34), (117, 19), (111, 13), (124, 16))
+            stroke((24, 6), (12, 38), (6, 68), (9, 88), (16, 93), (27, 80), (41, 45),
+                   (49, 10), (42, 27), (38, 67), (41, 87), (48, 92), (60, 79), (73, 46), (76, 21), (74, 3))
         case "a":
-            stroke((33, 41), (26, 37), (10, 47), (1, 63), (6, 70), (17, 64), (35, 42))
-            stroke((35, 42), (24, 61), (26, 69), (35, 66), (47, 51))
+            stroke((24, 46), (25, 39), (18, 40), (7, 52), (2, 72), (8, 76), (21, 67), (29, 47))
+            stroke((29, 47), (24, 70), (29, 76), (38, 72), (50, 55))
         case "t":
-            stroke((22, 30), (5, 54), (1, 66), (8, 70), (23, 64), (34, 53))
-            stroke((4, 40), (40, 38))
+            stroke((20, 8), (6, 57), (8, 72), (15, 77), (28, 68), (37, 53))
+            stroke((-6, 25), (16, 24), (41, 26))
         case "f":
-            stroke((39, 22), (33, 19), (25, 25), (4, 68), (-9, 87), (-20, 90), (-24, 82))
-            stroke((5, 40), (38, 38))
-        case "r": stroke((0, 58), (13, 42), (19, 31), (16, 40), (21, 44), (28, 41), (15, 60), (17, 69), (28, 68), (43, 54))
-        case "e": stroke((1, 56), (14, 54), (25, 44), (23, 39), (14, 42), (0, 58), (-1, 67), (9, 70), (31, 51))
-        case "s": stroke((-2, 59), (29, 31), (21, 57), (17, 66), (7, 69), (2, 59), (9, 66), (29, 64), (41, 53))
-        case "h": stroke((27, 21), (-4, 69), (8, 54), (31, 40), (20, 61), (22, 69), (30, 67), (41, 55))
-        case "l": stroke((28, 22), (4, 54), (2, 67), (10, 69), (27, 55))
-        case ".": stroke((12, 66), (13, 69))
+            stroke((18, 7), (17, 21), (2, 74), (-6, 115), (-3, 121), (10, 115), (20, 99),
+                   (20, 85), (11, 72), (4, 62), (10, 55), (26, 50), (42, 49))
+        case "r": stroke((-6, 76), (14, 39), (15, 34), (10, 42), (15, 48), (23, 47), (26, 53), (17, 72), (24, 78), (36, 70), (47, 55))
+        case "e": stroke((4, 62), (19, 53), (25, 43), (21, 39), (10, 45), (2, 63), (8, 76), (19, 76), (31, 68), (43, 55))
+        case "s": stroke((2, 60), (18, 34), (13, 40), (24, 65), (21, 73), (12, 78), (5, 69))
+        case "h": stroke((18, 8), (14, 28), (3, 75), (9, 52), (22, 41), (31, 42), (31, 52), (26, 70), (29, 76), (38, 72), (52, 57))
+        case "l": stroke((18, 8), (17, 19), (2, 76))
+        case ".": stroke((1, 75), (8, 73))
         default: break
         }
         return (CGFloat(advance), outline, pen)

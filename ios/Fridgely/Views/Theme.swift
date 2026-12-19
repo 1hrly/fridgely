@@ -7,7 +7,6 @@ extension Color {
 }
 
 enum FridgeType {
-    static let brush = Font.custom("AlexBrush-Regular", size: 34, relativeTo: .title2).weight(.medium)
     static let hero = medium(44, relativeTo: .largeTitle)
     static let title = medium(KitToken.headingXL, relativeTo: .title)
     static let heading = medium(KitToken.headingMD, relativeTo: .title2)
