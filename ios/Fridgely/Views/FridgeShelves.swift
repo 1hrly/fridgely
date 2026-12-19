@@ -15,15 +15,15 @@ struct ShelfPreview: View {
                     FridgeShelves(profile: profile)
                 } label: {
                     HStack {
-                        Text("My shelves").cardCaption()
+                        Text("My shelves").fridgeHeading(FridgeType.heading)
                         FridgeIcon(.kitChevronRight, size: 15)
-                    }.frame(minHeight: 44)
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .accessibilityIdentifier("openShelves")
                 Button(action: pulse) {
                     Label("Fridge Pulse", fridgeIcon: .kitCheckCircle)
                 }
-                .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
+                .buttonStyle(KitButtonStyle(variant: .ghost, tone: .discovery))
                 .accessibilityIdentifier("fridgePulse")
             }
             ScrollView(.horizontal) {
@@ -66,7 +66,7 @@ private extension View {
     }
 }
 
-private struct ShelfArt: View {
+struct ShelfArt: View {
     let item: FridgeItem
     let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -57,7 +57,7 @@ struct MascotBounds: PreferenceKey {
 
 struct DaylightScene: View {
     enum Framing {
-        case welcome, onboarding, header, list
+        case welcome, onboarding, fridge, header, list
 
         var hasTextOverSky: Bool { self == .header || self == .list }
 
@@ -65,7 +65,7 @@ struct DaylightScene: View {
         var horizon: CGFloat {
             switch self {
             case .welcome: 0.43
-            case .onboarding: 0.34
+            case .onboarding, .fridge: 0.34
             case .header: 0.26
             case .list: 0.65
             }
@@ -101,11 +101,13 @@ struct DaylightScene: View {
     private func landscape(_ hour: Int) -> some View {
         let light = Daylight(hour: hour)
         let horizon = framing.horizon
+        let fridge = framing == .fridge
+        let canvas = fridge ? Palette.cream : Palette.canvas
         return ZStack {
             LinearGradient(
                 colors: (16...18).contains(hour)
                     ? [light.sky, Color(hex: 0xFF8899), light.horizon, Color(hex: 0xFFE49A)]
-                    : [light.sky, light.horizon],
+                    : [light.sky, fridge ? (light.night ? Palette.roseMist : Palette.cream) : light.horizon],
                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: horizon + 0.06)
             )
             skyDetails(light)
@@ -123,17 +125,17 @@ struct DaylightScene: View {
                     GeometryReader { bounds in
                         let height = max(1, bounds.size.height)
                         Hills(horizon: (ground - side * 0.16) / height)
-                            .fill(light.ridge)
+                            .fill(fridge ? Palette.coral : light.ridge)
                         Group {
                             if framing == .welcome {
                                 SkateHill(ground: ground, side: side).fill(light.hill)
                             } else {
-                                Meadow(ground: ground, side: side).fill(light.hill)
+                                Meadow(ground: ground, side: side).fill(fridge ? Palette.apricot : light.hill)
                             }
                         }
                         .offset(y: intro >= 2 ? 0 : 48)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.53).delay(0.09), value: intro >= 2)
-                        LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
+                        LinearGradient(colors: [.clear, canvas.opacity(fridge ? 1 : 0.96)],
                                        startPoint: UnitPoint(x: 0.5, y: ground / height),
                                        endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
                     }
@@ -150,14 +152,14 @@ struct DaylightScene: View {
             .opacity(intro >= 2 ? 1 : 0)
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
-                .init(color: Palette.canvas.opacity(0.62), location: 0),
-                .init(color: Palette.canvas.opacity(0), location: 0.16),
-                .init(color: Palette.canvas.opacity(0), location: mascot == nil ? horizon - 0.01 : 0.16),
-                .init(color: Palette.canvas.opacity(mascot == nil ? 0.97 : 0), location: horizon + 0.12),
-                .init(color: Palette.canvas.opacity(mascot == nil ? 0.84 : 0), location: 1)
+                .init(color: canvas.opacity(fridge ? 0.86 : 0.62), location: 0),
+                .init(color: canvas.opacity(0), location: 0.16),
+                .init(color: canvas.opacity(0), location: mascot == nil ? horizon - 0.01 : 0.16),
+                .init(color: canvas.opacity(mascot == nil ? 0.97 : 0), location: horizon + 0.12),
+                .init(color: canvas.opacity(mascot == nil ? 0.84 : 0), location: 1)
             ], startPoint: .top, endPoint: .bottom)
             if framing.hasTextOverSky {
-                Palette.canvas.opacity(light.night ? 0.64 : 0.46)
+                canvas.opacity(light.night ? 0.64 : 0.46)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: hour)
