@@ -52,7 +52,7 @@ struct ProfileView: View {
                     LabeledContent("Member since", value: profile.createdAt.formatted(date: .abbreviated, time: .omitted))
                     #if IPHONE_PREVIEW
                     if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
-                        LabeledContent("Tester preview", value: "Build \(build)")
+                        LabeledContent("Offline preview", value: "Build \(build)")
                     }
                     #endif
                 }
@@ -82,9 +82,6 @@ struct ProfileView: View {
                     if profile.aiConsentVersion == AIConsent.version {
                         Button("Turn off AI processing") {
                             profile.aiConsentVersion = 0
-                            #if IPHONE_PREVIEW
-                            Account.disconnect()
-                            #endif
                             do { try modelContext.save() }
                             catch { saveFailed = true }
                         }

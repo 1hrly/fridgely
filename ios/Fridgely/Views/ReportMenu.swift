@@ -28,6 +28,7 @@ struct ReportMenu: View {
     }
 
     var body: some View {
+        #if !IPHONE_PREVIEW
         Menu {
             Button(label, role: .destructive) { confirming = true }
             Link("Contact Support", destination: FridgelyLinks.support)
@@ -49,6 +50,7 @@ struct ReportMenu: View {
         .alert("Content report", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(result ?? "") }
+        #endif
     }
 
     private func send() async {

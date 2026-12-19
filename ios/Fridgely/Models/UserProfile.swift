@@ -68,7 +68,7 @@ final class UserProfile {
 
 // A different provider or a material change to the data shared requires a new opt-in.
 nonisolated struct AIConsent: Sendable {
-    static let version = 3
+    static let version = 2
 
     @MainActor init(_ profile: UserProfile) throws {
         guard profile.aiConsentVersion == Self.version else { throw APIError.permissionRequired }

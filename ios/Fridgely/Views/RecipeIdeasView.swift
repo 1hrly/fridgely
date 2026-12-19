@@ -20,7 +20,11 @@ struct RecipeIdeasView: View {
 
     var body: some View {
         if options.isEmpty {
+            #if IPHONE_PREVIEW
+            KitEmptyMessage(title: "No offline match", detail: "Try eggs with a stovetop, or fresh fruit with yogurt.", mascot: .fridgeDeck)
+            #else
             KitEmptyMessage(title: "No more matches", detail: "Try a different craving or add a few more groceries.", mascot: .fridgeDeck)
+            #endif
         }
         if recovery { Label("Protein picks first after today's workout", fridgeIcon: .kitSparkles) }
         if let weather {
@@ -64,6 +68,7 @@ struct RecipeIdeasView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+                #if !IPHONE_PREVIEW
                 let alternatives = substitutes(for: ingredient.name, in: option)
                 if !alternatives.isEmpty {
                     Menu {
@@ -75,6 +80,7 @@ struct RecipeIdeasView: View {
                             .font(FridgeType.detail)
                     }
                 }
+                #endif
             }
             if let pantry = option.recipe.pantry, !pantry.isEmpty {
                 Text("From the pantry: \(pantry.joined(separator: ", "))").font(FridgeType.detail)

@@ -8,9 +8,6 @@ import SwiftUI
     static func disconnect() {
         guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
         KeychainStore.set(nil, for: APIClient.assistantKey)
-        #if IPHONE_PREVIEW
-        KeychainStore.set(nil, for: APIClient.pairingKey)
-        #endif
         KeychainStore.set(nil, for: APIClient.tokenKey)
         Household.shared.disconnect()
     }
@@ -44,10 +41,7 @@ struct AccountView: View {
                     KitLoading(label: "Syncing groceries")
                 } else if connected {
                     Button("Stop syncing") {
-                        #if IPHONE_PREVIEW
-        KeychainStore.set(nil, for: APIClient.pairingKey)
-        #endif
-        KeychainStore.set(nil, for: APIClient.tokenKey)
+                        KeychainStore.set(nil, for: APIClient.tokenKey)
                         connected = InventorySync.isConnected
                     }
                     Text("Stopping sync keeps the cloud copy. Use Delete Account to remove it.").font(FridgeType.detail)
