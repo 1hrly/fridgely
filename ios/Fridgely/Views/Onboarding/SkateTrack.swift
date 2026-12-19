@@ -28,7 +28,22 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     private var stage = 0
     private var distance: CGFloat = 0
     private var clock: CADisplayLink?
-    private var glide: (from: CGFloat, to: CGFloat, start: Double, duration: Double)?
+    private enum Motion {
+        case arrival
+        case ride
+        case settle
+        case lap
+    }
+    private struct Glide {
+        let kind: Motion
+        let from: CGFloat
+        let to: CGFloat
+        let velocity: CGFloat
+        let start: Double
+        let duration: Double
+    }
+    private var glide: Glide?
+    private var committed = false
     private var lastWind = 0.0
     private var intensity: Float = 0
     var flip: (() -> Void)?
@@ -36,6 +51,10 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     // Place the leading wheel near the edge. Banking carries the torso farther
     // out so about half the mascot disappears beyond either side of the phone.
     private var limit: CGFloat { max(0, bounds.midX - side * 0.205) }
+
+    // Complete the turn out of sight, leaving room for the tail of the board.
+    private var seam: CGFloat { bounds.midX + side * 0.45 }
+    private var threshold: CGFloat { max(limit + 1, bounds.midX * 0.84) }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -70,7 +89,7 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityLabel = "Make the skater flip"
-        accessibilityHint = "Drag left or right to ride along the hill."
+        accessibilityHint = "Drag to ride the hill. Swipe quickly to loop around."
         accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: "Ride left") { [weak self] _ in self?.coast(to: -1); return true },
             UIAccessibilityCustomAction(name: "Ride right") { [weak self] _ in self?.coast(to: 1); return true }
@@ -95,7 +114,7 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
             layoutIfNeeded()
             distance = -(bounds.width / 2 + side)
             place(distance)
-            animate(to: 0, duration: 1.08)
+            animate(.arrival, to: 0, duration: 1.08)
         } else if stage >= 4 && previous < 3 {
             place(0)
         }
@@ -150,29 +169,59 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     @objc private func tapped() { flip?() }
 
     @objc private func drag(_ pan: UIPanGestureRecognizer) {
+        let velocity = pan.velocity(in: self).x
         switch pan.state {
         case .began:
+            committed = false
             glide = nil
             fallthrough
-        case .changed:
-            // Consume each delta even at a stop so reversing never has a dead zone.
+        case .changed, .ended:
+            guard !committed else { return }
             let delta = pan.translation(in: self).x
-            move(to: distance + delta, speed: pan.velocity(in: self).x)
             pan.setTranslation(.zero, in: self)
-        default:
-            animate(to: 0, duration: 0.52)
+            dragBy(delta, velocity: velocity)
+            if pan.state == .ended && !committed { release(velocity) }
+        case .cancelled, .failed:
+            if !committed { release(0) }
+        default: break
         }
     }
 
-    private func move(to x: CGFloat, speed: CGFloat) {
-        let next = min(limit, max(-limit, x))
+    private func dragBy(_ delta: CGFloat, velocity: CGFloat) {
+        move(to: distance + delta, speed: velocity)
+        if abs(distance) >= threshold && distance * delta > 0 {
+            committed = true
+            lap(direction: distance.sign == .minus ? -1 : 1, velocity: velocity)
+        }
+    }
+
+    private func release(_ velocity: CGFloat) {
+        // Project a short coast. A flick near the bottom needs less speed
+        // to clear the edge than the same flick from the top of the hill.
+        let projected = distance + velocity * 0.14
+        if abs(projected) >= threshold && projected * velocity > 0 {
+            lap(direction: projected < 0 ? -1 : 1, velocity: velocity)
+        } else {
+            animate(.settle, to: 0, velocity: velocity, duration: 1.05)
+        }
+    }
+
+    private func lap(direction: CGFloat, velocity: CGFloat) {
+        let target = direction * 2 * seam
+        let speed = min(abs(velocity), bounds.width * 5)
+        let duration = min(1.04, max(0.54, abs(target - distance) / (bounds.width * 1.18 + speed * 0.4)))
+        animate(.lap, to: target, velocity: direction * speed, duration: duration)
+    }
+
+    private func move(to next: CGFloat, speed: CGFloat) {
         guard next != distance else { return }
         lastWind = CACurrentMediaTime()
-        intensity = Float(min(0.85, abs(speed) / 460))
+        let visibility = min(1, max(0, (seam - abs(next)) / (side * 0.28)))
+        intensity = Float(min(0.85, abs(speed) / 460) * visibility)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         wind.opacity = intensity
-        let direction: CGFloat = next > distance ? -1 : 1
+        let direction: CGFloat = speed > 0 ? -1 : 1
         let shift = (abs(next).truncatingRemainder(dividingBy: 36) - 18) * 0.6
         wind.setAffineTransform(CGAffineTransform(scaleX: direction, y: 1).translatedBy(x: shift, y: 0))
         CATransaction.commit()
@@ -207,11 +256,12 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func coast(to direction: CGFloat) {
-        animate(to: direction * limit, duration: 0.42)
+        animate(.ride, to: direction * limit, duration: 0.42)
     }
 
-    private func animate(to target: CGFloat, duration: Double) {
-        glide = (distance, target, CACurrentMediaTime(), duration)
+    private func animate(_ kind: Motion, to target: CGFloat, velocity: CGFloat = 0, duration: Double) {
+        glide = Glide(kind: kind, from: distance, to: target, velocity: velocity,
+                      start: CACurrentMediaTime(), duration: duration)
         startClock()
     }
 
@@ -239,14 +289,33 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
         }
         #endif
         if let motion = glide {
-            let t = min(1, max(0, (now - motion.start) / motion.duration))
-            let progress = motion.duration > 1 ? 1 - pow(1-t, 4) : t*t*(3-2*t)
-            let x = motion.from + (motion.to - motion.from) * progress
-            if motion.duration > 1 { place(x) }
-            else { move(to: x, speed: (x - distance) / max(0.001, now - link.timestamp)) }
+            let elapsed = max(0, now - motion.start)
+            let t = min(1, elapsed / motion.duration)
+            switch motion.kind {
+            case .arrival:
+                place(motion.from * pow(1-t, 4))
+            case .settle:
+                // A critically damped spring preserves the incoming velocity.
+                // It rolls on briefly, then brakes smoothly as it reaches home.
+                let rate = 9.0
+                let c = motion.velocity + rate * motion.from
+                let decay = exp(-rate * elapsed)
+                let x = (motion.from + c * elapsed) * decay
+                move(to: t == 1 ? 0 : x, speed: (motion.velocity - rate * elapsed * c) * decay)
+            case .ride, .lap:
+                // Hermite interpolation starts at release speed, accelerates
+                // downhill and finishes with zero velocity at the next crest.
+                let span = motion.to - motion.from
+                let tangent = min(2.4, max(0, motion.velocity * motion.duration / span))
+                let progress = t*t*(3-2*t) + tangent*t*(1-t)*(1-t)
+                let speed = span * (6*t*(1-t) + tangent*(1-t)*(1-3*t)) / motion.duration
+                var x = motion.from + span * progress
+                if motion.kind == .lap && abs(x) >= abs(motion.to) / 2 { x -= motion.to }
+                move(to: x, speed: speed)
+            }
             if t >= 1 {
                 glide = nil
-                if motion.to != 0 { animate(to: 0, duration: 0.52) }
+                if motion.kind == .ride { release(0) }
             }
         }
         let fade = min(1, max(0, (now - lastWind - 0.05) / 0.15))
@@ -276,7 +345,15 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
                 let rows = samples.map { "\($0.0),\($0.1)" }.joined(separator: "\n")
                 try? rows.write(to: folder.appending(path: "Skate.csv"), atomically: true, encoding: .utf8)
             }
-            animate(to: 0, duration: 0.52)
+            release(0)
+        case "Flick":
+            move(to: bounds.width * 0.15, speed: 1100)
+            release(bounds.width * 2.8)
+        case "LongDrag":
+            dragBy(-threshold - 2, velocity: -240)
+        case "Gentle":
+            move(to: 50, speed: 490)
+            release(490)
         default: break
         }
     }
