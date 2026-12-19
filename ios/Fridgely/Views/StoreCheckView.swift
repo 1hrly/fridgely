@@ -130,7 +130,7 @@ struct StoreCheckView: View {
         let matches = items.filter { StoreCheck.matches(product, name: $0.name) }
         let name = String(product.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let listed = profile.memory.groceries.contains { $0.id == name.foodKey }
-        let dinners = StoreCheck.unlocks(name, stock: items.filter(\.available).map(\.food), kitchen: kitchen, memory: profile.memory)
+        let dinners = StoreCheck.unlocks(name, stock: items.filter { $0.available }.map(\.food), kitchen: kitchen, memory: profile.memory)
         return VStack(alignment: .leading, spacing: 12) {
             if !kitchen.permits(name) {
                 Label("Check your exclusions and the product label.", fridgeIcon: .iconAlert).foregroundStyle(Palette.cherry)

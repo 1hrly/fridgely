@@ -40,7 +40,7 @@ struct KitchenDashboard: View {
                 }
             }.card(fill: Palette.butter)
         }
-        if items.contains(where: \.available) {
+        if items.contains(where: { $0.available }) {
             VStack(alignment: .leading, spacing: 10) {
                 ViewThatFits(in: .horizontal) {
                     HStack { energyPicker }

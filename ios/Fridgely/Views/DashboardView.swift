@@ -272,7 +272,7 @@ struct DashboardView: View {
                 }
                 .accessibilityIdentifier("askFridgely")
                 #endif
-                if items.contains(where: \.available) {
+                if items.contains(where: { $0.available }) {
                     Button { remix(nil) } label: {
                         Label("Dinner Deck", fridgeIcon: .iconRecipes, size: 26)
                             .frame(maxWidth: .infinity, minHeight: 50)

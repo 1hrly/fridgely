@@ -30,12 +30,12 @@ final class FridgeItem {
     }
 
     var reserved: Bool { (reservedUntil ?? .distantPast) > .now }
-    var claimedBy: String? {
+    @MainActor var claimedBy: String? {
         let shared = Household.shared.state
         guard let claim = shared.claim(for: name) else { return nil }
         return claim.author == shared.me?.id ? "you" : shared.author(of: claim)
     }
-    var available: Bool { frozenAt == nil && !reserved && claimedBy == nil && freshness != .expired }
+    @MainActor var available: Bool { frozenAt == nil && !reserved && claimedBy == nil && freshness != .expired }
 
     func move(frozen: Bool) {
         guard frozen != (frozenAt != nil), !frozen || freshness != .expired else { return }

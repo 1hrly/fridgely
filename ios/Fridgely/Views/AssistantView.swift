@@ -444,7 +444,7 @@ struct AssistantView: View {
         isWorking = true
         errorMessage = nil
         defer { isWorking = false }
-        let original = items.filter(\.available).map(AssistantUpdate.Snapshot.init)
+        let original = items.filter { $0.available }.map(AssistantUpdate.Snapshot.init)
         do {
             guard let estimate = try await APIClient.shared.estimatePlate(photo: data, inventory: original.map(\.food), consent: AIConsent(profile)) else {
                 errorMessage = "No meal detected. Try a clearer view of your plate."
