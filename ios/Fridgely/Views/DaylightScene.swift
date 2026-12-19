@@ -91,7 +91,7 @@ struct DaylightScene: View {
     private func landscape(_ hour: Int) -> some View {
         let light = Daylight(hour: hour)
         let horizon = framing.horizon
-        ZStack {
+        return ZStack {
             LinearGradient(
                 colors: (16...18).contains(hour)
                     ? [light.sky, Color(hex: 0xFF8899), light.horizon, Color(hex: 0xFFE49A)]
