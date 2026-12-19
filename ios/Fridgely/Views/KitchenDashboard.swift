@@ -12,7 +12,7 @@ struct KitchenDashboard: View {
         let snapshot = KitchenStore.shared.snapshot
         let insights = KitchenInsights(kitchen: kitchen, memory: profile.memory, stock: items.map(\.food), rates: snapshot.rates)
         if let trip = kitchen.trip, trip.end > .now {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 NavigationLink {
                     KitchenSettingsView(profile: profile)
                 } label: {
@@ -63,10 +63,10 @@ struct KitchenDashboard: View {
         NavigationLink {
             GroceryListView(profile: profile)
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: DS.itemSpacing) {
                 if !items.isEmpty {
                     VStack(spacing: 0) {
-                        Text("\(insights.score)").fridgeHeading(FridgeType.title, color: Palette.blue)
+                        Text("\(insights.score)").liveValue().frame(minWidth: DS.amountWidth).fridgeHeading(FridgeType.title, color: Palette.blue)
                         Text("of 100").font(FridgeType.caption)
                     }
                     .accessibilityElement(children: .combine)
@@ -131,7 +131,7 @@ private struct KitchenTotals: View {
             let protein = snapshot.today.protein
             let calories = snapshot.today.calories
             Text("Today: \(Int(calories.rounded())) kcal, \(Int(protein.rounded())) g protein")
-                .font(FridgeType.label).contentTransition(.numericText())
+                .font(FridgeType.label).liveValue()
             if let goal = kitchen.dailyProtein, goal > 0 {
                 HStack {
                     KitCircularProgress(value: protein, total: goal).accessibilityLabel("Daily protein")
@@ -144,13 +144,13 @@ private struct KitchenTotals: View {
                     Text("\(Int(calories.rounded())) of \(goal.formatted()) kcal").font(FridgeType.detail)
                 }
             }
-            Text("\(Int(snapshot.pool.protein.rounded())) g protein available")
+            Text("\(Int(snapshot.pool.protein.rounded())) g protein available").liveValue()
             if let days = snapshot.proteinDays {
                 Text("About \(days.formatted(.number.precision(.fractionLength(1)))) days at your target")
             }
             if snapshot.rescued > 0 || snapshot.wasted > 0 {
                 Text("Rescued \(snapshot.rescued.formatted(.currency(code: "USD"))) / wasted \(snapshot.wasted.formatted(.currency(code: "USD")))")
-                    .contentTransition(.numericText()).animation(.snappy, value: snapshot.rescued)
+                    .liveValue().animation(.snappy, value: snapshot.rescued)
             }
             if snapshot.urgentRescued > 0 {
                 Text("Of that, \(snapshot.urgentRescued.formatted(.currency(code: "USD"))) was used in the final 36 hours.")
@@ -267,7 +267,7 @@ struct GroceryListView: View {
     }
 
     private func row(_ item: KitchenInsights.Suggestion, icon: ImageResource) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.itemSpacing) {
             FridgeIcon(icon, size: 26)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.name).font(FridgeType.label)

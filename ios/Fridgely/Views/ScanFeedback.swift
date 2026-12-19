@@ -55,12 +55,12 @@ struct ScanFeedback: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: DS.sectionSpacing) {
                 Image(uiImage: image)
                     .resizable().scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: 230)
                     .padding(8)
-                    .background(Palette.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: 24))
+                    .background(Palette.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: DS.cardRadius))
                     .accessibilityLabel("Selected photo")
                 FridgeMark(image: stage.mascot, looping: stage == .scanning)
                     .frame(height: 158)
@@ -74,14 +74,14 @@ struct ScanFeedback: View {
                     Text(stage.detail).font(FridgeType.body).foregroundStyle(Palette.ink)
                 }
                 .multilineTextAlignment(.center)
-                .padding(18).frame(maxWidth: .infinity)
-                .background(stage.tone.soft, in: RoundedRectangle(cornerRadius: 22))
+                .padding(DS.cardPadding).frame(maxWidth: .infinity, minHeight: DS.gridCardHeight)
+                .background(stage.tone.soft, in: RoundedRectangle(cornerRadius: DS.cardRadius))
                 .accessibilityElement(children: .combine)
                 .accessibilityFocused($focused)
                 .id(stage.title)
                 .transition(reduceMotion ? .identity : .opacity)
             }
-            .padding(20)
+            .padding(DS.screenPadding)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if stage != .scanning {
@@ -95,7 +95,7 @@ struct ScanFeedback: View {
                         Label("Try another photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
                     }.buttonStyle(KitButtonStyle(variant: stage.canReview ? .ghost : .primary))
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12).background(.regularMaterial)
+                .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
             }
         }
         .onChange(of: stage, initial: true) { focused = true }

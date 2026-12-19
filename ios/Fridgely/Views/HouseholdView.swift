@@ -36,7 +36,7 @@ struct HouseholdView: View {
                             else { sharing.message = "Sign-in didn't finish."; return }
                             Task { await sharing.signIn(token, acceptedTerms: acceptedTerms) }
                         }
-                        .signInWithAppleButtonStyle(.black).frame(height: 50)
+                        .signInWithAppleButtonStyle(.black).frame(height: DS.ctaHeight)
                         .disabled(!acceptedTerms)
                     }
                 }
@@ -47,7 +47,7 @@ struct HouseholdView: View {
         .safeAreaInset(edge: .bottom) {
             if sharing.busy {
                 KitLoading(label: "Updating shared kitchen")
-                    .padding(16).softSurface().padding(.bottom, 12)
+                    .padding(DS.cardPadding).softSurface().padding(.bottom, 12)
             }
         }
         .refreshable { sharing.message = ""; await sharing.refresh() }

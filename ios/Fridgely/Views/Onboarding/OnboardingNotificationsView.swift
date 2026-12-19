@@ -10,7 +10,7 @@ struct OnboardingNotificationsView: View {
         ) {
             GroceryArt(mascot: .fridgeBell)
         } accessory: {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
                     Label("Fridgely", fridgeIcon: .kitBell, size: 24)
                         .font(FridgeType.label)
@@ -21,13 +21,13 @@ struct OnboardingNotificationsView: View {
                 }
                 Text("Your spinach expires tomorrow. Do you still have it?")
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { actions }
+                    HStack(spacing: DS.itemSpacing) { actions }
                     VStack(alignment: .leading) { actions }
                 }
                 .font(FridgeType.medium(14, relativeTo: .subheadline))
                 .foregroundStyle(Color.accentColor)
             }
-            .padding(20)
+            .padding(DS.screenPadding)
             .softSurface()
             .accessibilityElement(children: .combine)
             .accessibilityHint("Example notification")

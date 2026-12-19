@@ -33,7 +33,7 @@ struct AIConsentView: View {
                 if failed { KitAlert(message: "Couldn't save your choice. Please try again.") }
             }
             .font(FridgeType.detail)
-            .padding(20)
+            .padding(DS.screenPadding)
         }
         .fridgeActionBar {
             Button {

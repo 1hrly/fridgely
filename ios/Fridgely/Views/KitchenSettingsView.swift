@@ -34,7 +34,7 @@ struct FoodListField: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(FridgeType.label)
             if values.count > (draftIndex == nil ? 0 : 1) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6)], spacing: 6) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: DS.itemSpacing)], spacing: DS.itemSpacing) {
                     ForEach(values.indices, id: \.self) { index in
                         if index != draftIndex {
                             let tag = values[index]
@@ -43,11 +43,12 @@ struct FoodListField: View {
                                 values.remove(at: index)
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text(tag).fixedSize(horizontal: false, vertical: true)
+                                    Text(tag).lineLimit(1)
                                     Spacer(minLength: 0)
                                     FridgeIcon(.kitX, size: 16)
                                 }
-                                .frame(minHeight: 40).kitBadge(.discovery)
+                                .frame(height: DS.chipHeight - DS.small).kitBadge(.discovery)
+                                .frame(minHeight: KitToken.control).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Remove \(tag)")

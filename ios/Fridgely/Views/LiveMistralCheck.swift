@@ -15,7 +15,7 @@ struct LiveMistralCheck: View {
     private let api = APIClient.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Text("Wherearound AI live check").font(.title.bold())
             Text("Sample data only").foregroundStyle(.secondary)
             ForEach(lines.indices, id: \.self) { i in
@@ -28,7 +28,7 @@ struct LiveMistralCheck: View {
                     chatsPassed = passed
                 })
             } else if let sample {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                     ChatTranscript(profile: sample, history: turns,
                                    pending: turns.isEmpty ? "How many eggs are in my fridge? Give the number in digits." : nil, latestResult: nil, animatedTurn: 0) {}
                 }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.surface)

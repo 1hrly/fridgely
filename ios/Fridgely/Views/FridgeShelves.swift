@@ -31,9 +31,9 @@ struct ShelfPreview: View {
                     ForEach(items.prefix(5)) { item in
                         Button { inspect(item) } label: {
                             VStack(spacing: 4) {
-                                ShelfArt(item: item, size: 46)
+                                ShelfArt(item: item, size: DS.rowHeight)
                                 Text(item.name).font(FridgeType.caption)
-                                    .lineLimit(2).multilineTextAlignment(.center)
+                                    .gridTitle().multilineTextAlignment(.center)
                             }
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 let count = CGFloat(min(5, max(1, items.count)))
@@ -54,12 +54,10 @@ struct ShelfPreview: View {
 
 private extension View {
     func shelfSurface() -> some View {
-        padding(.horizontal, 10)
-            .padding(.top, 12)
-            .padding(.bottom, 16)
+        padding(DS.cardPadding)
             .frame(maxWidth: .infinity)
             .background(LinearGradient(colors: [Palette.sky, .white, Palette.sky.opacity(0.7)],
-                                       startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 20))
+                                       startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: DS.cardRadius))
             .overlay(alignment: .bottom) {
                 Capsule().fill(LinearGradient(colors: [.white, Color(hex: 0x97C5ED), Color(hex: 0xC2DCF6)],
                                              startPoint: .top, endPoint: .bottom))
@@ -116,7 +114,7 @@ struct FridgeShelves: View {
         let chilled = items.filter { $0.batch.zone == .fridge }
         let pantry = items.filter { $0.batch.zone == .pantry }
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 Text("Tap to check an amount or swipe left to use one. Drag foods together to cook, or onto the freezer to move them.")
                     .font(FridgeType.detail).foregroundStyle(Palette.muted)
                 if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
@@ -127,7 +125,7 @@ struct FridgeShelves: View {
                 if !pantry.isEmpty { shelf("Pantry", pantry, frozen: false) }
                 Text("Freezing pauses check-ins, not the printed date. Check storage instructions before freezing or thawing.")
                     .font(FridgeType.caption).foregroundStyle(Palette.muted)
-            }.padding(18)
+            }.padding(DS.cardPadding)
         }
         .fridgeBackground()
         .fridgeNavigationTitle(Text("My shelves"))
@@ -152,7 +150,7 @@ struct FridgeShelves: View {
         }
         .sheet(item: $inspecting) { item in
             ShelfInspector(item: item, profile: profile) { lastChange = $0 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.height(DS.inspectorHeight)])
         }
         .sheet(isPresented: $cooking) {
             AssistantView(profile: profile, mode: .recipes, requiredIDs: selection)
@@ -163,7 +161,7 @@ struct FridgeShelves: View {
     }
 
     private func shelf(_ title: String, _ entries: [FridgeItem], frozen: Bool) -> some View {
-        let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: max(100, tileWidth)), spacing: 12)
+        let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: max(100, tileWidth)), spacing: DS.itemSpacing)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title).fridgeHeading(FridgeType.heading, color: Palette.blue)
@@ -175,7 +173,7 @@ struct FridgeShelves: View {
                     .font(FridgeType.detail).foregroundStyle(Palette.blue).shelfSurface()
             }
             if !entries.isEmpty {
-                LazyVGrid(columns: [column], spacing: 16) {
+                LazyVGrid(columns: [column], spacing: DS.itemSpacing) {
                     ForEach(entries) { item in tile(item, frozen: frozen) }
                 }
                 .shelfSurface()
@@ -198,14 +196,18 @@ struct FridgeShelves: View {
             } label: {
                 VStack(spacing: 4) {
                     ShelfArt(item: item, size: 64)
-                    Text(item.name).font(FridgeType.label).fixedSize(horizontal: false, vertical: true)
-                    Text(item.food.amount.isEmpty ? "1" : item.food.amount).font(FridgeType.caption)
-                    Text(item.expiryLabel).font(FridgeType.caption).foregroundStyle(item.freshness.color)
+                    Text(item.name).font(FridgeType.label)
+                        .gridTitle()
+                    Text(item.food.amount.isEmpty ? "1" : item.food.amount).font(FridgeType.caption).liveValue()
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(item.expiryLabel).liveValue()
+                        .gridTitle()
+                        .font(FridgeType.caption).foregroundStyle(item.freshness.color)
                     if item.reserved { Text("Saved tonight").font(FridgeType.caption) }
                     if let person = item.claimedBy { Text("Claimed by \(person)").font(FridgeType.caption) }
                 }
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: DS.gridCardHeight, alignment: .top)
             }
             .buttonStyle(KitPressStyle())
             .accessibilityIdentifier("shelf-\(item.name)")
@@ -307,13 +309,16 @@ struct ShelfInspector: View {
                 let amount = food.quantity ?? 1
                 let whole = AssistantFood.isCount(food.unit) && amount.rounded() == amount
                 let left = remaining(food)
-                VStack(spacing: 14) {
+                VStack(spacing: DS.itemSpacing) {
                     ShelfArt(item: item, size: 74)
                     Text(food.name).fridgeHeading()
                     Text(item.expiryLabel).foregroundStyle(item.freshness.color)
                     FreshnessNotice()
-                    Text("\(left.formatted()) \(food.unit ?? "") left").font(FridgeType.heading.monospacedDigit())
-                    Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
+                    Text("\(left.formatted()) \(food.unit ?? "") left").font(FridgeType.heading).liveValue()
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity)
+                        .animation(.snappy, value: left)
+                    Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original").liveValue()
                         .font(FridgeType.caption)
                     Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
                         .kitSlider()
@@ -344,7 +349,7 @@ struct ShelfInspector: View {
                         .disabled(item.frozenAt == nil && item.freshness == .expired)
                 }
                 .multilineTextAlignment(.center)
-                .padding(20)
+                .padding(DS.screenPadding)
             }
         }
         .fridgeActionBar {

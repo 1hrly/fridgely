@@ -11,7 +11,7 @@ struct MacroLabel: View {
             Text("~\(macros.calories) kcal\(perServing ? " per serving" : "")").font(FridgeType.label)
             Text("\(macros.protein)g protein · \(macros.carbs)g carbs · \(macros.fat)g fat")
                 .font(FridgeType.detail)
-        }.accessibilityElement(children: .combine)
+        }.liveValue().accessibilityElement(children: .combine)
         SourcesButton()
     }
 }
@@ -53,12 +53,12 @@ struct PlateReview: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 review
                 if let errorMessage { KitAlert(message: errorMessage) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(DS.screenPadding)
         }
         .fridgeActionBar {
             FittingRow {
@@ -78,7 +78,7 @@ struct PlateReview: View {
         if let thumbnail, let image = UIImage(data: thumbnail) {
             ReviewPhoto(image: image)
         }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Text(plate.title).fridgeHeading()
             if let macros = NutritionEstimate.from(selected) { MacroLabel(macros: macros) }
             Text("Only selected portions with known nutrition count. Unmatched foods and hidden ingredients aren't included.")
@@ -88,7 +88,7 @@ struct PlateReview: View {
         if plate.ingredients.isEmpty {
             KitAlert(message: "No matching groceries. You can still log the plate without changing stock.", tone: .info)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 Toggle("Deduct from fridge", isOn: $deduct).font(FridgeType.label)
                 if plate.ingredients.contains(where: { recentlyCooked.contains($0.name.foodKey) }) {
                     KitAlert(message: "Foods used in the last two hours of cooking start unchecked. Select them only if you used more.", tone: .warning)

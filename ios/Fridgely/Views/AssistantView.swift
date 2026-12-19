@@ -397,11 +397,16 @@ struct AssistantView: View {
                       finish: { cook(option.batch) }, errorMessage: errorMessage, warnAllergens: !profile.kitchen.avoid.isEmpty)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                     if !canUseAssistant {
                         signIn
                     } else if let activity {
-                        generation(activity)
+                        if mode == .recipes {
+                            remixControls.disabled(true)
+                            generation(activity).deckSlot().softSurface(fill: Palette.butter)
+                        } else {
+                            generation(activity)
+                        }
                     } else if let update {
                         changes(update)
                     } else if mode == .plate || mode == .scan {
@@ -426,7 +431,7 @@ struct AssistantView: View {
                     if let errorMessage { KitAlert(message: errorMessage) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .padding(DS.screenPadding)
             }
             .id(update == nil ? recipes?.first?.recipe.key : nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -496,7 +501,7 @@ struct AssistantView: View {
                 }
             }
             .signInWithAppleButtonStyle(.black)
-            .frame(height: 50)
+            .frame(height: DS.ctaHeight)
             .disabled(isWorking)
             #endif
             if let activity { KitLoading(label: activity.label) }
@@ -506,7 +511,7 @@ struct AssistantView: View {
     }
 
     private func assistantHeading(_ title: LocalizedStringKey) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.itemSpacing) {
             FridgeMark(image: mode.mascot)
                 .frame(width: 76, height: 76)
             Text(title).fridgeHeading(FridgeType.heading)
@@ -515,7 +520,7 @@ struct AssistantView: View {
 
     private var chat: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 if let archiveFailure { KitAlert(message: archiveFailure) }
                 ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text, animatedTurn: animatedTurn) {
                     replyTask?.cancel()
@@ -525,7 +530,7 @@ struct AssistantView: View {
                 }
                 if let errorMessage { KitAlert(message: errorMessage) }
             }
-            .padding(18)
+            .padding(DS.cardPadding)
         }
         .id(conversationID)
         .scrollPosition($chatPosition)
@@ -605,13 +610,13 @@ struct AssistantView: View {
             .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
         }
         .disabled(isWorking)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DS.screenPadding)
         .padding(.vertical, 12)
         .background(.thinMaterial)
     }
 
     private func changes(_ batch: AssistantUpdate) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Label(saved ? (mode == .plate ? "Plate logged" : "Fridge updated") : "Review changes", fridgeIcon: saved ? .kitCheckCircle : .kitEdit, size: 26)
                 .fridgeHeading(FridgeType.heading)
             if mode == .plate, let plate, let macros = NutritionEstimate.from(plate.ingredients) { MacroLabel(macros: macros) }
@@ -639,7 +644,7 @@ struct AssistantView: View {
                     Button {
                         toggleEdit(edit.id)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: DS.itemSpacing) {
                             let food = edit.after?.food ?? edit.before?.food
                             FridgeIcon(GroceryIcon.image(for: food?.name ?? "", category: food?.category), size: 32)
                             VStack(alignment: .leading, spacing: 3) {
@@ -700,13 +705,13 @@ struct AssistantView: View {
             .buttonStyle(KitButtonStyle())
             .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour && batch.settings == nil)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial)
+        .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
     }
 
     private func dinnerActions(_ recipe: RecipeSuggestion) -> some View {
         let bookmarked = profile.memory.bookmarks.contains { $0.key == recipe.key }
         return FittingRow {
-            HStack(spacing: 12) {
+            HStack(spacing: DS.itemSpacing) {
                 Button("Skip") { skip(recipe) }.buttonStyle(KitButtonStyle(variant: .ghost))
                 Button { bookmark(recipe) } label: {
                     Label(bookmarked ? "Saved" : "Save", fridgeIcon: bookmarked ? .kitCheckCircle : .kitSparkles)
@@ -718,7 +723,7 @@ struct AssistantView: View {
             }.buttonStyle(KitButtonStyle())
         }
         .font(FridgeType.label)
-        .padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial)
+        .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
     }
 
     private func detail(_ edit: AssistantUpdate.Edit) -> String {

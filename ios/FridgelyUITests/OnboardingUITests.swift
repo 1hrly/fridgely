@@ -162,6 +162,12 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Hi, Rahul"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dashboardGuide"].waitForExistence(timeout: 5))
+        let expiryStatus = app.otherElements["expiryStatus"]
+        XCTAssertTrue(expiryStatus.waitForExistence(timeout: 5))
+        let emptyFrame = expiryStatus.frame
+        XCTAssertEqual(emptyFrame.height, 96, accuracy: 0.5)
+        let addFrame = app.buttons["Add item"].frame
+        XCTAssertEqual(addFrame.height, 54, accuracy: 0.5)
         snapshot("dashboard-empty")
 
         app.buttons["Add item"].tap()
@@ -171,6 +177,8 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["fridgeSummary"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["fridgeSummary"].label.contains("1"))
+        XCTAssertEqual(expiryStatus.frame, emptyFrame)
+        XCTAssertEqual(app.buttons["Add item"].frame, addFrame)
         snapshot("dashboard-one-item")
 
         app.buttons["fridgeSummary"].tap()

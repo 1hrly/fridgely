@@ -69,7 +69,8 @@ struct OnboardingView: View {
             } else if step == .welcome {
                 Button("Skip tour", action: finish)
                     .buttonStyle(KitButtonStyle(variant: .ghost))
-                    .padding(.trailing, 20)
+                    .frame(height: DS.headerHeight)
+                    .padding(.trailing, DS.screenPadding)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             page
@@ -97,8 +98,8 @@ struct OnboardingView: View {
         } label: { FridgeIcon(.kitX) }
         .accessibilityLabel("Close preview")
         .buttonStyle(KitButtonStyle(variant: .soft, uniform: true))
-        .padding(.trailing, 20)
-        .padding(.vertical, 6)
+        .padding(.trailing, DS.screenPadding)
+        .frame(height: DS.headerHeight)
     }
 
     private var progress: some View {
@@ -121,9 +122,9 @@ struct OnboardingView: View {
             if replay { closePreview }
             else { Color.clear.frame(width: 44, height: 44) }
         }
-        .padding(.leading, 20)
-        .padding(.trailing, replay ? 0 : 20)
-        .padding(.vertical, replay ? 0 : 6)
+        .padding(.leading, DS.screenPadding)
+        .padding(.trailing, replay ? 0 : DS.screenPadding)
+        .frame(height: DS.headerHeight)
     }
 
     private var footer: some View {
@@ -150,7 +151,7 @@ struct OnboardingView: View {
             }
         }
         .frame(maxWidth: 480)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, DS.screenPadding)
         .padding(.vertical, 12)
     }
 

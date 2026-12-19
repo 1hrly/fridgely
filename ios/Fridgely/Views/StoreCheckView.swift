@@ -63,7 +63,7 @@ struct StoreCheckView: View {
                         message = "Camera unavailable. Type the name or use a cart photo."
                     }
                     .aspectRatio(4.0 / 3, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
                     .overlay(alignment: .bottom) {
                         let match = items.first { item in labels.contains { StoreCheck.matches($0, name: item.name) } }
                         Text(match.map { "\($0.name) · \($0.food.amount) · \($0.expiryLabel)" } ?? "Tap a product name")
@@ -105,7 +105,7 @@ struct StoreCheckView: View {
                         }
                     }
                 }
-            }.padding(20)
+            }.padding(DS.screenPadding)
         }
         .scrollDismissesKeyboard(.interactively)
         .fridgeNavigationTitle(Text("Store check"))
@@ -134,7 +134,7 @@ struct StoreCheckView: View {
         let name = String(product.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let listed = KitchenStore.shared.groceries(for: profile).contains { $0.id == name.foodKey }
         let dinners = StoreCheck.unlocks(name, stock: items.filter { $0.available }.map(\.food), kitchen: kitchen, memory: profile.memory)
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: DS.itemSpacing) {
             if !kitchen.permits(name) {
                 KitAlert(message: "Check your exclusions and the product label.", tone: .warning)
             }

@@ -22,7 +22,7 @@ struct CookSteps: View {
         ScrollViewReader { reader in
             ScrollView {
                 instructions
-                    .padding(20)
+                    .padding(DS.screenPadding)
             }
             .onChange(of: step) {
                 reader.scrollTo("instruction", anchor: .top)
@@ -59,7 +59,7 @@ struct CookSteps: View {
     }
 
     private var instructions: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: DS.sectionSpacing) {
             Button("Back to ingredients", action: back).buttonStyle(KitButtonStyle(variant: .ghost))
             Text(recipe.title).fridgeHeading(FridgeType.heading)
             Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted)
@@ -67,14 +67,14 @@ struct CookSteps: View {
                 KitAlert(message: "Check labels and cross-contact risks. Recipe suggestions can't verify allergens.", tone: .warning)
             }
             SwipeCard(left: "Next", right: "Back", onLeft: next, onRight: previous) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.itemSpacing) {
                     HStack {
                         KitCircularProgress(value: Double(step + 1), total: Double(recipe.steps.count)).accessibilityHidden(true)
                         Text("Step \(step + 1) of \(recipe.steps.count)").font(FridgeType.label)
                     }
                     Text(recipe.steps[step]).fridgeHeading(FridgeType.heading)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-                }.padding(20).softSurface()
+                }.padding(DS.screenPadding).softSurface()
             }.id("instruction")
             if let errorMessage { KitAlert(message: errorMessage) }
             if step + 1 == recipe.steps.count {
@@ -111,7 +111,7 @@ struct CookSteps: View {
     }
 
     private var timerControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             ForEach(timers) { timer in
                 HStack {
                     VStack(alignment: .leading) {

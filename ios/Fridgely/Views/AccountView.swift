@@ -61,7 +61,7 @@ struct AccountView: View {
                             syncing = false
                         }
                     }
-                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    .signInWithAppleButtonStyle(.black).frame(height: DS.ctaHeight)
                     .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
                 }
             }.disabled(verifying || working)
@@ -79,7 +79,7 @@ struct AccountView: View {
                         }
                         identity = token
                     }
-                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    .signInWithAppleButtonStyle(.black).frame(height: DS.ctaHeight)
                     .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
                     Button("Cancel", role: .cancel) { verifying = false }
                 } else {

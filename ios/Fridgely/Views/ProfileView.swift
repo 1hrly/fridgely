@@ -16,7 +16,7 @@ struct ProfileView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(spacing: 12) {
+                    VStack(spacing: DS.itemSpacing) {
                         FridgeMark(image: profile.gender.profileMascot)
                             .frame(width: 134, height: 134)
                             .overlay(alignment: .bottomTrailing) {

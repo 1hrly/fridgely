@@ -36,6 +36,8 @@ struct KitButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var fill: Color {
         if !enabled && !loading { return variant == .ghost ? .clear : KitToken.gray100 }
         switch variant {
@@ -59,21 +61,23 @@ struct KitButtonStyle: ButtonStyle {
         configuration.label
             .font(FridgeType.label)
             .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .minimumScaleFactor(0.8)
             .opacity(loading ? 0 : 1)
             .padding(.horizontal, uniform ? 0 : variant == .ghost ? 8 : 16)
-            .padding(.vertical, uniform ? 0 : 8)
+            .padding(.vertical, typeSize.isAccessibilitySize ? DS.inset : 0)
             .frame(width: uniform ? KitToken.control : nil)
-            .frame(minWidth: KitToken.control, minHeight: uniform || variant == .ghost ? KitToken.control : KitToken.largeControl)
+            .frame(minWidth: KitToken.control, minHeight: uniform ? KitToken.control : variant == .ghost ? DS.rowHeight : DS.ctaHeight)
+            .frame(height: typeSize.isAccessibilitySize || uniform || variant == .ghost ? nil : DS.ctaHeight)
             .overlay { if loading { KitLoadingIndicator() } }
             .foregroundStyle(ink)
             .background {
-                Capsule().fill(fill)
-                    .overlay { Capsule().fill(Palette.ink.opacity(configuration.isPressed ? 0.08 : 0)) }
+                RoundedRectangle(cornerRadius: uniform ? DS.pillRadius : DS.innerRadius).fill(fill)
+                    .overlay { RoundedRectangle(cornerRadius: uniform ? DS.pillRadius : DS.innerRadius).fill(Palette.ink.opacity(configuration.isPressed ? 0.08 : 0)) }
                     .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
             }
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: uniform ? DS.pillRadius : DS.innerRadius))
     }
 }
 
@@ -83,7 +87,7 @@ struct KitSwitchStyle: ToggleStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: DS.itemSpacing) {
                 configuration.label.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Capsule()
@@ -150,13 +154,12 @@ extension View {
         textFieldStyle(.plain)
             .font(FridgeType.body)
             .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(minHeight: KitToken.control)
-            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+            .padding(.horizontal, DS.itemSpacing)
+            .frame(height: DS.rowHeight)
+            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: DS.innerRadius))
             .overlay {
                 if focused || invalid {
-                    RoundedRectangle(cornerRadius: KitToken.radiusXL)
+                    RoundedRectangle(cornerRadius: DS.innerRadius)
                         .strokeBorder(invalid ? Palette.cherry : Palette.violetFill, lineWidth: 1)
                         .allowsHitTesting(false)
                 }
@@ -165,23 +168,24 @@ extension View {
 
     func kitSegmentedControl() -> some View {
         padding(2)
-            .background(KitToken.gray100, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+            .background(KitToken.gray100, in: RoundedRectangle(cornerRadius: DS.innerRadius))
     }
 
     func kitSegment(selected: Bool, block: Bool = true) -> some View {
         font(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline))
             .foregroundStyle(selected ? Palette.violetFill : Palette.muted)
             .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .frame(minWidth: KitToken.control, maxWidth: block ? .infinity : nil, minHeight: KitToken.control)
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, DS.inset)
+            .frame(minWidth: KitToken.control, maxWidth: block ? .infinity : nil)
+            .frame(height: DS.chipHeight)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: KitToken.radiusLG).fill(.white)
+                    RoundedRectangle(cornerRadius: DS.innerRadius).fill(.white)
                         .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
                 }
             }
+            .frame(minHeight: KitToken.control)
             .contentShape(Rectangle())
     }
 
@@ -190,8 +194,9 @@ extension View {
             .foregroundStyle(tone.text)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .frame(minHeight: 24)
-            .background(tone.soft, in: RoundedRectangle(cornerRadius: KitToken.radiusSM))
+            .liveValue()
+            .frame(minWidth: DS.badgeWidth, minHeight: DS.sectionSpacing)
+            .background(tone.soft, in: RoundedRectangle(cornerRadius: DS.pillRadius))
     }
 }
 
@@ -221,7 +226,7 @@ struct KitAlert: View {
     var title: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: DS.itemSpacing) {
             FridgeIcon(tone == .info ? .kitInfoCircle : .kitWarning, size: 20)
             VStack(alignment: .leading, spacing: 4) {
                 if let title { Text(title).font(FridgeType.label) }
@@ -230,9 +235,9 @@ struct KitAlert: View {
         }
         .foregroundStyle(tone.tint)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(DS.cardPadding)
         .background {
-            let shape = RoundedRectangle(cornerRadius: KitToken.radiusXL)
+            let shape = RoundedRectangle(cornerRadius: DS.innerRadius)
             shape.fill(tone.surface)
                 .overlay { shape.strokeBorder(tone.tint.opacity(0.08), lineWidth: 1) }
         }
@@ -253,7 +258,7 @@ struct KitEmptyMessage: View {
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DS.screenPadding)
         .frame(maxWidth: .infinity)
     }
 }
@@ -263,9 +268,9 @@ extension View {
         pickerStyle(.menu)
             .font(FridgeType.body)
             .tint(Palette.violetFill)
-            .padding(.horizontal, 10)
-            .frame(minHeight: KitToken.control)
-            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: KitToken.radiusXL))
+            .padding(.horizontal, DS.itemSpacing)
+            .frame(minHeight: DS.rowHeight)
+            .background(KitToken.gray75, in: RoundedRectangle(cornerRadius: DS.innerRadius))
     }
 
     func kitSlider() -> some View {
@@ -276,7 +281,7 @@ extension View {
     func kitTextLink() -> some View {
         tint(Palette.ink)
             .underline()
-            .frame(minHeight: KitToken.control, alignment: .leading)
+            .frame(minHeight: DS.rowHeight, alignment: .leading)
     }
 }
 
@@ -298,7 +303,7 @@ struct KitRadioGroup<Value: Hashable>: View {
                         Text(option.0).font(FridgeType.body)
                     }
                     .foregroundStyle(Palette.ink)
-                    .frame(maxWidth: .infinity, minHeight: KitToken.control, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: DS.rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

@@ -69,7 +69,7 @@ struct FridgePulseView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: DS.sectionSpacing) {
                     if answers.count < cards.count {
                         let current = cards[answers.count]
                         HStack {
@@ -84,7 +84,7 @@ struct FridgePulseView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .padding(20)
+                .padding(DS.screenPadding)
                 .animation(reduceMotion ? nil : .snappy, value: answers.count)
             }
             .fridgeActionBar {
@@ -112,7 +112,7 @@ struct FridgePulseView: View {
         let (partial, title) = partialReply(food)
         SwipeCard(left: "Finished", right: "Still here",
                   onLeft: { reply(current, 0) }, onRight: { reply(current, amount) }) {
-            VStack(spacing: 14) {
+            VStack(spacing: DS.itemSpacing) {
                 FridgeIcon(GroceryIcon.image(for: food.name, category: food.category), size: 124)
                 Text("Still got \(food.name)?").fridgeHeading()
                 Text("\(food.amount.isEmpty ? "1" : food.amount) on the shelf").font(FridgeType.label)
@@ -126,11 +126,11 @@ struct FridgePulseView: View {
                     Text("Tap if it's still here").font(FridgeType.detail).foregroundStyle(Palette.muted)
                 }
             }
-            .padding(24).frame(maxWidth: .infinity)
+            .padding(DS.screenPadding).frame(maxWidth: .infinity)
             .softSurface()
             .background {
                 if answers.count + 1 < cards.count {
-                    RoundedRectangle(cornerRadius: 22).fill(Palette.lilac).padding(.horizontal, 12).offset(y: 10)
+                    RoundedRectangle(cornerRadius: DS.cardRadius).fill(Palette.lilac).padding(.horizontal, 12).offset(y: 10)
                 }
             }
         }

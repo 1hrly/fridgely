@@ -78,7 +78,7 @@ enum Palette {
 }
 
 struct FittingRow<Content: View>: View {
-    var spacing: CGFloat = 10
+    var spacing: CGFloat = DS.itemSpacing
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -112,7 +112,7 @@ extension View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8, content: actions)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DS.screenPadding)
                 .padding(.vertical, 12)
                 .background(.regularMaterial)
         }
@@ -126,6 +126,8 @@ extension View {
 
     func fridgeBackground(hour: Int? = nil, framing: DaylightScene.Framing = .header) -> some View {
         font(FridgeType.body)
+            .monospacedDigit()
+            .environment(\.defaultMinListRowHeight, DS.rowHeight)
             .toggleStyle(KitSwitchStyle())
             .scrollContentBackground(.hidden)
             .backgroundPreferenceValue(MascotBounds.self) { anchor in
@@ -153,14 +155,14 @@ extension View {
 
     func softSurface(fill: Color = Palette.surface) -> some View {
         background {
-            RoundedRectangle(cornerRadius: KitToken.radius2XL, style: .continuous)
+            RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
                 .fill(fill)
                 .shadow(color: .black.opacity(0.05), radius: 3, y: 1)
         }
     }
 
     func card(fill: Color = Palette.surface) -> some View {
-        padding(16)
+        padding(DS.cardPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
             .softSurface(fill: fill)
@@ -174,32 +176,39 @@ extension View {
 
 struct ItemRow: View {
     let item: FridgeItem
-    var compactIcon = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 10) {
-            FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: compactIcon ? 32 : 44)
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    details
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 2) { amount }
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    details
-                    amount
+            FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: 44)
+            Group {
+                if !typeSize.isAccessibilitySize {
+                    HStack {
+                        details
+                        Spacer(minLength: 0)
+                        VStack(alignment: .trailing, spacing: DS.small) { amount }
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(width: DS.amountWidth, alignment: .trailing)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: DS.small) {
+                        details
+                        amount
+                    }
                 }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(minHeight: DS.inventoryHeight)
         .contentShape(Rectangle())
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.name).font(FridgeType.label).foregroundStyle(Palette.ink)
-            Text(item.expiryLabel)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            Text(item.expiryLabel).liveValue()
                 .font(FridgeType.caption)
                 .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
             if item.frozenAt != nil { Text("Freezer").kitBadge(.info) }

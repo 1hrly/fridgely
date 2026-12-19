@@ -25,7 +25,7 @@ struct OnboardingGenderView: View {
                             Spacer()
                             KitRadio(selected: selected)
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, DS.screenPadding)
                         .padding(.vertical, 12)
                         .frame(minHeight: 56)
                         .foregroundStyle(Palette.ink)

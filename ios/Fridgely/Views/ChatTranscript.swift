@@ -33,7 +33,7 @@ struct ChatTranscript: View {
                         .padding(.top, 6)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, DS.screenPadding)
             .padding(.top, 6)
             .padding(.bottom, 16)
             .foregroundStyle(Palette.ink)
@@ -60,7 +60,7 @@ struct ChatTranscript: View {
     private var welcome: some View {
         let name = profile.name.split(whereSeparator: \.isWhitespace).first
         let kitchen = profile.kitchen
-        return VStack(spacing: 14) {
+        return VStack(spacing: DS.itemSpacing) {
             FridgeMark(image: .fridgeAssistant).frame(height: 134)
             Text(name.map { "Hi, \($0)!" } ?? "Hi there!").fridgeHeading()
             Text("Ask about dinner, log forgotten groceries or update your kitchen settings.")

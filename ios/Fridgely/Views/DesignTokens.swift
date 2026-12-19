@@ -1,0 +1,81 @@
+import SwiftUI
+
+// Keep artwork coordinates and native system chrome independent of layout metrics.
+nonisolated enum DS {
+    static let small: CGFloat = 4
+    static let inset: CGFloat = 8
+    static let itemSpacing: CGFloat = 12
+    static let screenPadding: CGFloat = 16
+    static let cardPadding: CGFloat = 16
+    static let sectionSpacing: CGFloat = 24
+
+    static let headerHeight: CGFloat = 52
+    static let chipHeight: CGFloat = 36
+    static let rowHeight: CGFloat = 48
+    static let inventoryHeight: CGFloat = 72
+    static let gridCardHeight: CGFloat = 180
+    static let statusBannerHeight: CGFloat = 96
+    static let ctaHeight: CGFloat = 54
+    static let badgeWidth: CGFloat = 48
+    static let amountWidth: CGFloat = 72
+    static let deckHeight: CGFloat = 440
+    static let inspectorHeight: CGFloat = 560
+    static let cardRadius: CGFloat = 20
+    static let innerRadius: CGFloat = 12
+    static let pillRadius: CGFloat = 999
+}
+
+struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
+    let title: String
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: DS.itemSpacing) {
+                leading()
+                Text(title)
+                    .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+                trailing()
+            }
+            .frame(height: DS.headerHeight)
+            .padding(.horizontal, DS.screenPadding)
+            ScrollView {
+                VStack(spacing: DS.sectionSpacing, content: content)
+                    .padding(.horizontal, DS.screenPadding)
+                    .padding(.top, DS.inset)
+                    .padding(.bottom, DS.sectionSpacing)
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+}
+
+private struct GridTitle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        if size.isAccessibilitySize {
+            content.fixedSize(horizontal: false, vertical: true)
+        } else {
+            content.lineLimit(2, reservesSpace: true)
+        }
+    }
+}
+
+extension View {
+    func gridTitle() -> some View { modifier(GridTitle()) }
+
+    func liveValue() -> some View {
+        monospacedDigit().contentTransition(.numericText())
+    }
+
+    func deckSlot() -> some View {
+        frame(maxWidth: .infinity, minHeight: DS.deckHeight)
+    }
+}

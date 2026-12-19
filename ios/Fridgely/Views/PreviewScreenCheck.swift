@@ -73,7 +73,7 @@ struct PreviewScreenCheck: View {
                         .fridgeNavigationTitle(Text("Scan fridge"))
                 }
             case "Loading":
-                VStack(spacing: 24) {
+                VStack(spacing: DS.sectionSpacing) {
                     KitLoading(label: "Thinking", kind: .reply)
                     KitLoading(label: "Generating recipes", kind: .generation)
                     KitLoading(label: "Updating shared kitchen")

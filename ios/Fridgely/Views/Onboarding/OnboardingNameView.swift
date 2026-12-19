@@ -16,7 +16,7 @@ struct OnboardingNameView: View {
         ) {
             GroceryArt(mascot: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .fridgePencil : .fridgeAutograph)
         } accessory: {
-            HStack(spacing: 12) {
+            HStack(spacing: DS.itemSpacing) {
                 KitAvatar(initials: initials, size: 40)
                 TextField("Your name", text: $name)
                     .font(FridgeType.body)

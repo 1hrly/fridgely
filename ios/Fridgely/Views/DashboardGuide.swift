@@ -36,7 +36,7 @@ struct DashboardGuide: View {
                 pendingShortcut = shortcut
                 isShowingGuide = false
             }
-            .presentationDetents([.fraction(0.72), .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -152,11 +152,11 @@ struct GuideSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DS.screenPadding)
                     .foregroundStyle(Palette.ink)
                     .softSurface()
                 }
-                .padding(16)
+                .padding(DS.cardPadding)
             }
             .scrollPosition($position)
             .onChange(of: selection) {
@@ -174,9 +174,9 @@ struct GuideSheet: View {
     }
 
     private func answer(_ reply: Reply) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
+                HStack(spacing: DS.itemSpacing) {
                     FridgeMark(image: reply.mascot).frame(width: 76, height: 76)
                     Text(question.rawValue)
                         .fridgeHeading(FridgeType.heading)

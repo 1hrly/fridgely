@@ -47,7 +47,7 @@ struct CheckinTimePicker<Settings: View>: View {
                     settings()
                 }
                 .frame(maxWidth: 440)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, DS.screenPadding)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }

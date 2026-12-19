@@ -45,7 +45,7 @@ struct ItemEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 12) {
+                    HStack(spacing: DS.itemSpacing) {
                         FridgeIcon(GroceryIcon.image(for: name, category: category), size: 44)
                         TextField("Name, e.g. Milk", text: $name)
                             .kitInput(focused: isNameFocused, invalid: trimmedName.utf16.count > 100)

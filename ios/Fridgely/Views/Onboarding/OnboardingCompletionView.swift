@@ -14,7 +14,7 @@ struct OnboardingCompletionView: View {
         ) {
             GroceryArt(mascot: .fridgeChampion)
         } accessory: {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(name)
@@ -36,7 +36,7 @@ struct OnboardingCompletionView: View {
                 }
                 Divider()
                 DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: DS.itemSpacing) {
                         KitchenPreferences(kitchen: $kitchen)
                         Text("Appliances").font(FridgeType.label)
                         KitchenAppliances(kitchen: $kitchen)
