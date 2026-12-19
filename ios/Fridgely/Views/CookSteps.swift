@@ -22,7 +22,7 @@ struct CookSteps: View {
         ScrollViewReader { reader in
             ScrollView {
                 instructions
-                    .padding(20)
+                    .padding(DS.screenPadding)
             }
             .onChange(of: step) {
                 reader.scrollTo("instruction", anchor: .top)
@@ -59,27 +59,28 @@ struct CookSteps: View {
     }
 
     private var instructions: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Button("Back to ingredients", action: back).buttonStyle(KitButtonStyle(variant: .ghost))
             Text(recipe.title).fridgeHeading(FridgeType.heading)
-            Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted)
+            if !portions.isEmpty { Text(portions).font(FridgeType.detail).foregroundStyle(Palette.muted) }
             if warnAllergens {
                 KitAlert(message: "Check labels and cross-contact risks. Recipe suggestions can't verify allergens.", tone: .warning)
             }
             SwipeCard(left: "Next", right: "Back", onLeft: next, onRight: previous) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.itemSpacing) {
                     HStack {
                         KitCircularProgress(value: Double(step + 1), total: Double(recipe.steps.count)).accessibilityHidden(true)
                         Text("Step \(step + 1) of \(recipe.steps.count)").font(FridgeType.label)
                     }
                     Text(recipe.steps[step]).fridgeHeading(FridgeType.heading)
                         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-                }.padding(20).softSurface()
+                }.padding(DS.screenPadding).softSurface()
             }.id("instruction")
             if let errorMessage { KitAlert(message: errorMessage) }
             if step + 1 == recipe.steps.count {
                 Text("Mark as cooked to subtract these amounts. You can undo it here.").font(FridgeType.detail)
             }
+            timerControls
             Button {
                 if voice.enabled { voice.stop() }
                 else { Task { await voice.start(step: recipe.steps[step], perform: respond) } }
@@ -90,10 +91,13 @@ struct CookSteps: View {
             if !voice.status.isEmpty { Text(voice.status).font(FridgeType.label).foregroundStyle(Palette.blue) }
             Text("Try \"Next step\", \"Repeat step\", \"Start a 6 minute timer for onions\" or \"Swap spinach\".")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
-            timerControls
             Text("From your fridge").cardCaption()
             ForEach(recipe.ingredients, id: \.index) { ingredient in
-                Text("\(ingredient.quantity.formatted()) \(ingredient.unit) \(ingredient.name)").font(FridgeType.detail)
+                GroceryLine {
+                    Text(ingredient.name)
+                } amount: {
+                    Text("\(ingredient.quantity.formatted()) \(ingredient.unit)")
+                }.font(FridgeType.detail)
             }
             if let pantry = recipe.pantry, !pantry.isEmpty { Text("Pantry: \(pantry.joined(separator: ", "))") }
         }
@@ -111,7 +115,7 @@ struct CookSteps: View {
     }
 
     private var timerControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             ForEach(timers) { timer in
                 HStack {
                     VStack(alignment: .leading) {
@@ -137,17 +141,21 @@ struct CookSteps: View {
             if timers.count - elapsed.count < 3 {
                 TextField("Timer name, e.g. onions", text: $name).kitInput()
                 KitStepper("Timer · \(minutes) min", value: $minutes, in: 1...180)
-                Button("Start timer") { _ = start(name, seconds: minutes * 60); name = "" }
-                    .buttonStyle(KitButtonStyle())
-                    .accessibilityIdentifier("startCookTimer")
             }
-            if !alerts {
-                Button("Enable timer alerts") {
-                    Task {
-                        alerts = await NotificationManager.shared.requestAuthorization()
-                        if alerts { timers.forEach(schedule) }
-                    }
-                }.buttonStyle(KitButtonStyle(variant: .soft))
+            FittingRow {
+                if timers.count - elapsed.count < 3 {
+                    Button("Start timer") { _ = start(name, seconds: minutes * 60); name = "" }
+                        .buttonStyle(KitButtonStyle())
+                        .accessibilityIdentifier("startCookTimer")
+                }
+                if !alerts {
+                    Button("Enable timer alerts") {
+                        Task {
+                            alerts = await NotificationManager.shared.requestAuthorization()
+                            if alerts { timers.forEach(schedule) }
+                        }
+                    }.buttonStyle(KitButtonStyle(variant: .soft))
+                }
             }
             Text(alerts ? "Timers alert while locked. Leaving Cook mode cancels them." :
                     "No background alerts. Leaving Cook mode cancels timers.")

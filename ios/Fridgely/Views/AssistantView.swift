@@ -29,11 +29,7 @@ struct AssistantView: View {
             case .plate: "Matching ingredients to your plate"
             case .prepareRecipes: "Checking your kitchen preferences"
             case .generateRecipes:
-                #if IPHONE_PREVIEW
-                "Finding offline recipes"
-                #else
                 "Generating recipes"
-                #endif
             }
         }
     }
@@ -43,6 +39,10 @@ struct AssistantView: View {
     var mood: Craving?
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
+    #if IPHONE_PREVIEW
+    var archiveCheck = false
+    var chatCheck: ((Bool) -> Void)? = nil
+    #endif
     @State private var maxMinutes: Int?
     @State private var focus: String?
     @State private var swaps: [String: String] = [:]
@@ -55,8 +55,34 @@ struct AssistantView: View {
     @State private var photoOptions = false
     @State private var adding = false
     @State private var activity: Activity?
+    private struct Conversation: Identifiable, Codable {
+        // Never serialize executable proposals, snapshots or undo handles.
+        enum CodingKeys: CodingKey { case id, draft, turns }
+        var id = UUID()
+        var draft = ""
+        var turns: [ChatTurn] = []
+        var result: (kind: String, text: String)?
+        var review: AssistantUpdate?
+        var excluded = Set<String>()
+        var applied = false
+
+        var title: String { String((turns.first?.question ?? draft).prefix(48)) }
+    }
+
+    @Environment(\.scenePhase) private var chatPhase
+    @State private var restored = false
+    @State private var archiveFailure: String?
+    @State private var otherChats: [Conversation] = []
+    @State private var conversationID = UUID()
+    @State private var confirmingDelete = false
     @State private var message = ""
+    @State private var searchingStock = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var chatMotion: Bool { !reduceMotion && !voiceOver }
+    @State private var animatedTurn: Int?
     @State private var history: [ChatTurn] = []
+    @State private var replyTask: Task<AssistantPlan, Error>?
     @State private var pendingQuestion: String?
     @State private var requestingChatAccess = false
     @State private var chatPosition = ScrollPosition(edge: .top)
@@ -69,6 +95,7 @@ struct AssistantView: View {
     @State private var plate: PlateEstimate?
     @State private var plateStock: [AssistantUpdate.Snapshot] = []
     @State private var thumbnail: Data?
+    @State private var scanStage: ScanFeedback.Stage?
     @State private var scanPreview: UIImage?
     @State private var skipped = Set<String>()
     @State private var saved = false
@@ -78,18 +105,15 @@ struct AssistantView: View {
     private var isWorking: Bool { activity != nil }
 
     private var needsConsent: Bool {
-        #if IPHONE_PREVIEW
-        mode == .ask && profile.aiConsentVersion != AIConsent.version
-        #else
         profile.aiConsentVersion != AIConsent.version
-        #endif
     }
 
     private var canUseAssistant: Bool {
-        #if IPHONE_PREVIEW
-        return mode == .recipes || (mode == .ask && !needsConsent)
-        #else
         guard !needsConsent else { return false }
+        #if IPHONE_PREVIEW
+        // Ordinary UI fixtures stay signed out. The explicit live check uses the existing paired session.
+        if archiveCheck { return KeychainStore.get(APIClient.assistantKey) != nil }
+        #endif
         #if DEBUG
         if mode == .ask, APIClient.chatFixture != nil { return true }
         if mode == .scan, APIClient.scanFixture != nil { return true }
@@ -97,7 +121,6 @@ struct AssistantView: View {
         if mode == .plate, APIClient.plateFixture != nil { return true }
         #endif
         return signedIn
-        #endif
     }
 
     private var title: String {
@@ -106,25 +129,164 @@ struct AssistantView: View {
         return mode == .recipes ? "Dinner Deck" : mode == .plate ? "Snap plate" : "Scan fridge"
     }
 
+    private var hasConversation: Bool { !history.isEmpty || !message.isEmpty }
+
+    private var currentChat: Conversation {
+        Conversation(id: conversationID, draft: pendingQuestion ?? message, turns: history,
+                     result: output, review: update, excluded: skipped, applied: saved)
+    }
+
+    private func restoreChats() {
+        guard mode == .ask, !restored else { return }
+        do {
+            if let data = profile.chatArchive {
+                let chats = try JSONDecoder().decode([Conversation].self, from: data)
+                otherChats = Array(chats.dropFirst())
+                if let active = chats.first { displayChat(active) }
+            }
+            restored = true
+        } catch {
+            archiveFailure = "Saved chats couldn't be opened. The original data has been kept."
+        }
+    }
+
+    @discardableResult
+    private func persistChats() -> Bool {
+        guard mode == .ask, restored, profile.modelContext != nil else { return false }
+        let previous = profile.chatArchive
+        do {
+            var chats = [currentChat] + otherChats
+            for index in chats.indices where chats[index].review != nil && !chats[index].applied && chats[index].turns.last?.outcome == nil {
+                if let last = chats[index].turns.indices.last { chats[index].turns[last].outcome = .discarded }
+            }
+            let data = chats.count == 1 && !hasConversation && pendingQuestion == nil
+                ? nil : try JSONEncoder().encode(chats)
+            if previous != data {
+                profile.chatArchive = data
+                try context.save()
+            }
+            archiveFailure = nil
+            return true
+        } catch {
+            profile.chatArchive = previous
+            archiveFailure = "Couldn't save chats on this iPhone. Please try again."
+            return false
+        }
+    }
+
+    private func openChat(_ next: Conversation, discardCurrent: Bool = false) {
+        let previous = currentChat
+        let others = otherChats
+        if !discardCurrent && hasConversation { otherChats.insert(previous, at: 0) }
+        otherChats.removeAll { $0.id == next.id }
+        displayChat(next)
+        if !persistChats() {
+            otherChats = others
+            displayChat(previous)
+        }
+    }
+
+    private func displayChat(_ next: Conversation) {
+        typing = false
+        conversationID = next.id
+        message = next.draft
+        animatedTurn = nil
+        history = next.turns
+        output = next.result
+        update = next.review
+        skipped = next.excluded
+        saved = next.applied
+        errorMessage = nil
+        chatPosition = ScrollPosition(edge: history.isEmpty ? .top : .bottom)
+    }
+
+    private var conversations: some View {
+        Menu {
+            Button("New Chat", image: .kitPlus) { openChat(Conversation()) }
+                .disabled(!hasConversation)
+            if !otherChats.isEmpty {
+                Section("Other chats") {
+                    ForEach(otherChats) { chat in
+                        Button { openChat(chat) } label: { Text(verbatim: chat.title) }
+                    }
+                }
+            }
+            Button("Delete Chat", image: .kitTrash, role: .destructive) { confirmingDelete = true }
+                .disabled(!hasConversation)
+            Text("Chats are saved on this iPhone.")
+        } label: {
+            FridgeIcon(.kitDotsHorizontal)
+        }
+        .accessibilityLabel("Chat options")
+        .accessibilityIdentifier("chatOptions")
+        .disabled(isWorking)
+        .confirmationDialog("Delete this chat?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete Chat", role: .destructive) { openChat(Conversation(), discardCurrent: true) }
+        } message: {
+            Text("This removes the conversation and any pending review. Applied changes will stay saved.")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             content
                 .scrollDismissesKeyboard(.interactively)
-                .fridgeBackground(hour: 15)
+                .fridgeBackground()
                 .fridgeNavigationTitle(Text(title))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        if let recipe = recipes?.first?.recipe {
+                        if chatting && !requestingChatAccess {
+                            Button { searchingStock = true } label: { FridgeIcon(.kitSearch) }
+                                .accessibilityLabel("Search fridge")
+                                .accessibilityIdentifier("chatSearch")
+                        } else if let recipe = recipes?.first?.recipe {
                             ReportMenu(recipe: recipe).id(recipe.key)
                         } else if let output, !chatting {
                             ReportMenu(kind: output.kind, content: output.text)
                         }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if mode == .ask && !requestingChatAccess { conversations }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }.disabled(isWorking)
                     }
                 }
                 .interactiveDismissDisabled(isWorking)
+                .onAppear { restoreChats() }
+                .onDisappear { persistChats() }
+                .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
+                .task(id: message) {
+                    guard mode == .ask, restored, pendingQuestion == nil else { return }
+                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                    persistChats()
+                }
+                #if IPHONE_PREVIEW
+                .task {
+                    if archiveCheck { await verifySavedChats(); return }
+                    let args = ProcessInfo.processInfo.arguments
+                    if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
+                        await captureBubbleMotion()
+                        return
+                    }
+                    guard let chatCheck else { return }
+                    restoreChats()
+                    history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
+                    message = "What about tomatoes?"
+                    openChat(Conversation())
+                    guard history.isEmpty, message.isEmpty, let first = otherChats.first else { chatCheck(false); return }
+                    message = "Second draft"
+                    openChat(first)
+                    guard history.first?.answer == "6 eggs.",
+                          message == "What about tomatoes?" else { chatCheck(false); return }
+                    openChat(Conversation(), discardCurrent: true)
+                    try? await Task.sleep(for: .milliseconds(650))
+                    chatCheck(history.isEmpty && message.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Second draft")
+                }
+                #endif
+                .sheet(isPresented: $searchingStock) {
+                    ChatStockSearch(items: chatStock)
+                }
                 .sheet(isPresented: $adding) { ItemEditorView() }
                 .sheet(isPresented: $photoOptions, onDismiss: { signedIn = APIClient.hasAssistantSession }) {
                     AssistantView(profile: profile, mode: .scan)
@@ -148,6 +310,86 @@ struct AssistantView: View {
         }
     }
 
+    #if IPHONE_PREVIEW
+    // Offline fixture in the in-memory screen check. No chat requests or live profile edits.
+    private func captureBubbleMotion() async {
+        do {
+            history = [ChatTurn(question: "Eggs?", answer: "Six.")]
+            message = "What can I make with eggs and the vegetables in my fridge?"
+            try await Task.sleep(for: .milliseconds(650))
+            try LiveMistralCheck.capture("draft")
+            let question = message
+            pendingQuestion = question
+            message = ""
+            activity = .reply
+            for (name, delay) in [("sending", 95), ("rising", 130), ("waiting", 520)] {
+                try await Task.sleep(for: .milliseconds(delay))
+                try LiveMistralCheck.capture(name)
+            }
+            animatedTurn = history.count
+            history.append(ChatTurn(question: question, answer: "Try a **vegetable omelet**. Soften the vegetables in a pan, add the beaten eggs and cook until set."))
+            pendingQuestion = nil
+            activity = nil
+            try await Task.sleep(for: .milliseconds(260))
+            try LiveMistralCheck.capture("arriving")
+            try await Task.sleep(for: .milliseconds(850))
+            try LiveMistralCheck.capture("settled")
+        } catch { return }
+    }
+
+    // Uses only the isolated temporary store selected by -uiTesting -archiveCheck.
+    private func verifySavedChats() async {
+        restoreChats()
+        let args = ProcessInfo.processInfo.arguments
+        let phase = args.contains("-seedChats") ? "seed" : args.contains("-deleteChat") ? "delete" : "verify"
+        let file = FileManager.default.temporaryDirectory.appending(path: phase + ".txt")
+        func finish(_ text: String) { try? text.write(to: file, atomically: true, encoding: .utf8) }
+        finish("Running")
+        if phase == "seed" {
+            try? await Task.sleep(for: .milliseconds(600))
+            for prompt in ["Suggest one quick breakfast with oats.", "A different one, please.", "How should I store a cut onion?"] {
+                message = prompt
+                let request = Task { await ask() }
+                if history.isEmpty {
+                    for (name, delay) in [("send", 85), ("pop", 150), ("working", 470)] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        try? LiveMistralCheck.capture(name)
+                    }
+                }
+                await request.value
+                guard errorMessage == nil, update == nil, history.last?.question == prompt else {
+                    finish("FAIL " + (errorMessage ?? "unexpected response")); return
+                }
+                try? await Task.sleep(for: .milliseconds(1450))
+            }
+            try? LiveMistralCheck.capture("thread")
+            let answers = history.map(\.answer)
+            guard Set(answers).count == 3 else { finish("FAIL duplicate"); return }
+            message = "Continue this conversation"
+            openChat(Conversation())
+            message = "Another draft"
+            guard persistChats() else { finish("FAIL save"); return }
+            finish("PASS " + answers.joined(separator: " | "))
+        } else if phase == "delete" {
+            guard message == "Another draft", let chat = otherChats.first, chat.turns.count == 3 else {
+                finish("FAIL restore"); return
+            }
+            openChat(chat)
+            guard message == "Continue this conversation", history.count == 3 else { finish("FAIL switch"); return }
+            message = "Which vegetable did I just ask about?"
+            await ask()
+            guard history.count == 4, history.last?.answer.lowercased().contains("onion") == true else {
+                finish("FAIL follow-up " + (errorMessage ?? history.last?.answer ?? "")); return
+            }
+            openChat(Conversation(), discardCurrent: true)
+            finish(history.isEmpty ? "PASS restored and continued, then deleted" : "FAIL deletion")
+        } else {
+            finish(history.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Another draft"
+                   ? "PASS deletion survived restart and other chat retained" : "FAIL restart")
+        }
+    }
+    #endif
+
     private func captured(_ image: UIImage) {
         guard let data = ImageCompressor.jpeg(from: image) else {
             errorMessage = "Couldn't read the photo. Please try again."
@@ -167,6 +409,15 @@ struct AssistantView: View {
             chat
         } else if needsConsent {
             AIConsentView(profile: profile)
+        } else if let scanStage, let scanPreview {
+            ScanFeedback(stage: scanStage, image: scanPreview) {
+                self.scanStage = nil
+            } retry: {
+                self.scanStage = nil
+                self.scanPreview = nil
+                update = nil
+                output = nil
+            }
         } else if canUseAssistant, !isWorking, update == nil, let plate {
             PlateReview(plate: plate, original: plateStock, thumbnail: thumbnail, recentlyCooked: recentlyCooked,
                         confirm: logPlate, retake: { self.plate = nil; thumbnail = nil }, errorMessage: errorMessage)
@@ -175,20 +426,23 @@ struct AssistantView: View {
                       finish: { cook(option.batch) }, errorMessage: errorMessage, warnAllergens: !profile.kitchen.avoid.isEmpty)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                     if !canUseAssistant {
                         signIn
                     } else if let activity {
-                        generation(activity)
+                        if mode == .recipes {
+                            remixControls.disabled(true)
+                            generation(activity).deckSlot().softSurface(fill: Palette.butter)
+                        } else {
+                            generation(activity)
+                        }
                     } else if let update {
                         changes(update)
                     } else if mode == .plate || mode == .scan {
                         if !answer.isEmpty { KitMarkdown(text: answer) }
                         ScanView(profile: profile, plate: mode == .plate, onCapture: captured)
                     } else if mode == .recipes {
-                        #if !IPHONE_PREVIEW
                         remixControls
-                        #endif
                         if let recipes {
                             RecipeIdeasView(options: recipes, profile: profile, mood: mood, weather: weather,
                                             recovery: recovery, cook: cook, skip: skip, start: startCooking,
@@ -206,7 +460,7 @@ struct AssistantView: View {
                     if let errorMessage { KitAlert(message: errorMessage) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .padding(DS.screenPadding)
             }
             .id(update == nil ? recipes?.first?.recipe.key : nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -247,18 +501,22 @@ struct AssistantView: View {
         VStack(alignment: .leading, spacing: 16) {
             if mode == .plate {
                 assistantHeading("What was on your plate?")
-                Text("Mistral matches your plate to available groceries. Review portions before logging. Fridgely calculates nutrition for known matches. Saving a photo is optional.")
+                Text("Wherearound AI matches your plate to available groceries. Review portions before logging. Fridgely calculates nutrition for known matches. Saving a photo is optional.")
             } else if mode == .recipes {
                 assistantHeading("Cook what you have.")
                 Text("I'll look for meals that use what's expiring first. You decide when to take ingredients out of your fridge.")
             } else if chatting {
                 assistantHeading("Let's talk about your kitchen.")
-                Text("Your message is ready. Sign in to send it and get a reply based on your profile and fridge.")
+                Text("Your message is ready. Connect to send it and get a reply based on your profile and fridge.")
             } else {
                 assistantHeading("What's in your fridge?")
                 Text("Take a photo or choose one from your library. Review the groceries before adding them.")
             }
-            Text("Continue with Apple to use the assistant. Mistral processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
+            #if IPHONE_PREVIEW
+            Text("To use Wherearound AI, finish setting up this preview from the paired Mac.")
+                .font(FridgeType.detail).foregroundStyle(Palette.muted)
+            #else
+            Text("Continue with Apple to use the assistant. Wherearound AI processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
                 do {
@@ -272,8 +530,9 @@ struct AssistantView: View {
                 }
             }
             .signInWithAppleButtonStyle(.black)
-            .frame(height: 50)
+            .frame(height: DS.ctaHeight)
             .disabled(isWorking)
+            #endif
             if let activity { KitLoading(label: activity.label) }
             SampleFridgeButton()
             Button("Add manually") { adding = true }.buttonStyle(KitButtonStyle(variant: .ghost))
@@ -281,7 +540,7 @@ struct AssistantView: View {
     }
 
     private func assistantHeading(_ title: LocalizedStringKey) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.itemSpacing) {
             FridgeMark(image: mode.mascot)
                 .frame(width: 76, height: 76)
             Text(title).fridgeHeading(FridgeType.heading)
@@ -290,21 +549,27 @@ struct AssistantView: View {
 
     private var chat: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text)
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
+                if let archiveFailure { KitAlert(message: archiveFailure) }
+                ChatTranscript(profile: profile, history: history, pending: pendingQuestion, latestResult: output?.text, animatedTurn: animatedTurn) {
+                    replyTask?.cancel()
+                }
                 if let update, !isWorking {
                     changes(update).id("review")
                 }
                 if let errorMessage { KitAlert(message: errorMessage) }
             }
-            .padding(18)
+            .padding(DS.cardPadding)
         }
+        .id(conversationID)
         .scrollPosition($chatPosition)
         .onChange(of: pendingQuestion) {
-            if pendingQuestion == nil, update != nil, !saved {
-                chatPosition.scrollTo(id: "review", anchor: .top)
-            } else {
-                chatPosition.scrollTo(edge: .bottom)
+            withAnimation(chatMotion ? .smooth(duration: 0.32) : nil) {
+                if pendingQuestion == nil, update != nil, !saved {
+                    chatPosition.scrollTo(id: "review", anchor: .top)
+                } else {
+                    chatPosition.scrollTo(edge: .bottom)
+                }
             }
         }
         .onChange(of: typing) { if typing { chatPosition.scrollTo(edge: .bottom) } }
@@ -325,7 +590,6 @@ struct AssistantView: View {
                 KitAlert(message: "Use 1,000 characters or fewer.")
             }
             HStack(alignment: .bottom, spacing: 4) {
-                #if !IPHONE_PREVIEW
                 Button {
                     typing = false
                     if chatting {
@@ -339,8 +603,7 @@ struct AssistantView: View {
                 }
                 .buttonStyle(KitButtonStyle(variant: .ghost, uniform: true))
                 .accessibilityLabel("Scan fridge")
-                #endif
-                TextField("Message Fridgely", text: $message, axis: .vertical)
+                TextField("Message Wherearound AI", text: $message, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(FridgeType.body)
                     .foregroundStyle(Palette.ink)
@@ -348,9 +611,6 @@ struct AssistantView: View {
                     .lineLimit(1...5)
                     .padding(.vertical, 10)
                     .frame(minHeight: KitToken.control)
-                    #if IPHONE_PREVIEW
-                    .padding(.leading, 12)
-                    #endif
                     .accessibilityIdentifier("chatMessage")
                 Button {
                     Task { await ask() }
@@ -358,6 +618,9 @@ struct AssistantView: View {
                     FridgeIcon(.kitArrowUpLg, size: 24)
                 }
                 .buttonStyle(KitButtonStyle(variant: .solid, uniform: true, loading: isWorking))
+                .phaseAnimator([1.0, 0.78, 1.08], trigger: pendingQuestion != nil && chatMotion) { button, scale in
+                    button.scaleEffect(scale)
+                } animation: { _ in .spring(duration: 0.16, bounce: 0.15) }
                 .accessibilityLabel(isWorking ? "Sending" : "Send")
                 .accessibilityIdentifier("sendChat")
                 .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || tooLong)
@@ -372,13 +635,13 @@ struct AssistantView: View {
             .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
         }
         .disabled(isWorking)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DS.screenPadding)
         .padding(.vertical, 12)
         .background(.thinMaterial)
     }
 
     private func changes(_ batch: AssistantUpdate) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Label(saved ? (mode == .plate ? "Plate logged" : "Fridge updated") : "Review changes", fridgeIcon: saved ? .kitCheckCircle : .kitEdit, size: 26)
                 .fridgeHeading(FridgeType.heading)
             if mode == .plate, let plate, let macros = NutritionEstimate.from(plate.ingredients) { MacroLabel(macros: macros) }
@@ -406,26 +669,37 @@ struct AssistantView: View {
                     Button {
                         toggleEdit(edit.id)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: DS.itemSpacing) {
                             let food = edit.after?.food ?? edit.before?.food
                             FridgeIcon(GroceryIcon.image(for: food?.name ?? "", category: food?.category), size: 32)
                             VStack(alignment: .leading, spacing: 3) {
                                 let prefix = !saved && scanPreview != nil && edit.bounds != nil ? "\(index + 1). " : ""
-                                Text(prefix + (food?.name ?? "")).font(FridgeType.label)
-                                Text(detail(edit)).font(FridgeType.detail).foregroundStyle(Palette.muted)
+                                GroceryLine {
+                                    Text(prefix + (food?.name ?? "")).font(FridgeType.label)
+                                } amount: {
+                                    Text(changeLabel(edit)).font(FridgeType.detail)
+                                }
+                                if let date = dateLabel(edit) {
+                                    Text(date).font(FridgeType.caption).foregroundStyle(Palette.muted)
+                                }
                             }
-                            Spacer()
                             if !saved {
                                 KitCheckbox(checked: !skipped.contains(edit.id))
                             }
                         }
-                        .padding(14)
+                        .padding(DS.cardPadding)
                         .foregroundStyle(Palette.ink)
                         .softSurface()
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(!saved && !skipped.contains(edit.id) ? .isSelected : [])
                     .disabled(saved)
+                }
+            }
+            if let settings = batch.settings {
+                Text("My kitchen").font(FridgeType.label)
+                ForEach(settings.summary, id: \.self) { line in
+                    Text(verbatim: line)
                 }
             }
             if batch.newHour != batch.oldHour {
@@ -459,15 +733,15 @@ struct AssistantView: View {
                 Text("Apply changes").frame(maxWidth: .infinity)
             }
             .buttonStyle(KitButtonStyle())
-            .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour)
+            .disabled(skipped.count == batch.edits.count && batch.oldHour == batch.newHour && batch.settings == nil)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial)
+        .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
     }
 
     private func dinnerActions(_ recipe: RecipeSuggestion) -> some View {
         let bookmarked = profile.memory.bookmarks.contains { $0.key == recipe.key }
         return FittingRow {
-            HStack(spacing: 12) {
+            HStack(spacing: DS.itemSpacing) {
                 Button("Skip") { skip(recipe) }.buttonStyle(KitButtonStyle(variant: .ghost))
                 Button { bookmark(recipe) } label: {
                     Label(bookmarked ? "Saved" : "Save", fridgeIcon: bookmarked ? .kitCheckCircle : .kitSparkles)
@@ -479,18 +753,27 @@ struct AssistantView: View {
             }.buttonStyle(KitButtonStyle())
         }
         .font(FridgeType.label)
-        .padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial)
+        .padding(.horizontal, DS.screenPadding).padding(.vertical, 12).background(.regularMaterial)
+    }
+
+    private func changeLabel(_ edit: AssistantUpdate.Edit) -> String {
+        guard let after = edit.after else { return "Remove from fridge" }
+        let amount = after.food.amount
+        return edit.before.map { "\($0.food.amount.isEmpty ? "1" : $0.food.amount) to \(amount.isEmpty ? "1" : amount)" } ?? "Add \(amount.isEmpty ? "1" : amount)"
+    }
+
+    private func dateLabel(_ edit: AssistantUpdate.Edit) -> String? {
+        guard let after = edit.after else { return nil }
+        let date = after.expiresAt?.formatted(date: .abbreviated, time: .omitted)
+        let prefix = after.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
+        return date.map { "\(prefix) \($0)" } ?? "No expiry date"
     }
 
     private func detail(_ edit: AssistantUpdate.Edit) -> String {
-        guard let after = edit.after else { return "Remove from fridge" }
-        let amount = after.food.amount
-        let change = edit.before.map { "\($0.food.amount.isEmpty ? "1" : $0.food.amount) to \(amount.isEmpty ? "1" : amount)" } ?? "Add \(amount)"
-        let date = after.expiresAt?.formatted(date: .abbreviated, time: .omitted)
-        let prefix = after.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
-        return change + (date.map { " - \(prefix) \($0)" } ?? " - No expiry date")
+        [changeLabel(edit), dateLabel(edit)].compactMap { $0 }.joined(separator: " - ")
     }
 
+    #if !IPHONE_PREVIEW
     private func connect(_ identity: String) async {
         activity = .signIn
         defer { activity = nil }
@@ -504,6 +787,11 @@ struct AssistantView: View {
             errorMessage = error.localizedDescription
         }
     }
+    #endif
+
+    private var chatStock: [FridgeItem] {
+        items.filter { $0.frozenAt == nil && !$0.reserved && $0.claimedBy == nil }
+    }
 
     private func ask(photo: Data? = nil) async {
         guard !isWorking else { return }
@@ -512,53 +800,85 @@ struct AssistantView: View {
         let question = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if photo == nil {
             guard !question.isEmpty, question.utf16.count <= 1000 else { return }
-            #if IPHONE_PREVIEW
-            if let reason = PreviewChat.unavailableReason { errorMessage = reason; return }
-            #endif
             guard canUseAssistant else {
                 requestingChatAccess = true
                 return
             }
             pendingQuestion = question
             message = ""
+            persistChats()
             Haptics.tap()
+        }
+        if let photo {
+            answer = ""
+            output = nil
+            scanPreview = UIImage(data: photo)
+            scanStage = .scanning
         }
         activity = photo == nil ? .reply : .scan
         defer {
             activity = nil
+            if scanStage == .scanning {
+                scanStage = nil
+                scanPreview = nil
+            }
             if errorMessage != nil, let pendingQuestion { message = pendingQuestion }
             pendingQuestion = nil
+            if photo == nil { persistChats() }
         }
-        let stock = items.filter { $0.frozenAt == nil && (photo != nil || (!$0.reserved && $0.claimedBy == nil)) }
+        let stock = photo == nil ? chatStock : items.filter { $0.frozenAt == nil }
         let original = stock.map(AssistantUpdate.Snapshot.init)
         let hour = profile.checkinHour
+        let kitchen = profile.kitchen
         do {
             let consent = try AIConsent(profile)
             let plan: AssistantPlan
             if let photo {
-                plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent)
+                plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent, checkFridge: true)
             } else {
                 let input = ChatRequest(message: question, history: history, user: profile, inventory: original.map(\.food),
                                         expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy)
-                plan = try await APIClient.shared.chat(input, consent: consent)
+                let task = Task { try await APIClient.shared.chat(input, consent: consent) }
+                replyTask = task
+                defer { replyTask = nil }
+                do {
+                    plan = try await task.value
+                } catch {
+                    guard task.isCancelled else { throw error }
+                    message = question
+                    return
+                }
+                if task.isCancelled {
+                    message = question
+                    return
+                }
             }
             guard !needsConsent else { throw APIError.permissionRequired }
-            let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: profile.kitchen.smartTiming,
+            if photo != nil, plan.fridgeDetected == false {
+                scanStage = .missed
+                output = ("scan", plan.message)
+                Haptics.notify(.warning)
+                return
+            }
+            let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: kitchen.smartTiming,
+                                            kitchen: photo == nil ? kitchen : nil,
                                             source: photo == nil ? .manualScrub : .scanIn)
             skipped.removeAll()
             saved = false
             update = batch.isEmpty ? nil : batch
-            scanPreview = batch.isEmpty ? nil : photo.flatMap { UIImage(data: $0) }
             if photo == nil {
+                animatedTurn = history.count
                 history.append(ChatTurn(question: question, answer: plan.message))
             } else {
-                answer = batch.isEmpty ? plan.message : ""
+                // Older Workers cannot distinguish a repeat scan from an unrelated image.
+                scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
+                Haptics.notify(scanStage == .unconfirmed ? .warning : .success)
             }
             let details = batch.edits.map { edit in
                 let name = edit.after?.food.name ?? edit.before?.food.name ?? ""
                 return "\(name): \(detail(edit))"
             }
-            output = (photo == nil ? "answer" : "scan", ([plan.message] + details).joined(separator: "\n"))
+            output = (photo == nil ? "answer" : "scan", ([plan.message] + details + (batch.settings?.summary ?? [])).joined(separator: "\n"))
         } catch APIError.unauthorized {
             KeychainStore.set(nil, for: APIClient.assistantKey)
             signedIn = false
@@ -670,11 +990,7 @@ struct AssistantView: View {
             brief.maxMinutes = maxMinutes
             brief.focus = focus
             activity = .generateRecipes
-            #if IPHONE_PREVIEW
-            let ideas = OfflineRecipes.ideas(stock: stock, brief: brief)
-            #else
             let ideas = try await APIClient.shared.recipes(inventory: stock, kitchen: brief, consent: AIConsent(profile))
-            #endif
             let matches = KitchenStore.shared.matches(ideas, items: recipeStock, servings: kitchen.people)
             let ranked = ideas.filter { recipe in
                 kitchen.permits(recipe) && recipe.minutes <= (maxMinutes ?? 360) &&
@@ -738,6 +1054,7 @@ struct AssistantView: View {
     private func recordOutcome(_ outcome: ChatTurn.Outcome) {
         guard let last = history.indices.last else { return }
         history[last].outcome = outcome
+        persistChats()
     }
 
     private func save(_ batch: AssistantUpdate, undo: Bool = false) {

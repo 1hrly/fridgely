@@ -30,7 +30,7 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
                     accessory
                 }
                 .frame(maxWidth: 440)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, DS.screenPadding)
                 .padding(.vertical, compact ? 10 : 20)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }

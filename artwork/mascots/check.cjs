@@ -60,6 +60,7 @@ async function check() {
             arms:[without("Shell", "Stride"), 2], legs:[without("Cabinet"), 2]};
         for (const [part, [source, expected]] of Object.entries(passes)) {
             const animation = kit.MakeAnimation(source);
+            let restingSoles;
             for (let frame = clip.ip; frame < clip.op; frame++) {
                 animation.seekFrame(frame);
                 canvas.clear(kit.TRANSPARENT);
@@ -71,6 +72,19 @@ async function check() {
                     const top = 4 * i + 3, left = 4 * size * i + 3;
                     assert(!(pixels[top] || pixels[left] || pixels[top + 4 * size * (size - 1)] ||
                         pixels[left + 4 * (size - 1)]), `${label}: clipped at edge`);
+                }
+                if (part === "legs") {
+                    // Compare the bottom pixel of each shoe, allowing a free leg to swing.
+                    const soles = [0, size / 2].map(start => {
+                        for (let y = size - 1; y >= 0; y--)
+                            for (let x = start; x < start + size / 2; x++)
+                                if (pixels[4 * (y * size + x) + 3] >= 128) return y;
+                        assert.fail(label + ": missing shoe");
+                    });
+                    restingSoles ??= soles;
+                    if (["FridgeBirthday", "FridgeChampion", "FridgePulse", "FridgeWelcome"].includes(name))
+                        assert.deepEqual(soles, restingSoles, label + ": feet moved off the ground");
+                    else assert.equal(Math.max(...soles), Math.max(...restingSoles), label + ": lost support");
                 }
                 if (expected) assert.equal(islands(pixels), expected, `${label}: disconnected or crossed limbs`);
                 else frames++;

@@ -12,7 +12,7 @@ struct OnboardingTrackingIntroView: View {
             GroceryArt(mascot: used ? .fridgePancakes : .fridgeChef)
         } accessory: {
             VStack(spacing: 20) {
-                HStack(spacing: 12) {
+                HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(used ? .kitCheckCircle : .iconStrawberry, size: 42)
                         .frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
@@ -30,7 +30,7 @@ struct OnboardingTrackingIntroView: View {
                     }
                     .buttonStyle(KitButtonStyle(variant: .soft, tone: used ? .info : .danger))
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(.iconMilk, size: 42).frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Milk").font(FridgeType.label)
@@ -39,7 +39,7 @@ struct OnboardingTrackingIntroView: View {
                     Spacer()
                 }
             }
-            .padding(18)
+            .padding(DS.cardPadding)
             .softSurface()
         }
     }

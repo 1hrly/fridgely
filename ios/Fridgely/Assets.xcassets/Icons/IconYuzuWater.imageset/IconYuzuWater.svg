@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <rect x="23" y="3" width="18" height="9" rx="3" fill="#FFBD36"/>
+  <path fill="#6099EF" d="M23 12H41Q41 18 48 22Q52 26 52 34V53Q52 61 44 61H20Q12 61 12 53V34Q12 26 16 22Q23 18 23 12"/>
+  <rect x="14" y="25" width="35" height="33" rx="7" fill="#A5DFFF"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M19 28L24 22"/>
+  <rect x="13" y="32" width="38" height="19" rx="2" fill="#FFFFFF"/>
+  <g transform="translate(17 26) scale(.47)">
+<ellipse cx="32" cy="33" rx="28" ry="28" fill="#FFBD36"/>
+  <ellipse cx="32" cy="33" rx="23" ry="23" fill="#FFF3D0"/>
+  <ellipse cx="32" cy="33" rx="20" ry="20" fill="#FFE27B"/>
+  <g transform="rotate(0 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(45 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(90 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(135 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(180 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(225 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(270 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <g transform="rotate(315 32 32)">
+<path fill="none" stroke="#FFF3D0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M32 32V12"/>
+</g>
+  <ellipse cx="32" cy="32" rx="4" ry="4" fill="#FFF3D0"/>
+  <path fill="#57BD65" d="M31 16Q31 2 51 5Q50 18 31 16"/>
+</g>
+</svg>

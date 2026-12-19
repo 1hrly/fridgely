@@ -3,9 +3,7 @@ import SwiftUI
 struct DashboardGuide: View {
     enum Shortcut {
         case add, inventory(Freshness?), checkin, profile
-        #if !IPHONE_PREVIEW
         case assistant(AssistantView.Mode)
-        #endif
     }
 
     let items: [FridgeItem]
@@ -38,7 +36,7 @@ struct DashboardGuide: View {
                 pendingShortcut = shortcut
                 isShowingGuide = false
             }
-            .presentationDetents([.fraction(0.72), .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -50,10 +48,8 @@ struct GuideSheet: View {
         case expiry = "What should I use first?"
         case use = "How do I mark food as used?"
         case checkin = "Can I change my check-in time?"
-        #if !IPHONE_PREVIEW
         case scan = "Can I add items from a photo?"
         case ask = "What can I ask Fridgely?"
-        #endif
         case profile = "Where are my settings?"
     }
 
@@ -90,16 +86,14 @@ struct GuideSheet: View {
             Reply(mascot: .fridgeAlarm,
                   message: "Your check-in time is \(checkinTime). Tap Check-in to change it or turn on expiry reminders. Press and hold a reminder to update your fridge without opening the app.",
                   action: "Change check-in time", shortcut: .checkin)
-        #if !IPHONE_PREVIEW
         case .scan:
             Reply(mascot: .fridgeLens,
-                  message: "Tap Scan fridge and sign in with Apple. Take a clear photo of a shelf, then review the suggestions and uncheck anything you don't want before tapping Apply changes.",
+                  message: "Tap Scan fridge and connect to the assistant. Take a clear photo of a shelf, then review the suggestions and uncheck anything you don't want before tapping Apply changes.",
                   action: "Scan fridge", shortcut: .assistant(.scan))
         case .ask:
             Reply(mascot: .fridgeAssistant,
                   message: "Say \"I bought six eggs and used two.\" You can undo updates in Ask Fridgely. For meal ideas, open Dinner Deck. Use Snap plate to review a meal and log its estimated nutrition.",
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
-        #endif
         case .profile:
             Reply(mascot: .fridgeSettings,
                   message: "Tap your initials at the top of the dashboard to see your profile and check-in time. Turn off App haptics there if you prefer not to feel taps.",
@@ -158,18 +152,18 @@ struct GuideSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DS.screenPadding)
                     .foregroundStyle(Palette.ink)
                     .softSurface()
                 }
-                .padding(16)
+                .padding(DS.cardPadding)
             }
             .scrollPosition($position)
             .onChange(of: selection) {
                 position.scrollTo(edge: .top)
                 readingAnswer = true
             }
-            .fridgeBackground(hour: 9)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Fridgely guide"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -180,9 +174,9 @@ struct GuideSheet: View {
     }
 
     private func answer(_ reply: Reply) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
+                HStack(spacing: DS.itemSpacing) {
                     FridgeMark(image: reply.mascot).frame(width: 76, height: 76)
                     Text(question.rawValue)
                         .fridgeHeading(FridgeType.heading)

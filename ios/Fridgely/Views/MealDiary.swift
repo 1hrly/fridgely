@@ -11,7 +11,7 @@ struct MacroLabel: View {
             Text("~\(macros.calories) kcal\(perServing ? " per serving" : "")").font(FridgeType.label)
             Text("\(macros.protein)g protein · \(macros.carbs)g carbs · \(macros.fat)g fat")
                 .font(FridgeType.detail)
-        }.accessibilityElement(children: .combine)
+        }.liveValue().accessibilityElement(children: .combine)
         SourcesButton()
     }
 }
@@ -53,12 +53,12 @@ struct PlateReview: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 review
                 if let errorMessage { KitAlert(message: errorMessage) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(DS.screenPadding)
         }
         .fridgeActionBar {
             FittingRow {
@@ -78,7 +78,7 @@ struct PlateReview: View {
         if let thumbnail, let image = UIImage(data: thumbnail) {
             ReviewPhoto(image: image)
         }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Text(plate.title).fridgeHeading()
             if let macros = NutritionEstimate.from(selected) { MacroLabel(macros: macros) }
             Text("Only selected portions with known nutrition count. Unmatched foods and hidden ingredients aren't included.")
@@ -88,7 +88,7 @@ struct PlateReview: View {
         if plate.ingredients.isEmpty {
             KitAlert(message: "No matching groceries. You can still log the plate without changing stock.", tone: .info)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 Toggle("Deduct from fridge", isOn: $deduct).font(FridgeType.label)
                 if plate.ingredients.contains(where: { recentlyCooked.contains($0.name.foodKey) }) {
                     KitAlert(message: "Foods used in the last two hours of cooking start unchecked. Select them only if you used more.", tone: .warning)
@@ -105,16 +105,15 @@ struct PlateReview: View {
                             if !excluded.insert(position).inserted { excluded.remove(position) }
                             Haptics.tick()
                         } label: {
-                            HStack {
-                                KitCheckbox(checked: enabled)
-                                VStack(alignment: .leading, spacing: 3) {
+                            GroceryLine {
+                                HStack(spacing: DS.inset) {
+                                    KitCheckbox(checked: enabled)
                                     Text(match.name).font(FridgeType.label)
-                                    Text("Have \(food.amount.isEmpty ? "1" : food.amount)").font(FridgeType.detail)
                                 }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
+                            } amount: {
+                                Text("Have \(food.amount.isEmpty ? "1" : food.amount)").font(FridgeType.detail)
                             }
-                            .frame(minHeight: 44)
+                            .frame(minHeight: DS.rowHeight)
                         }
                         .accessibilityAddTraits(enabled ? .isSelected : [])
                         if enabled {
@@ -127,7 +126,8 @@ struct PlateReview: View {
                             }.kitInput(invalid: amount(at: position) == nil)
                             if let used = amount(at: position) {
                                 let remaining = Decimal(food.quantity ?? 1) - Decimal(used)
-                                Text("\(remaining.formatted()) \(match.unit) left").font(FridgeType.caption)
+                                Text("\(remaining.formatted()) \(match.unit) left").font(FridgeType.caption).liveValue()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
                             } else {
                                 KitAlert(message: "Enter an available amount in the original unit.")
                             }
@@ -198,7 +198,7 @@ struct MealDiary: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .fridgeBackground(hour: 12, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("Meal diary"))
         .sheet(isPresented: $adding, onDismiss: { date = .now }) { AssistantView(profile: profile, mode: .plate) }
     }

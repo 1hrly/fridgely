@@ -3,7 +3,6 @@ import SwiftUI
 // Each group stocks one position in the illustration. Demo food never enters SwiftData.
 private nonisolated struct SampleFridge: Hashable {
     let names: [String]
-    let hour: Int
 
     init(after previous: SampleFridge? = nil) {
         let shelves = [
@@ -15,7 +14,6 @@ private nonisolated struct SampleFridge: Hashable {
         names = shelves.compactMap { options in
             options.filter { !last.contains($0) }.randomElement()
         }
-        hour = [8, 12, 17, 21].filter { $0 != previous?.hour }.randomElement() ?? 12
     }
 }
 
@@ -30,7 +28,7 @@ struct DemoScanView: View {
                 fridge = SampleFridge(after: fridge)
             }
             .id(fridge)
-            .fridgeBackground(hour: fridge.hour, framing: .onboarding)
+            .fridgeBackground(framing: .onboarding)
             .fridgeNavigationTitle(Text("Demo scan"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -59,13 +57,13 @@ private struct DemoScanRound: View {
         VStack(spacing: 0) {
             GeometryReader { space in
                 ScrollView {
-                    VStack(spacing: 12) {
+                    VStack(spacing: DS.itemSpacing) {
                         illustration
-                            .frame(width: max(0, min(340, space.size.width - 36, max(200, space.size.height - 268))))
+                            .frame(width: max(0, min(340, space.size.width - 2 * DS.screenPadding, max(200, space.size.height - 268))))
                         inventory
                     }
                     .frame(maxWidth: 440)
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, DS.screenPadding)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: space.size.height)
                 }
@@ -91,7 +89,7 @@ private struct DemoScanRound: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: 440)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, DS.screenPadding)
             .padding(.vertical, 12)
         }
         .task(id: complete) {
@@ -187,7 +185,7 @@ private struct DemoScanRound: View {
     }
 
     private var inventory: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: DS.itemSpacing) {
             let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout())
             header {
                 Text("Demo fridge").fridgeHeading(FridgeType.heading, color: Palette.cherry)
@@ -199,23 +197,23 @@ private struct DemoScanRound: View {
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("demoScanCount")
             }
-            let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 90), spacing: 8)
-            LazyVGrid(columns: [column], spacing: 10) {
+            let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 88), spacing: DS.itemSpacing)
+            LazyVGrid(columns: [column], spacing: DS.itemSpacing) {
                 ForEach(fridge.names.indices, id: \.self) { index in
                     let arrived = index < count
-                    let cell = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 3))
+                    let cell = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: DS.itemSpacing)) : AnyLayout(VStackLayout(spacing: 3))
                     cell {
                         ZStack {
                             Circle().fill(Palette.sky).opacity(arrived ? 0 : 0.65)
                             if arrived { flyingIcon(index) }
                         }
-                        .frame(width: 34, height: 34)
+                        .frame(width: DS.chipHeight, height: DS.chipHeight)
                         .accessibilityHidden(true)
                         Text(fridge.names[index])
                             .font(FridgeType.caption)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .gridTitle()
                             .opacity(arrived ? 1 : 0)
                             .accessibilityIdentifier("demoGrocery-\(index)")
                         if typeSize.isAccessibilitySize { Spacer() }
@@ -224,7 +222,7 @@ private struct DemoScanRound: View {
                 }
             }
         }
-        .padding(16)
+        .padding(DS.cardPadding)
         .softSurface()
     }
 }

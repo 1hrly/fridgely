@@ -28,8 +28,8 @@ struct InventoryView: View {
         let results = visible
         VStack(spacing: 0) {
             GrocerySearch(text: $search)
-                .frame(height: 52)
-                .padding(.horizontal, 8)
+                .frame(height: DS.rowHeight)
+                .padding(.horizontal, DS.screenPadding - DS.inset)
             freshnessFilters
             if !items.isEmpty { SourcesButton() }
 
@@ -43,7 +43,7 @@ struct InventoryView: View {
                     .accessibilityIdentifier("editItem-\(item.name)")
                     ItemMenu(item: item) { editing = item }
                 }
-                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets(top: 0, leading: DS.cardPadding, bottom: 0, trailing: DS.cardPadding))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Palette.surface.opacity(0.86))
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -61,13 +61,14 @@ struct InventoryView: View {
                     .disabled(item.claimedBy != nil)
                 }
             }
+            .listRowSpacing(DS.itemSpacing)
             .scrollDismissesKeyboard(.interactively)
             .animation(.snappy, value: results.map(\.id))
             .overlay {
                 if results.isEmpty { emptyState }
             }
         }
-        .fridgeBackground(hour: 10, framing: .list)
+        .fridgeBackground(framing: .list)
         .onChange(of: isAdding || editing != nil) { _, opened in
             if opened { Haptics.tap() }
         }
@@ -95,7 +96,7 @@ struct InventoryView: View {
                 }
                 .kitSegmentedControl()
             }
-            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .contentMargins(.horizontal, DS.screenPadding, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .onChange(of: filter, initial: true) { _, selected in
@@ -150,7 +151,7 @@ struct InventoryView: View {
                     SampleFridgeButton()
                 }
             }
-            .padding(16)
+            .padding(DS.cardPadding)
         }
         .defaultScrollAnchor(.center, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
@@ -167,7 +168,7 @@ private struct GrocerySearch: UIViewRepresentable {
         bar.searchBarStyle = .minimal
         bar.placeholder = "Search by name or category"
         bar.searchTextField.backgroundColor = UIColor(KitToken.gray75)
-        bar.searchTextField.layer.cornerRadius = KitToken.radiusXL
+        bar.searchTextField.layer.cornerRadius = DS.innerRadius
         bar.searchTextField.clipsToBounds = true
         bar.setImage(UIImage(resource: .kitSearch), for: .search, state: .normal)
         bar.setImage(UIImage(resource: .kitXCircleFilled), for: .clear, state: .normal)

@@ -162,6 +162,12 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Hi, Rahul"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dashboardGuide"].waitForExistence(timeout: 5))
+        let expiryStatus = app.otherElements["expiryStatus"]
+        XCTAssertTrue(expiryStatus.waitForExistence(timeout: 5))
+        let emptyFrame = expiryStatus.frame
+        XCTAssertEqual(emptyFrame.height, 96, accuracy: 0.5)
+        let addFrame = app.buttons["Add item"].frame
+        XCTAssertEqual(addFrame.height, 54, accuracy: 0.5)
         snapshot("dashboard-empty")
 
         app.buttons["Add item"].tap()
@@ -171,6 +177,8 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["fridgeSummary"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["fridgeSummary"].label.contains("1"))
+        XCTAssertEqual(expiryStatus.frame, emptyFrame)
+        XCTAssertEqual(app.buttons["Add item"].frame, addFrame)
         snapshot("dashboard-one-item")
 
         app.buttons["fridgeSummary"].tap()
@@ -374,6 +382,49 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatReviewsKitchenAndGroceriesTogether() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_CHAT"] = """
+        [{"message":"Review milk and your kitchen settings.","checkinHour":19,
+          "changes":[{"index":-1,"item":{"name":"Milk","quantity":1}}],
+          "kitchenEdits":{"people":4,"addEquipment":["Oven"],"addPantry":["Oil"],"addAvoid":["Walnuts"]}}]
+        """
+        app.launch()
+        let ask = app.buttons["askFridgely"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 8))
+        ask.tap()
+        let composer = app.descendants(matching: .any)["chatMessage"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
+        composer.typeText("Forgot milk. Save cooking for four, oven, oil, avoid walnuts and check in at 7pm.")
+        app.buttons["sendChat"].tap()
+        allowAI(in: app)
+        let apply = app.buttons["Apply changes"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cooking for 4"].exists)
+        XCTAssertTrue(app.staticTexts["Avoid: Walnuts"].exists)
+        func checkMilk(_ present: Bool) {
+            app.buttons["chatSearch"].tap()
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["Milk"].exists, present)
+            app.buttons["Done"].firstMatch.tap()
+        }
+        checkMilk(false)
+        apply.tap()
+        let undo = app.buttons["undoChanges"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        checkMilk(true)
+        if !undo.isHittable { app.swipeUp() }
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["Changes undone"].waitForExistence(timeout: 5))
+        checkMilk(false)
+        app.buttons["Done"].tap()
+        ask.tap()
+        XCTAssertTrue(app.staticTexts["Changes undone"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testChatOpensComposerAndKeepsFollowUpsThroughReview() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
@@ -423,7 +474,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
         ask.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        XCTAssertFalse(first.exists)
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -469,11 +520,32 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testUnrelatedPhotoOffersRetryWithoutReview() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_SCAN"] = """
+        {"message":"No fridge","fridgeDetected":false,"changes":[]}
+        """
+        app.launch()
+        let scan = app.buttons["Scan fridge"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 8))
+        scan.tap()
+        allowAI(in: app)
+        let retry = app.buttons["Try another photo"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Review groceries"].exists)
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+        snapshot("scan-miss")
+        retry.tap()
+        XCTAssertTrue(app.buttons["Choose a photo"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testScanMarkersReviewBeforeApplyingStock() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
         app.launchEnvironment["TEST_SCAN"] = """
-        {"message":"Two groceries","changes":[
+        {"message":"Two groceries","fridgeDetected":true,"changes":[
           {"index":-1,"item":{"name":"Eggs","quantity":6},"bounds":{"left":0.12,"top":0.18,"right":0.33,"bottom":0.37}},
           {"index":-1,"item":{"name":"Milk","quantity":1},"bounds":{"left":0.73,"top":0.17,"right":0.90,"bottom":0.38}}
         ]}
@@ -483,6 +555,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(scan.waitForExistence(timeout: 8))
         scan.tap()
         allowAI(in: app)
+        let review = app.buttons["Review groceries"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+        snapshot("scan-match")
+        review.tap()
         let eggs = app.buttons["scanMarker-1"]
         let milk = app.buttons["scanMarker-2"]
         let apply = app.buttons["Apply changes"]

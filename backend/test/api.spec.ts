@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import { auth } from "../src/routes/auth";
 import { sign } from "hono/jwt";
 import { describe, expect, it } from "vitest";
 import { localHour, runCheckins } from "../src/scheduler";
@@ -8,6 +9,29 @@ const authHeader = async (sub: string) => ({
 });
 
 describe("api", () => {
+  it("disables tester pairing without a configured secret", async () => {
+    const response = await auth.request("/preview", {
+      method: "POST", body: JSON.stringify({ code: "a".repeat(64) }),
+    }, { ...env, PREVIEW_ACCESS_CODE: undefined });
+    expect(response.status).toBe(404);
+  });
+
+  it("requires the preview code and issues only assistant access", async () => {
+    const login = (code: string) => exports.default.fetch("http://api/auth/preview", {
+      method: "POST", body: JSON.stringify({ code, scope: "inventory" }),
+    });
+    expect((await login("b".repeat(64))).status).toBe(401);
+    const response = await login("a".repeat(64));
+    expect(response.status).toBe(200);
+    const { token } = await response.json<{ token: string }>();
+    const headers = { Authorization: "Bearer " + token };
+    expect((await exports.default.fetch("http://api/v1/items", { headers })).status).toBe(403);
+    for (const path of ["assistant", "recipes/optimize", "scans"]) {
+      const result = await exports.default.fetch("http://api/v1/" + path, { method: "POST", headers, body: "{}" });
+      expect(result.status).toBe(400);
+    }
+  });
+
   it("serves health without auth", async () => {
     const res = await exports.default.fetch("http://api/health");
     expect(await res.json()).toEqual({ ok: true });

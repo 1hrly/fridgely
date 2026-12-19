@@ -32,18 +32,26 @@ struct Daylight {
         case 16...18:
             onboardingMascot = .fridgeEvening
             checkinMascot = .fridgeDusk
-            sky = Color(hex: 0xC799FF)
-            horizon = Color(hex: 0xFFAC76)
+            sky = Color(hex: 0xAD88F8)
+            horizon = Color(hex: 0xFF985C)
             ridge = Color(hex: 0x9E7AF2)
             hill = Color(hex: 0xF76183)
         default:
             onboardingMascot = .fridgeNight
             checkinMascot = .fridgeBedtime
-            sky = Color(hex: 0x91A5F4)
-            horizon = Color(hex: 0xCBB5FF)
+            sky = Color(hex: 0x384993)
+            horizon = Color(hex: 0xAD9CED)
             ridge = Color(hex: 0x9174ED)
             hill = Color(hex: 0x6F8ADA)
         }
+    }
+}
+
+struct MascotBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -64,34 +72,78 @@ struct DaylightScene: View {
         }
     }
 
-    let hour: Int
+    let hour: Int?
     var framing: Framing = .onboarding
+    var mascot: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+
     var body: some View {
+        if let hour {
+            landscape(hour)
+        } else {
+            TimelineView(.everyMinute) { tick in
+                landscape(localHour(tick.date))
+            }
+        }
+    }
+
+    private func localHour(_ date: Date) -> Int {
+        var local = calendar
+        local.timeZone = timeZone
+        return local.component(.hour, from: date)
+    }
+
+    private func landscape(_ hour: Int) -> some View {
         let light = Daylight(hour: hour)
         let horizon = framing.horizon
-        ZStack {
+        return ZStack {
             LinearGradient(
-                colors: [light.sky, light.horizon],
+                colors: (16...18).contains(hour)
+                    ? [light.sky, Color(hex: 0xFF8899), light.horizon, Color(hex: 0xFFE49A)]
+                    : [light.sky, light.horizon],
                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: horizon + 0.06)
             )
             skyDetails(light)
-            Hills(horizon: horizon)
-                .fill(light.ridge)
-            Hills(horizon: horizon + 0.04)
-                .fill(light.hill)
-                .scaleEffect(x: -1, y: 1)
+            GeometryReader { bounds in
+                SkyMotion(hour: hour, paused: reduceMotion || phase != .active)
+                    .frame(height: bounds.size.height * horizon)
+            }
+            if let mascot {
+                let side = min(mascot.width, mascot.height)
+                // Match GroceryArt's shadow and the resting wheels of the skater.
+                let ground = mascot.midY + side * 0.425
+                GeometryReader { bounds in
+                    let height = max(1, bounds.size.height)
+                    Hills(horizon: (ground - side * 0.16) / height)
+                        .fill(light.ridge)
+                    Meadow(ground: ground, side: side)
+                        .fill(light.hill)
+                    LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
+                                   startPoint: UnitPoint(x: 0.5, y: ground / height),
+                                   endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                }
+                .clipped()
+            } else {
+                Hills(horizon: horizon)
+                    .fill(light.ridge)
+                Hills(horizon: horizon + 0.04)
+                    .fill(light.hill)
+                    .scaleEffect(x: -1, y: 1)
+            }
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
                 .init(color: Palette.canvas.opacity(0.62), location: 0),
                 .init(color: Palette.canvas.opacity(0), location: 0.16),
-                .init(color: Palette.canvas.opacity(0), location: horizon - 0.01),
-                .init(color: Palette.canvas.opacity(0.97), location: horizon + 0.12),
-                .init(color: Palette.canvas.opacity(0.84), location: 1)
+                .init(color: Palette.canvas.opacity(0), location: mascot == nil ? horizon - 0.01 : 0.16),
+                .init(color: Palette.canvas.opacity(mascot == nil ? 0.97 : 0), location: horizon + 0.12),
+                .init(color: Palette.canvas.opacity(mascot == nil ? 0.84 : 0), location: 1)
             ], startPoint: .top, endPoint: .bottom)
             if framing.hasTextOverSky {
-                Palette.canvas.opacity(0.62)
+                Palette.canvas.opacity(light.night ? 0.64 : 0.46)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: hour)
@@ -134,6 +186,26 @@ struct DaylightScene: View {
     }
 }
 
+// A shallow crest leaves room for the full stance, including the widest poses.
+private struct Meadow: Shape {
+    let ground: CGFloat
+    let side: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let top = ground - side * 0.095
+        let edge = ground + side * 0.08
+        return Path { path in
+            path.move(to: CGPoint(x: 0, y: edge))
+            path.addCurve(to: CGPoint(x: rect.width, y: edge),
+                          control1: CGPoint(x: rect.width * 0.22, y: top - side * 0.06),
+                          control2: CGPoint(x: rect.width * 0.78, y: top - side * 0.06))
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
+        }
+    }
+}
+
 private struct Hills: Shape {
     var horizon: CGFloat
 
@@ -155,6 +227,65 @@ private struct Hills: Shape {
             path.addLine(to: CGPoint(x: w, y: h))
             path.addLine(to: CGPoint(x: 0, y: h))
             path.closeSubpath()
+        }
+    }
+}
+
+private struct SkyMotion: View {
+    let hour: Int
+    let paused: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: paused)) { tick in
+            let time = paused ? 4.0 : tick.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                switch hour {
+                case 6...9, 16...18:
+                    flock(in: &context, size: size, time: time, evening: hour >= 16)
+                case 10...15:
+                    for i in 0..<3 {
+                        let progress = (time / 54 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                        let x = progress * (size.width + 100) - 50
+                        let y = size.height * (0.36 + Double(i) * 0.18)
+                        let cloud = context.resolve(Image(.iconCloud).renderingMode(.template))
+                        var layer = context
+                        layer.opacity = 0.55
+                        var whiteCloud = cloud
+                        whiteCloud.shading = .color(.white)
+                        layer.draw(whiteCloud, in: CGRect(x: x - 35, y: y - 35, width: 70, height: 70))
+                    }
+                default:
+                    for i in 0..<26 {
+                        let x = size.width * Double((i * 37 + 5) % 100) / 100
+                        let y = size.height * Double(15 + (i * 29) % 68) / 100
+                        let r = i.isMultiple(of: 4) ? 2.4 : 1.3
+                        let alpha = 0.72 + 0.28 * sin(time * 1.6 + Double(i))
+                        let dot = CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)
+                        context.fill(Path(ellipseIn: dot), with: .color(.white.opacity(alpha)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func flock(in context: inout GraphicsContext, size: CGSize, time: Double, evening: Bool) {
+        let progress = (time / 15).truncatingRemainder(dividingBy: 1)
+        let lead = progress * (size.width + 132) - 20
+        let altitude = size.height * (evening ? 0.53 : 0.42)
+        for i in 0..<(evening ? 5 : 3) {
+            let index = Double(i)
+            let distance = lead - index * 21
+            let x = evening ? distance : size.width - distance
+            let offset = i.isMultiple(of: 2) ? index * 6 : -index * 5
+            let y = altitude + offset + 7 * sin(time * 0.8 - index)
+            let span = 12 - index
+            let wing = span * (0.22 + 0.42 * sin(time * 10 + index * 2))
+            var bird = Path()
+            bird.move(to: CGPoint(x: x - span, y: y - wing))
+            bird.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: x - span * 0.4, y: y - 5))
+            bird.addQuadCurve(to: CGPoint(x: x + span, y: y - wing), control: CGPoint(x: x + span * 0.4, y: y - 5))
+            context.stroke(bird, with: .color(Color(hex: evening ? 0x563667 : 0x33649B)),
+                           style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
         }
     }
 }

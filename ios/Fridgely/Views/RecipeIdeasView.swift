@@ -20,11 +20,7 @@ struct RecipeIdeasView: View {
 
     var body: some View {
         if options.isEmpty {
-            #if IPHONE_PREVIEW
-            KitEmptyMessage(title: "No offline match", detail: "Try eggs with a stovetop, or fresh fruit with yogurt.", mascot: .fridgeDeck)
-            #else
             KitEmptyMessage(title: "No more matches", detail: "Try a different craving or add a few more groceries.", mascot: .fridgeDeck)
-            #endif
         }
         if recovery { Label("Protein picks first after today's workout", fridgeIcon: .kitSparkles) }
         if let weather {
@@ -36,22 +32,26 @@ struct RecipeIdeasView: View {
         }
         if let option = options.first {
             card(option)
-            details(option).padding(18).softSurface()
+            details(option).padding(DS.cardPadding).softSurface()
         }
     }
 
     private func details(_ option: Option) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Text("From your fridge").cardCaption()
             ForEach(option.recipe.ingredients.indices, id: \.self) { index in
                 let ingredient = option.recipe.ingredients[index]
                 let edit = option.batch.edits[index]
                 let current = available.first { $0.id == edit.id && $0.available }
                 let amount = [ingredient.quantity.formatted(), ingredient.unit].filter { !$0.isEmpty }.joined(separator: " ")
-                HStack(spacing: 12) {
+                HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(GroceryIcon.image(for: ingredient.name, category: edit.before?.food.category), size: 36)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(amount) \(ingredient.name)")
+                        GroceryLine {
+                            Text(ingredient.name).font(FridgeType.label)
+                        } amount: {
+                            Text(amount).font(FridgeType.label)
+                        }
                         if current?.batch != edit.before?.batch {
                             KitAlert(message: "Stock changed. Refresh recipes before cooking.", tone: .warning)
                         } else {
@@ -68,7 +68,6 @@ struct RecipeIdeasView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                #if !IPHONE_PREVIEW
                 let alternatives = substitutes(for: ingredient.name, in: option)
                 if !alternatives.isEmpty {
                     Menu {
@@ -80,7 +79,6 @@ struct RecipeIdeasView: View {
                             .font(FridgeType.detail)
                     }
                 }
-                #endif
             }
             if let pantry = option.recipe.pantry, !pantry.isEmpty {
                 Text("From the pantry: \(pantry.joined(separator: ", "))").font(FridgeType.detail)
@@ -132,7 +130,7 @@ struct RecipeIdeasView: View {
                         FridgeIcon(GroceryIcon.image(for: ingredient.name), size: 76)
                     }
                 }
-                Text(recipe.title).fridgeHeading().multilineTextAlignment(.center)
+                Text(recipe.title).fridgeHeading().gridTitle().minimumScaleFactor(0.75).multilineTextAlignment(.center)
                 if let match = KitchenStore.shared.matches([recipe], items: available, servings: profile.kitchen.people).first {
                     Label("\(recipe.minutes) min · Max \(match.maxServings) servings in stock", fridgeIcon: .kitClock, size: 18)
                         .font(FridgeType.detail)
@@ -143,11 +141,12 @@ struct RecipeIdeasView: View {
                 Text("Swipe left to skip, up to save, right to cook.").font(FridgeType.caption)
                     .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
             }
-            .padding(18)
+            .padding(DS.cardPadding)
+            .deckSlot()
             .softSurface(fill: Palette.butter)
             .background {
                 if options.count > 1 {
-                    RoundedRectangle(cornerRadius: KitToken.radius2XL).fill(Palette.blush).padding(.horizontal, 10).offset(y: 7)
+                    RoundedRectangle(cornerRadius: DS.cardRadius).fill(Palette.blush).padding(.horizontal, 10).offset(y: 7)
                 }
             }
         }

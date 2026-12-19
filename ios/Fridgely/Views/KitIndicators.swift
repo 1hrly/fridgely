@@ -84,13 +84,13 @@ struct KitLoading: View {
     var kind: Kind = .activity
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.itemSpacing) {
             switch kind {
             case .activity:
                 KitLoadingIndicator()
                 Text(label)
             case .reply:
-                Text(label)
+                KitShimmerText(label: label)
                 KitLoadingDots()
             case .generation:
                 KitShimmerText(label: label)

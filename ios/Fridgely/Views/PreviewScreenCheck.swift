@@ -9,14 +9,29 @@ struct PreviewScreenCheck: View {
     @State private var profile = UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18)
     @State private var item = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 6,
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
+                                              unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var sliderFraction = 1.0
+    @State private var keyboardTarget: CGFloat?
+    @State private var showingInspector = false
+    @State private var iconPage: [String] = []
+    @State private var motionHour = 8
     @State private var current = "Preparing"
-    private let screens = ["Dashboard", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
+    private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
                            "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
-                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Loading"]
+                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Scanning", "ScanMiss", "ScanMatch", "Loading"]
 
     var body: some View {
         ZStack { screen.id(current) }
             .allowsHitTesting(false)
+            .sheet(isPresented: $showingInspector) {
+                ShelfInspector(item: sliderItem, profile: profile, applied: { _ in }, checkFraction: sliderFraction)
+                    .presentationDetents([.height(DS.inspectorHeight)])
+                    .allowsHitTesting(false)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                keyboardTarget = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.minY
+            }
             .task { await run() }
     }
 
@@ -25,7 +40,26 @@ struct PreviewScreenCheck: View {
             OnboardingView(previewing: step)
         } else {
             switch current {
+            case "Icons":
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 6), spacing: DS.inset) {
+                    ForEach(iconPage, id: \.self) { name in
+                        VStack(spacing: DS.small) {
+                            let art = GroceryIcon.image(for: name)
+                            Image(art).resizable().scaledToFit().frame(width: 40, height: 40)
+                            Image(art).resizable().scaledToFit().frame(width: 20, height: 20)
+                            Text(name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                    }
+                }
+                .padding(.horizontal, DS.inset)
+                .background(.white)
+            case "Motion":
+                CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
+                                  smartTiming: .constant(false), learnedTime: "6 PM")
             case "Dashboard": DashboardView(profile: profile)
+            case "Morning", "Noon", "Evening", "Night":
+                CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
+                                  remindersEnabled: .constant(false), smartTiming: .constant(false), learnedTime: "6 PM")
             case "Profile": ProfileView(profile: profile)
             case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
             case "Inventory": NavigationStack { InventoryView() }
@@ -57,8 +91,16 @@ struct PreviewScreenCheck: View {
             case "Store": StoreCheckView(profile: profile)
             case "Sample": SampleFridgeView(profile: nil)
             case "Demo": DemoScanView()
+            case "Scanning", "ScanMiss", "ScanMatch":
+                NavigationStack {
+                    ScanFeedback(stage: current == "Scanning" ? .scanning : current == "ScanMiss" ? .missed : .matched(2),
+                                 image: UIImage(resource: current == "ScanMiss" ? .fridgePlate : .demoFridge),
+                                 review: {}, retry: {})
+                        .fridgeBackground()
+                        .fridgeNavigationTitle(Text("Scan fridge"))
+                }
             case "Loading":
-                VStack(spacing: 24) {
+                VStack(spacing: DS.sectionSpacing) {
                     KitLoading(label: "Thinking", kind: .reply)
                     KitLoading(label: "Generating recipes", kind: .generation)
                     KitLoading(label: "Updating shared kitchen")
@@ -66,6 +108,84 @@ struct PreviewScreenCheck: View {
             default: Text(current)
             }
         }
+    }
+
+    // Sample full 2.8 second loops, including swaps in the same mounted picker.
+    private func captureMotion(in folder: URL) async throws {
+        let clock = ContinuousClock()
+        for name in ["welcome", "age", "track", "gender", "done", "Motion"] {
+            current = name
+            try await Task.sleep(for: .milliseconds(450))
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            for hour in name == "Motion" ? [8, 12, 18, 22] : [0] {
+                motionHour = hour
+                let start = clock.now
+                for frame in 0..<40 {
+                    try await clock.sleep(until: start.advanced(by: .milliseconds(85 * frame)))
+                    let image = renderer.image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    let file = "\(name)-\(hour)-\(String(format: "%02d", frame)).png"
+                    try image.pngData()?.write(to: folder.appending(path: file))
+                }
+            }
+        }
+    }
+
+    private func captureTransitions(in folder: URL) async throws {
+        current = "Inventory"
+        try await Task.sleep(for: .milliseconds(700))
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        func capture(_ name: String) throws {
+            let image = renderer.image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            try image.pngData()?.write(to: folder.appending(path: name + ".png"))
+        }
+        func searchBar(in view: UIView) -> UISearchBar? {
+            if let bar = view as? UISearchBar { return bar }
+            for child in view.subviews {
+                if let bar = searchBar(in: child) { return bar }
+            }
+            return nil
+        }
+        guard let bar = searchBar(in: window) else { throw CocoaError(.fileNoSuchFile) }
+        var log = "sample,searchY,keyboardTargetY,focused\n"
+        for i in 0..<26 {
+            if i == 1 { bar.becomeFirstResponder() }
+            if i == 14 { bar.resignFirstResponder() }
+            try await Task.sleep(for: .milliseconds(55))
+            let frame = bar.convert(bar.bounds, to: window)
+            let top = keyboardTarget ?? window.bounds.maxY
+            log += "\(i),\(frame.minY),\(top),\(bar.searchTextField.isFirstResponder)\n"
+            try capture("Keyboard-\(i)")
+        }
+        try log.write(to: folder.appending(path: "Keyboard.csv"), atomically: true, encoding: .utf8)
+        current = "Dashboard"
+        try await Task.sleep(for: .milliseconds(400))
+        showingInspector = true
+        try await Task.sleep(for: .milliseconds(800))
+        for (index, value) in [100, 99, 50, 10, 9, 1, 0, 9, 10, 99, 100].enumerated() {
+            sliderFraction = Double(value) / 100
+            try await Task.sleep(for: .milliseconds(80))
+            try capture("Moving-\(index)-\(value)")
+            try await Task.sleep(for: .milliseconds(350))
+            try capture("Slider-\(index)-\(value)")
+        }
+        showingInspector = false
+        try await Task.sleep(for: .milliseconds(600))
     }
 
     private func run() async {
@@ -77,9 +197,32 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-chatMotionCheck") {
+                current = "Chat"
+                return
+            }
+            if ProcessInfo.processInfo.arguments.contains("-layoutCheck") {
+                context.insert(sliderItem)
+                try await captureTransitions(in: folder)
+            }
+            if ProcessInfo.processInfo.arguments.contains("-motionCheck") {
+                try await captureMotion(in: folder)
+                current = "Motion check complete"
+                return
+            }
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
-            for name in tour + screens {
-                current = name
+            let samples = GroceryArtwork.samples.flatMap { $0 }
+            let iconChecks = ProcessInfo.processInfo.arguments.contains("-iconCheck")
+                ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
+            let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
+                ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
+            for name in checks + iconChecks {
+                if name.hasPrefix("Icons-"), let offset = Int(name.dropFirst(6)) {
+                    iconPage = Array(samples.dropFirst(offset).prefix(48))
+                    current = "Icons"
+                } else {
+                    current = name
+                }
                 try await Task.sleep(for: .milliseconds(name == "Demo" ? 3000 : 850))
                 guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                     .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {

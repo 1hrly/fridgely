@@ -9,7 +9,7 @@ struct ReviewPhoto: View {
 
     var body: some View {
         let portrait = image.size.height > image.size.width
-        RoundedRectangle(cornerRadius: 22)
+        RoundedRectangle(cornerRadius: DS.cardRadius)
             .fill(Palette.sky)
             .aspectRatio(portrait ? 3.0 / 4 : 4.0 / 3, contentMode: .fit)
             .overlay {
@@ -29,7 +29,7 @@ struct ReviewPhoto: View {
                         }
                     }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
     }
 
     @ViewBuilder

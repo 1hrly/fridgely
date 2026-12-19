@@ -17,29 +17,23 @@ struct AIConsentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 FridgeMark(image: .fridgePrivacy).frame(height: 118).frame(maxWidth: .infinity)
-                #if IPHONE_PREVIEW
-                Text("Use on-device AI?").fridgeHeading()
-                Text("Apple Intelligence will use your message, recent chat, groceries, first name, age, gender if provided, check-in settings and kitchen preferences to personalize answers on this iPhone.")
-                Text("This preview doesn't send your chat to Fridgely or Mistral. It can't change your groceries. Turn off AI anytime in Profile.")
-                #else
-                Text("Share with Mistral AI?").fridgeHeading()
-                Text("Fridgely sends requests through Cloudflare to Mistral AI, a third-party provider. What we share depends on the feature:")
+                Text("Share with Wherearound AI?").fridgeHeading()
+                Text("Wherearound AI sends requests through Cloudflare to a third-party AI provider for processing. What we share depends on the feature.")
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Fridge and plate photos", fridgeIcon: .kitCamera).cardCaption()
-                    Text("Your chosen photo and local date help identify groceries, read visible dates or estimate a meal. Fridgely checks your grocery list for duplicates. Plate scans also share available groceries with Mistral to match ingredients.")
+                    Text("Your chosen photo and local date help identify groceries, read visible dates or estimate a meal. Fridgely checks your grocery list for duplicates. Plate scans also share available groceries with Wherearound AI to match ingredients.")
                 }.card()
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Messages and recipes", fridgeIcon: .kitBookOpen).cardCaption()
-                    Text("Chat shares your message, up to six recent exchanges, first name, age and gender if provided, check-in time and reminder settings.")
+                    Text("Chats stay saved on this iPhone until you delete them or your profile. Each request shares your message, up to six recent exchanges, reply style, age and gender if provided, check-in time and reminder settings.")
                     Text("Chat and recipes use groceries, amounts, dates, servings, goals, diet, allergies and exclusions, equipment, pantry, cooking skill, tastes, usual portions and priority foods. Recipes can also use weather conditions.")
                 }.card()
                 Text("Workout data and voice commands stay on your iPhone. Turn off AI anytime in Profile. You can add groceries manually without sharing.")
-                #endif
                 Link("Privacy Policy", destination: FridgelyLinks.privacy).font(FridgeType.label).kitTextLink()
                 if failed { KitAlert(message: "Couldn't save your choice. Please try again.") }
             }
             .font(FridgeType.detail)
-            .padding(20)
+            .padding(DS.screenPadding)
         }
         .fridgeActionBar {
             Button {
@@ -102,7 +96,7 @@ struct FoodSourcesView: View {
                     Text("Fridgely matches grocery names to food groups for your goal. Each group gets up to 100% for three estimated portions per person. The score averages those percentages, counting priority groups more often. It's a shopping aid, not a measure of your health or intake.")
                 }
             }
-            .fridgeBackground(hour: 12, framing: .list)
+            .fridgeBackground(framing: .list)
             .fridgeNavigationTitle(Text("Sources & Methodology"))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

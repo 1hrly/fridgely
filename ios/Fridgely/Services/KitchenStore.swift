@@ -226,6 +226,9 @@ final class KitchenStore {
                     try change(batch, undo ? .undo : waste > 0 ? .spoiled : update.source, shelf: next?.shelf ?? ShelfState(),
                                group: update.batch, consumed: undo ? 0 : used, wasted: undo ? 0 : waste)
                 }
+                if let settings = update.settings {
+                    profile.kitchen = undo ? settings.before : settings.after
+                }
                 if update.oldHour != update.newHour {
                     profile.checkinHour = undo ? update.oldHour : update.newHour
                     profile.kitchen.smartTiming = undo && update.wasSmart

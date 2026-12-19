@@ -16,7 +16,7 @@ struct ProfileView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(spacing: 12) {
+                    VStack(spacing: DS.itemSpacing) {
                         FridgeMark(image: profile.gender.profileMascot)
                             .frame(width: 134, height: 134)
                             .overlay(alignment: .bottomTrailing) {
@@ -52,7 +52,7 @@ struct ProfileView: View {
                     LabeledContent("Member since", value: profile.createdAt.formatted(date: .abbreviated, time: .omitted))
                     #if IPHONE_PREVIEW
                     if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
-                        LabeledContent("Offline preview", value: "Build \(build)")
+                        LabeledContent("Tester preview", value: "Build \(build)")
                     }
                     #endif
                 }
@@ -82,6 +82,9 @@ struct ProfileView: View {
                     if profile.aiConsentVersion == AIConsent.version {
                         Button("Turn off AI processing") {
                             profile.aiConsentVersion = 0
+                            #if IPHONE_PREVIEW
+                            Account.disconnect()
+                            #endif
                             do { try modelContext.save() }
                             catch { saveFailed = true }
                         }
@@ -97,13 +100,13 @@ struct ProfileView: View {
                 Section {
                     Button("Delete Profile", role: .destructive) { isConfirmingReset = true }
                 } footer: {
-                    Text("Removes your profile, groceries, meal diary and saved meal photos from this iPhone and restarts setup.")
+                    Text("Removes your profile, saved chats, groceries, meal diary and saved meal photos from this iPhone and restarts setup.")
                     #if !IPHONE_PREVIEW
                     Text("This doesn't delete your online account. For both, choose Account > Delete Account.")
                     #endif
                 }
             }
-            .fridgeBackground(hour: profile.checkinHour)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Profile"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

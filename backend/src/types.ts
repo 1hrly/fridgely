@@ -1,5 +1,5 @@
 export type AppEnv = {
-  Bindings: Env;
+  Bindings: Env & { PREVIEW_ACCESS_CODE?: string };
   Variables: { userId: string; generation?: string };
 };
 

@@ -6,10 +6,11 @@ import { allowedOutput, guardrails } from "./moderation";
 // Cache only validated interpretations. Resolve against the current inventory even on a cache hit.
 export async function structuredResponse<T, R extends object>(
   c: Context<AppEnv>, request: object, schema: z.ZodType<T>, resolve: (proposal: T) => R | null,
-) {
+  chat?: { retry?: (proposal: T) => Promise<Response> | undefined },
+): Promise<Response> {
   try {
     const body = JSON.stringify({ ...request, guardrails });
-    const cache = await caches.open("fridgely-moderated-v1").catch(() => null);
+    const cache = chat ? null : await caches.open("fridgely-moderated-v1").catch(() => null);
     const key = await cacheKey(c.req.url, c.get("generation") ?? c.get("userId"), body);
     const hit = await cache?.match(key).catch(() => undefined);
     const cached = hit && schema.safeParse(await hit.json().catch(() => null));
@@ -31,6 +32,8 @@ export async function structuredResponse<T, R extends object>(
     }
     const result = await res.json<{ choices: { message: { content: string } }[] }>();
     const proposed = schema.parse(JSON.parse(result.choices[0].message.content));
+    const retry = chat?.retry?.(proposed);
+    if (retry) return await retry;
     const response = resolve(proposed);
     if (!response) return c.json({ error: "ambiguous_change" }, 422);
     if (!await allowedOutput(c.env, proposed)) return c.json({ error: "filtered" }, 403);

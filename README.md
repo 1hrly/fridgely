@@ -37,6 +37,7 @@ Routes (`501` = stub):
 | --- | --- |
 | `GET /health` | done |
 | `GET /privacy`, `GET/POST /support` | public policy and contact form |
+| `POST /auth/preview` | Private tester pairing for an assistant-only session |
 | `POST /auth/apple` | Apple identity token to assistant session by default, `inventory`, `household` with `terms: 1`, or a five-minute `delete` session |
 | `GET`, `POST /v1/household` | shared list, invites, claims, shopping status, reports and blocking; household session only |
 | `POST /v1/reports` | report a generated result; assistant session only |
@@ -58,7 +59,9 @@ Routes (`501` = stub):
 
 Tap the bottom-right **Ask Fridgely** mascot and type a message. Try "What should I use first?" followed by "How would that fit my goal?" The upper-left Help button opens the separate offline guide. Opening chat doesn't send anything. The first send asks for AI consent and, in the full app, Sign in with Apple if needed. **Not Now** returns to local use. Revoke in **Profile > Turn off AI processing**.
 
-Full-app chat sends the current message, local date, groceries, first name, age and gender if supplied, check-in and reminder settings, kitchen preferences and up to six recent exchanges to Mistral via the Worker. It refreshes the snapshot on every send. The conversation clears when you close the sheet. Chat edits require **Apply changes** and support **Undo changes**. Changing the check-in time reschedules enabled reminders but never grants permission.
+Chat answers general questions and follows topic changes. For regular requests, both builds send the current message, local date, groceries, reply style, age and gender if supplied, check-in and reminder settings, kitchen preferences and up to six recent exchanges to Mistral via the Worker. The app refreshes the snapshot on every send. For recognized short greetings and declines the Worker omits the snapshot and requests text only. Use Chat options to start, switch or delete conversations. Chats and drafts stay on this iPhone with your profile until deleted. Reopening a chat restores its messages. Pending changes expire when the sheet closes. Deleting a chat leaves applied changes in place. The greeting uses the saved first name locally. **Search fridge** looks up chat-visible groceries on the phone. Chat uses the Balanced default. Bubbles fit the message and wrap long replies. Ask to log forgotten groceries, correct amounts or dates, record use or waste, change the daily check-in hour or update saved kitchen preferences. Chat edits require **Apply changes** and support **Undo changes**. Changing the check-in time reschedules enabled reminders but never grants permission.
+
+Current questions can use Mistral web search for predefined news categories and Open-Meteo for current conditions in supported cities. Search receives a public category and server time, and weather requests use fixed city-center coordinates. Neither lookup receives chat text, the saved city, or fridge data. News lookups can incur additional charges. Moderated public news snippets may be reused for ten minutes. Source names appear as plain text.
 
 **Scan fridge** offers camera or single-photo selection. The Worker forwards only the compressed JPEG and date to Mistral, not inventory or chat context. Review imports before applying. The Worker requests Mistral input guardrails and checks generated text using `mistral-moderation-2603` before caching or returning it. Verify model access and pricing before deployment.
 
@@ -70,7 +73,7 @@ Full-app chat sends the current message, local date, groceries, first name, age 
 
 - Set `MISTRAL_API_KEY` only in the ignored backend `.dev.vars` for development and as a Worker secret before deploying. Never put it in the app. Tests mock Mistral.
 - Stable system prompts and separate `prompt_cache_key` values allow Mistral to reuse text or vision prefixes. Provider cache hits are not guaranteed.
-- The Worker caches validated plans in a separate named cache for up to 15 minutes per Cloudflare location. The key hashes the authenticated user and exact model request. Text changes, date changes, model changes and inventory changes invalidate text matches. Repeated photos are checked against current stock before suggesting edits. No raw photo, bearer token or prompt is stored in that cache.
+- Chat replies bypass caching. Repeated answers can trigger one additional text-only request. The Worker caches validated scan and recipe plans in a separate named cache for up to 15 minutes per Cloudflare location. The key hashes the authenticated user and exact model request. Text changes, date changes, model changes and inventory changes invalidate text matches. Repeated photos are checked against current stock before suggesting edits. No raw photo, bearer token or prompt is stored in that cache.
 - There is no app usage quota. Cache misses and simultaneous requests can still incur charges. Mistral's own limits apply; failures are not cached or automatically retried.
 
 ## Kitchen engine
@@ -99,7 +102,7 @@ The reported mean is for pure calculation with 150 batches, 600 events and 30 re
 - **Hands-free cooking** reads the current step and listens on supported iPhones in English. Try "next step", "previous step", "repeat step", "swap spinach", "start a six minute timer for onions", "cancel onions timer" or "stop listening". Speech processing is on-device only. Swap ideas are ingredient groups, not verified substitutions; go back to ingredients to remix. Speech stops in the background and never confirms a stock change.
 - Start up to three timers. Enable local alerts for sound while locked. The full app shows the step and timers in a Live Activity, with **I cooked this** only at the final step of an active session. Leaving Cook mode cancels timers; an interrupted app session cannot be resumed from a stale activity. A timer alone never deducts stock.
 - **Use first** is a medium Home Screen widget. **Finished** means the entire displayed amount, not one piece. The app checks the item revision before saving and offers undo on the dashboard for the latest widget change in the current app process. **Next dinner** cycles through available local and saved ideas when there are multiple choices.
-- **Grocery list > Store check** reads package text live or from a selected cart screenshot with Apple Vision. Type a product to correct a label or use the offline preview. Name matches show dates, amounts and reservations. Meal options come from local, saved and previously cooked recipes. Check exact ingredients and package size: this isn't barcode identification or an allergy check. Nothing is bought or deducted.
+- **Grocery list > Store check** reads package text live or from a selected cart screenshot with Apple Vision. Type a product to correct a label or use the tester preview. Name matches show dates, amounts and reservations. Meal options come from local, saved and previously cooked recipes. Check exact ingredients and package size: this isn't barcode identification or an allergy check. Nothing is bought or deducted.
 
 ### Shared kitchen
 
@@ -138,9 +141,13 @@ Press and hold the notification for **Finished**, **Still there** or **Tossed**.
 
 ### Try the native app without installing Xcode
 
-The offline preview is a separate iPhone app (`com.fridgely.app.preview`, iOS 18+). GitHub's Mac runs Xcode, not yours. No simulator, Apple signing secrets in CI or paid membership are needed for this preview. Recipes use a small offline collection (try eggs and a stovetop or fruit with yogurt). Local voice commands, timers and typed store checks are included. CI builds the extension but omits it from the single-profile preview package. Widgets, Live Activities, sign-in, household sharing, camera checks, AI recipes, weather, HealthKit and sync require the full app.
+The tester preview is a separate iPhone app (`com.fridgely.app.preview`, iOS 18+). GitHub Actions builds it without signing credentials and omits the widget extension from the preview package. Widgets, Live Activities, household sharing, live Store check, weather, HealthKit and sync require the full app.
 
-Preview **Ask Fridgely** runs entirely on the iPhone using Apple Foundation Models. It needs iOS 26+ with Apple Intelligence enabled and its model downloaded. It can discuss your saved profile and groceries, but cannot edit stock or change settings. It never sends the conversation to Mistral.
+**Tester pairing** gives access to Mistral chat, Dinner Deck, grocery scans and Snap plate without Apple sign-in. The tester controls their own local fridge. Pairing grants no cloud inventory, household or account management access.
+
+1. Generate a private 64-character lowercase hex code with `openssl rand -hex 32` and save it in a password manager. Keep it out of source control, CI and the IPA.
+2. Deploy the updated Worker and set the optional secret with `cd backend && npx wrangler secret put PREVIEW_ACCESS_CODE`. Enter the code at the prompt. Pairing stays disabled without a valid secret. The Worker still needs `JWT_SECRET` and `MISTRAL_API_KEY`.
+3. Save the same value in the paired Mac’s login Keychain as an application password with service `com.fridgely.preview` and account `PREVIEW_ACCESS_CODE`. Use `security add-generic-password -U -s com.fridgely.preview -a PREVIEW_ACCESS_CODE -w` and enter it at the prompt. The preview installer and `bash ios/preview.sh --launch` now exchange it automatically, restart the app and verify both the new receipt and removal of the temporary file. If pairing is unavailable, the helper launches with the existing session. The iPhone renews its seven-day session through Keychain. Allow AI processing separately on the phone. Turning AI off or resetting the profile clears local pairing. Afterward, run `--launch` to reconnect. Rotation stops renewal with the previous value. Issued sessions can remain valid for up to seven days.
 
 Tap **Demo scan** at the bottom of the dashboard to [preview the scan animation](artwork/Fridgely-Demo-Scan.gif) with a randomly stocked illustration. **Show results** skips to the end, **Scan another fridge** restocks all nine positions, and **Done** closes the demo. It works offline in both builds without the camera and never changes your inventory. Reduce Motion shows the results immediately.
 
@@ -164,22 +171,26 @@ The script sends the saved app, UI tests, Xcode project, plists, preview script 
 
 ### One-command updates on this Mac
 
-After the first AltServer install, run `bash ios/preview.sh --setup` once with the paired iPhone unlocked, Python 3.12 and Apple's `devicectl` available. If the device isn't named `iPhone`, set `IPHONE_UDID` for setup. This creates a local Python environment in ignored `ios/DerivedData`, checks the preview's provisioning profile against the Mac's Apple Development signing identities and remembers only the selected device ID. It doesn't import private keys or save Apple passwords. If no identity matches, use the manual AltServer method instead.
+After the first AltServer install, run `bash ios/preview.sh --setup` once with the paired iPhone unlocked, Python 3.12 and Apple's `devicectl` available. If the device isn't named `iPhone`, set `IPHONE_UDID` for setup. This creates a local Python environment in ignored `ios/DerivedData`, checks the preview's provisioning profile against the Mac's Apple Development signing identities and remembers the selected device ID. The helper caches the matching profile in `~/Library/Caches/FridgelyPreview/` with owner-only permissions. If the profile service is unreachable, it rechecks the cached profile against the connected device, app, team, expiry and Keychain identity before signing. It doesn't import private keys or save Apple passwords. If no identity matches, use the manual AltServer method instead.
 
 For wireless updates, [enable Wi-Fi connections once](https://support.apple.com/en-us/102471): with the cable attached, choose **Finder > iPhone > General > Show this iPhone when on Wi-Fi > Apply**. Unplug, keep the iPhone unlocked on the same Wi-Fi network as the Mac, and try `bash ios/preview.sh --launch`. USB still works when connected. If the phone is away, use `--build-only` now and `--install` later; no second build is needed.
 
 ```sh
 bash ios/preview.sh            # future edits: cloud build, sign locally, update and launch
-bash ios/preview.sh --launch   # just open the existing app, no build or signing
+bash ios/preview.sh --launch   # reopen and refresh AI pairing, no build or signing
 bash ios/preview.sh --install  # install the newest cached build, no GitHub push
 bash ios/preview.sh --verify   # test local signing on a temporary copy, no install
 ```
 
 The installer uses the existing signed preview bundle identifier. It skips reinstalling the same build during normal runs and refuses downgrades. macOS may ask you to allow `codesign` to use your development key in Keychain. Signing stays on this Mac; the original downloaded IPA is untouched.
 
-When the free profile expires (about seven days), use `bash ios/preview.sh --download` to reveal the latest build and install it over the existing app with AltServer and the same Apple account. After renewal, the command reads the new profile directly from the phone. Don't uninstall the preview if you want to keep local data. Check **Profile > Offline preview** for the build number. CI compiles the UI tests but does not run them.
+When the free profile expires (about seven days), use `bash ios/preview.sh --download` to reveal the latest build and install it over the existing app with AltServer and the same Apple account. After renewal, the command reads the new profile directly from the phone. Don't uninstall the preview if you want to keep local data. Check **Profile > Tester preview** for the build number. CI compiles the UI tests but does not run them.
 
-### Automated device tests
+### Live device tests
+
+Use the paired iPhone and the cloud-built preview. No local Xcode installation is required. Launch the preview with `-uiTesting -screenCheck` for screen captures or, when live API spending is requested, `-uiTesting -liveMistralCheck` for real Mistral calls using in-memory test data. Read `tmp/MistralCheck.txt` through Finished and inspect `tmp/ChatCheck` in the app container. Restore a normal launch afterwards.
+
+### Optional XCTest reference
 
 Use a physical iPhone (iOS 18+, Developer Mode enabled) with Xcode 26+. Select the development team and the connected iPhone in Xcode. To start at onboarding, add `-uiTesting` under Edit Scheme > Run > Arguments. This uses a fresh in-memory store on each launch; disable it to return to your saved data.
 

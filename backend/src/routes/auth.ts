@@ -14,6 +14,21 @@ export async function issueSession(env: Env, sub: string, scope: "assistant" | "
   return sign({ sub, scope, exp, generation: session.generation }, env.JWT_SECRET, "HS256");
 }
 
+// The free-profile build lacks Sign in with Apple. Disabled unless explicitly configured.
+auth.post("/preview", bodyLimit({ maxSize: 512, onError: (c) => c.json({ error: "too_large" }, 413) }), async (c) => {
+  const expected = c.env.PREVIEW_ACCESS_CODE;
+  const valid = /^[a-f0-9]{64}$/;
+  if (!expected || !valid.test(expected)) return c.json({ error: "preview_disabled" }, 404);
+  const body = await c.req.json<{ code?: string }>().catch(() => null);
+  const encoder = new TextEncoder();
+  if (typeof body?.code !== "string" || !valid.test(body.code) ||
+      !crypto.subtle.timingSafeEqual(encoder.encode(body.code), encoder.encode(expected))) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
+  c.header("Cache-Control", "no-store");
+  return c.json({ token: await issueSession(c.env, "preview:owner", "assistant") });
+});
+
 // The assistant does not need a cloud copy of the user's profile or inventory.
 auth.post("/apple", bodyLimit({ maxSize: 8192, onError: (c) => c.json({ error: "too_large" }, 413) }), async (c) => {
   const body = await c.req.json<{ identity_token?: string; scope?: string; terms?: number }>().catch(() => null);

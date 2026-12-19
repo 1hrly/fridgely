@@ -19,7 +19,7 @@ struct OnboardingAgeView: View {
                     raised ? .easeOut(duration: 0.12) : .spring(duration: 0.28)
                 }
         } accessory: {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.itemSpacing) {
                 HStack {
                     changeButton("Decrease age", delta: -1)
                     Spacer()
@@ -43,7 +43,7 @@ struct OnboardingAgeView: View {
                     Spacer()
                     changeButton("Increase age", delta: 1)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, DS.screenPadding)
                 ruler
             }
             .padding(.vertical, 20)

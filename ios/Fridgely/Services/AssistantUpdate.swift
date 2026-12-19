@@ -46,14 +46,62 @@ struct AssistantUpdate {
     let oldHour: Int
     let newHour: Int
     let wasSmart: Bool
+    private(set) var settings: Settings?
 
-    init(_ plan: AssistantPlan, original: [Snapshot], hour: Int, smartTiming: Bool = false, check: Date? = nil,
+    struct Settings {
+        let before: Kitchen
+        let after: Kitchen
+        let summary: [String]
+
+        init(_ patch: AssistantPlan.KitchenEdits, kitchen: Kitchen) throws {
+            var next = kitchen
+            next.people = patch.people ?? kitchen.people
+            guard (1...24).contains(next.people) else { throw APIError.http(422) }
+            next.diet = patch.diet ?? kitchen.diet
+            next.goal = patch.goal ?? kitchen.goal
+            next.confident = patch.confident ?? kitchen.confident
+            next.freshness = patch.freshness ?? kitchen.freshness
+            next.equipment.formUnion(patch.addEquipment)
+            var lines: [String] = []
+            if next.people != kitchen.people { lines.append("Cooking for \(next.people)") }
+            if next.diet != kitchen.diet { lines.append("Diet: \(next.diet.rawValue)") }
+            if next.goal != kitchen.goal { lines.append("Goal: \(next.goal.rawValue)") }
+            if next.confident != kitchen.confident { lines.append(next.confident ? "Confident cook" : "Beginner cook") }
+            if next.freshness != kitchen.freshness { lines.append("Freshness: \(next.freshness.rawValue)") }
+            for tool in Appliance.allCases where next.equipment.contains(tool) && !kitchen.equipment.contains(tool) {
+                lines.append("Equipment: \(tool.rawValue)")
+            }
+            func merge(_ values: [String], into list: inout [String], label: String) throws {
+                for value in values {
+                    guard !value.foodKey.isEmpty, value.utf16.count <= 100,
+                          !value.contains(where: { $0.isNewline }) else { throw APIError.http(422) }
+                    guard !list.contains(where: { $0.foodKey == value.foodKey }) else { continue }
+                    guard list.count < 30 else { throw APIError.http(422) }
+                    list.append(value)
+                    lines.append("\(label): \(value)")
+                }
+            }
+            try merge(patch.addAvoid, into: &next.avoid, label: "Avoid")
+            try merge(patch.addPantry, into: &next.pantry, label: "Pantry")
+            guard patch.addPantry.allSatisfy(next.permits) else { throw APIError.http(422) }
+            before = kitchen
+            after = next
+            summary = lines
+        }
+    }
+
+    init(_ plan: AssistantPlan, original: [Snapshot], hour: Int, smartTiming: Bool = false, kitchen: Kitchen? = nil, check: Date? = nil,
          source: StockLedgerEvent.Kind = .manualScrub) throws {
         self.source = source
         oldHour = hour
         wasSmart = smartTiming
         newHour = plan.checkinHour ?? hour
         guard (0..<24).contains(newHour) else { throw APIError.http(422) }
+        if let patch = plan.kitchenEdits {
+            guard let kitchen, source == .manualScrub else { throw APIError.http(422) }
+            let changes = try Settings(patch, kitchen: kitchen)
+            if !changes.summary.isEmpty { settings = changes }
+        }
         edits = try plan.changes.map { change in
             guard change.index == -1 || original.indices.contains(change.index) else { throw APIError.http(422) }
             let before = change.index == -1 ? nil : original[change.index]
@@ -118,7 +166,7 @@ struct AssistantUpdate {
         }
     }
 
-    var isEmpty: Bool { edits.isEmpty && oldHour == newHour }
+    var isEmpty: Bool { edits.isEmpty && oldHour == newHour && settings == nil }
 
     func validate(_ current: [String: FridgeItem], profile: UserProfile, excluding skipped: Set<String>, undo: Bool) throws -> [Edit] {
         let selected = edits.filter { !skipped.contains($0.id) }
@@ -126,7 +174,15 @@ struct AssistantUpdate {
         if recipe != nil || plate != nil {
             guard skipped.isEmpty, undo || selected.allSatisfy({ current[$0.id]?.available == true }) else { throw APIError.http(422) }
         }
-        if oldHour != newHour && profile.checkinHour != (undo ? newHour : oldHour) { throw APIError.http(422) }
+        if let settings {
+            var expected = undo ? settings.after : settings.before
+            if undo && oldHour != newHour { expected.smartTiming = false }
+            guard profile.kitchen == expected else { throw APIError.http(409) }
+        }
+        if oldHour != newHour {
+            guard profile.checkinHour == (undo ? newHour : oldHour),
+                  profile.kitchen.smartTiming == (undo ? false : wasSmart) else { throw APIError.http(409) }
+        }
         for edit in selected {
             let item = current[edit.id]
             let expected = undo ? edit.after : edit.before

@@ -52,67 +52,70 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 16) {
-                    fridgeSummary
-                    if notifications.authorization == .denied,
-                       items.contains(where: { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }) {
-                        Button { isCheckingStock = true } label: {
-                            HStack(spacing: 12) {
-                                FridgeIcon(.kitNotificationOffBell, size: 32)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Quick Stock Check").font(FridgeType.label)
-                                    Text("Reminders are off. Check up to three groceries here.").font(FridgeType.detail)
-                                }
-                                Spacer()
-                                FridgeIcon(.kitChevronRight, size: 16)
-                            }.card(fill: Palette.lilac)
-                        }.buttonStyle(.plain)
-                    }
-                    #if !IPHONE_PREVIEW
-                    if !Household.shared.state.shoppers.isEmpty {
-                        NavigationLink { HouseholdView() } label: {
-                            HStack {
-                                FridgeIcon(.iconBasket, size: 36)
-                                Text("Shopping now: \(Household.shared.state.shoppers)").font(FridgeType.label)
-                                Spacer()
-                                FridgeIcon(.kitPlus)
-                            }.card(fill: Palette.lilac)
-                        }.buttonStyle(.plain)
-                    }
-                    #endif
-                    if let change = notifications.widgetChange {
-                        Button("Undo widget finish") {
-                            do {
-                                try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
-                            } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
-                            notifications.widgetChange = nil
-                        }.buttonStyle(KitButtonStyle(variant: .soft))
-                    }
-                    if !items.isEmpty {
-                        ShelfPreview(items: items, profile: profile, pulse: { isCheckingStock = true }, inspect: { inspecting = $0 })
-                    }
-                    if let shelfChange {
-                        Button("Undo amount change") {
-                            do {
-                                try KitchenStore.shared.dispatch(.review(shelfChange, undo: true), in: modelContext)
-                                Haptics.tap()
-                            } catch { errorMessage = "The item changed. Your newer edit was kept." }
-                            self.shelfChange = nil
-                        }.buttonStyle(KitButtonStyle(variant: .soft))
-                    }
-                    if !urgent.isEmpty { useFirstCard }
-                    KitchenDashboard(profile: profile, items: items.filter { $0.frozenAt == nil }, energy: $energy, remix: remix)
-                    if !items.isEmpty { freshnessCard }
-                    FittingRow(spacing: 14) {
-                        if !items.isEmpty { expiringCard }
-                        checkinCard
-                    }
-                    .frame(minHeight: 140)
+            AppScreenShell(title: firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") {
+                DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
+            } trailing: {
+                Button { isShowingProfile = true } label: {
+                    KitAvatar(initials: profile.initials)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profile")
+            } content: {
+                fridgeSummary
+                useFirstCard
+                if notifications.authorization == .denied,
+                   items.contains(where: { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }) {
+                    Button { isCheckingStock = true } label: {
+                        HStack(spacing: DS.itemSpacing) {
+                            FridgeIcon(.kitNotificationOffBell, size: 32)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Quick Stock Check").font(FridgeType.label)
+                                Text("Reminders are off. Check up to three groceries here.").font(FridgeType.detail)
+                            }
+                            Spacer()
+                            FridgeIcon(.kitChevronRight, size: 16)
+                        }.card(fill: Palette.lilac)
+                    }.buttonStyle(.plain)
+                }
+                #if !IPHONE_PREVIEW
+                if !Household.shared.state.shoppers.isEmpty {
+                    NavigationLink { HouseholdView() } label: {
+                        HStack {
+                            FridgeIcon(.iconBasket, size: 36)
+                            Text("Shopping now: \(Household.shared.state.shoppers)").font(FridgeType.label)
+                            Spacer()
+                            FridgeIcon(.kitPlus)
+                        }.card(fill: Palette.lilac)
+                    }.buttonStyle(.plain)
+                }
+                #endif
+                if let change = notifications.widgetChange {
+                    Button("Undo widget finish") {
+                        do {
+                            try KitchenStore.shared.dispatch(.review(change, undo: true), in: modelContext)
+                        } catch { errorMessage = "That grocery changed. Your newer edit was kept." }
+                        notifications.widgetChange = nil
+                    }.buttonStyle(KitButtonStyle(variant: .soft))
+                }
+                if !items.isEmpty {
+                    ShelfPreview(items: items, profile: profile, pulse: { isCheckingStock = true }, inspect: { inspecting = $0 })
+                }
+                if let shelfChange {
+                    Button("Undo amount change") {
+                        do {
+                            try KitchenStore.shared.dispatch(.review(shelfChange, undo: true), in: modelContext)
+                            Haptics.tap()
+                        } catch { errorMessage = "The item changed. Your newer edit was kept." }
+                        self.shelfChange = nil
+                    }.buttonStyle(KitButtonStyle(variant: .soft))
+                }
+                KitchenDashboard(profile: profile, items: items.filter { $0.frozenAt == nil }, energy: $energy, remix: remix)
+                if !items.isEmpty { freshnessCard }
+                FittingRow(spacing: DS.itemSpacing) {
+                    if !items.isEmpty { expiringCard }
+                    checkinCard
+                }
+                .frame(minHeight: 140)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: 0) {
@@ -120,11 +123,10 @@ struct DashboardView: View {
                     Spacer(minLength: 10)
                     chatButton
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, DS.screenPadding)
                 .padding(.vertical, 12)
             }
-            .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
-            .fridgeNavigationTitle(Text(firstName.isEmpty ? "My fridge" : "Hi, \(firstName)"))
+            .fridgeBackground()
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
                 profile.memory.record(KitchenEvent(kind: .opened))
@@ -157,18 +159,6 @@ struct DashboardView: View {
                     await notifications.refresh()
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { isShowingProfile = true } label: {
-                        KitAvatar(initials: profile.initials)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Profile")
-                }
-            }
             .navigationDestination(for: Freshness.self) { InventoryView(filter: $0) }
             .navigationDestination(for: String.self) { _ in InventoryView() }
             #if !IPHONE_PREVIEW
@@ -181,7 +171,7 @@ struct DashboardView: View {
             .sheet(item: $editing) { ItemEditorView(item: $0) }
             .sheet(item: $inspecting) { item in
                 ShelfInspector(item: item, profile: profile) { shelfChange = $0 }
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.height(DS.inspectorHeight)])
             }
             .fullScreenCover(isPresented: $isShowingDemo) { DemoScanView() }
             .fullScreenCover(isPresented: $isEditingCheckin) {
@@ -250,9 +240,7 @@ struct DashboardView: View {
             if let filter { path.append(filter) } else { path.append("all") }
         case .checkin: isEditingCheckin = true
         case .profile: isShowingProfile = true
-        #if !IPHONE_PREVIEW
         case .assistant(let mode): assistantMode = mode
-        #endif
         }
     }
 
@@ -273,21 +261,17 @@ struct DashboardView: View {
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        Text(status.text)
-                            .font(FridgeType.detail)
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     if !typeSize.isAccessibilitySize {
                         GroceryArt(mascot: status.mascot)
                             .aspectRatio(1, contentMode: .fit)
-                            .frame(minWidth: 72, maxWidth: 132, maxHeight: 132)
+                            .frame(width: DS.statusBannerHeight, height: DS.statusBannerHeight)
                     }
                     FridgeIcon(.kitChevronRight, size: 16)
                         .foregroundStyle(Palette.muted)
                 }
-                .padding(.horizontal, 6)
+
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -295,15 +279,20 @@ struct DashboardView: View {
             .accessibilityValue(status.text)
             .accessibilityIdentifier("fridgeSummary")
 
-            if items.contains(where: { $0.available }) {
-                Button { remix(nil) } label: {
-                    Label("Dinner Deck", fridgeIcon: .kitBookOpen)
-                        .frame(maxWidth: .infinity)
+            Group {
+                if items.contains(where: { $0.available }) {
+                    Button { remix(nil) } label: {
+                        Label("Dinner Deck", fridgeIcon: .kitBookOpen)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("findRecipes")
+                    .buttonStyle(KitButtonStyle(variant: .soft, tone: .danger))
+                } else {
+                    SampleFridgeButton()
                 }
-                .accessibilityIdentifier("findRecipes")
-                .buttonStyle(KitButtonStyle(variant: .soft, tone: .danger))
-                .padding(.top, 18)
             }
+            .frame(height: typeSize.isAccessibilitySize ? nil : DS.ctaHeight)
+            .padding(.top, DS.itemSpacing)
 
             FittingRow {
                 Button { isAdding = true } label: {
@@ -311,17 +300,13 @@ struct DashboardView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KitButtonStyle())
-                #if !IPHONE_PREVIEW
                 Button { assistantMode = .scan } label: {
                     Label("Scan fridge", fridgeIcon: .kitCamera)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery))
-                #endif
             }
-            .padding(.top, 14)
-            if items.isEmpty { SampleFridgeButton() }
-            #if !IPHONE_PREVIEW
+            .padding(.top, DS.itemSpacing)
             FittingRow {
                 Button { assistantMode = .plate } label: {
                     Label("Snap plate", fridgeIcon: .kitCamera).frame(maxWidth: .infinity, minHeight: 44)
@@ -335,15 +320,13 @@ struct DashboardView: View {
             }
             .buttonStyle(KitButtonStyle(variant: .ghost, tone: .info))
             .padding(.top, 8)
-            #endif
         }
         .foregroundStyle(Palette.ink)
-        .padding(.vertical, 6)
-        .animation(.snappy, value: stockCount)
+        .padding(.vertical, DS.inset)
     }
 
     private var freshnessCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             Text("Estimated Freshness").cardCaption()
             let segments = Freshness.allCases.filter { count($0) > 0 }
             GeometryReader { proxy in
@@ -410,7 +393,7 @@ struct DashboardView: View {
                     FridgeIcon(.kitEdit, size: 20)
                 }
                 Spacer()
-                Text(profile.checkinTimeLabel)
+                Text(profile.checkinTimeLabel).liveValue()
                     .fridgeHeading(FridgeType.medium(26, relativeTo: .title2), color: .accentColor)
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
@@ -425,19 +408,55 @@ struct DashboardView: View {
     }
 
     private var useFirstCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Use these first").cardCaption()
-            VStack(spacing: 0) {
-                ForEach(urgent.prefix(5)) { item in
-                    HStack {
-                        ItemRow(item: item, compactIcon: true)
-                        ItemMenu(item: item) { editing = item }
-                    }
-                    .frame(minHeight: 52)
+        let soon = urgent
+        let expired = count(.expired)
+        let calm = soon.isEmpty && expired == 0
+        return VStack(spacing: 0) {
+            if soon.isEmpty {
+                NavigationLink {
+                    InventoryView(filter: expired > 0 ? .expired : nil)
+                } label: {
+                    statusLabel(expired > 0 ? "Check expired items" : "No upcoming alerts", detail: summary.text)
                 }
+                .buttonStyle(.plain)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: DS.itemSpacing) {
+                        ForEach(soon.prefix(5)) { item in
+                            HStack {
+                                NavigationLink(value: Freshness.soon) {
+                                    statusLabel("Use first · \(item.name)", detail: item.expiryLabel)
+                                }
+                                .buttonStyle(.plain)
+                                ItemMenu(item: item) { editing = item }
+                            }
+                            .containerRelativeFrame(.horizontal)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
         }
-        .card()
+        .padding(DS.cardPadding)
+        .frame(height: typeSize.isAccessibilitySize ? nil : DS.statusBannerHeight)
+        .softSurface(fill: calm ? KitTone.success.soft : Palette.butter)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("expiryStatus")
+    }
+
+    private func statusLabel(_ title: String, detail: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: DS.small) {
+                Text(title).cardCaption().lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                Text(detail).font(FridgeType.detail).liveValue()
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            FridgeIcon(.kitChevronRight, size: 16)
+        }
     }
 
     private func sync() async {

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <path fill="none" stroke="#147565" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M35 31L41 7H54"/>
+  <path fill="#6099EF" d="M9 15H53L48 55Q47 61 40 61H22Q15 61 14 55Z"/>
+  <path fill="#E3F6FF" d="M12 18H50L45 55H17Z"/>
+  <path fill="#83E6BE" d="M14 27Q24 21 33 26Q41 30 48 26L45 55Q44 58 38 58H24Q18 58 17 54Z"/>
+  <g transform="translate(26 26) scale(.57)">
+<g transform="rotate(35 32 32)">
+<rect x="15" y="10" width="14" height="47" rx="7" fill="#57BD65"/>
+<path fill="none" stroke="#83E6BE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M20 18V48"/>
+<rect x="18" y="5" width="8" height="10" rx="3" fill="#147565"/>
+<rect x="27" y="10" width="14" height="47" rx="7" fill="#57BD65"/>
+<path fill="none" stroke="#83E6BE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M32 18V48"/>
+<rect x="30" y="5" width="8" height="10" rx="3" fill="#147565"/>
+<rect x="39" y="10" width="14" height="47" rx="7" fill="#57BD65"/>
+<path fill="none" stroke="#83E6BE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M44 18V48"/>
+<rect x="42" y="5" width="8" height="10" rx="3" fill="#147565"/>
+</g>
+</g>
+  <path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 29L20 40"/>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "name": "Fridgely layout",
+  "api": "1.0.0",
+  "main": "layout.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

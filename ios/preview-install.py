@@ -3,6 +3,8 @@
 import asyncio
 import datetime
 import hashlib
+import http.client
+import time
 import json
 import os
 import plistlib
@@ -40,6 +42,15 @@ def installed_preview(device):
     return previews[0]
 
 
+async def phone_profiles(udid):
+    # Let usbmuxd prefer USB when attached and use the paired Wi-Fi connection otherwise.
+    async with await create_using_usbmux(serial=udid, autopair=False) as phone:
+        if not phone.paired:
+            sys.exit("Unlock your iPhone and trust this Mac first.")
+        async with MisagentService(phone) as service:
+            return await service.copy_all()
+
+
 async def signing_material(udid, bundle):
     team = bundle.split(".")[-1]
     app_id = f"{team}.{bundle}"
@@ -47,18 +58,23 @@ async def signing_material(udid, bundle):
         ["/usr/bin/security", "find-identity", "-v", "-p", "codesigning"], text=True
     )
     fingerprints = set(re.findall(r'\b([0-9A-F]{40}) "(?:Apple Development|iPhone Developer):', identities))
-    # Let usbmuxd prefer USB when attached and use the paired Wi-Fi connection otherwise.
-    async with await create_using_usbmux(serial=udid, autopair=False) as phone:
-        if not phone.paired:
-            sys.exit("Unlock your iPhone and trust this Mac first.")
-        async with MisagentService(phone) as service:
-            profiles = await service.copy_all()
+    cache = Path.home() / "Library/Caches/FridgelyPreview/profile.mobileprovision"
+    try:
+        profiles = await asyncio.wait_for(phone_profiles(udid), timeout=15)
+    except (PyMobileDevice3Exception, TimeoutError):
+        if not cache.is_file():
+            raise
+        print("Profile service unavailable. Checking cached preview profile.")
+        candidates = [cache.read_bytes()]
+        from_phone = False
+    else:
+        # Prefer the latest renewal. Never cache profiles belonging to other apps.
+        candidates = [entry.buf for entry in sorted(profiles, key=lambda p: p.plist["ExpirationDate"], reverse=True)
+                      if entry.plist.get("Entitlements", {}).get("application-identifier") == app_id]
+        from_phone = True
 
-    # Multiple renewals can coexist. Never take another app's profile or a wildcard.
-    for entry in sorted(profiles, key=lambda p: p.plist["ExpirationDate"], reverse=True):
-        if entry.plist.get("Entitlements", {}).get("application-identifier") != app_id:
-            continue
-        profile = plistlib.loads(subprocess.check_output(["/usr/bin/security", "cms", "-D"], input=entry.buf))
+    for raw in candidates:
+        profile = plistlib.loads(subprocess.check_output(["/usr/bin/security", "cms", "-D"], input=raw))
         entitlements = profile["Entitlements"]
         expiry = profile["ExpirationDate"].replace(tzinfo=datetime.timezone.utc)
         if (expiry <= datetime.datetime.now(datetime.timezone.utc)
@@ -73,7 +89,17 @@ async def signing_material(udid, bundle):
             fingerprint = hashlib.sha1(cert).hexdigest().upper()
             if fingerprint in fingerprints:
                 print(f"Profile valid until {expiry.astimezone():%Y-%m-%d %H:%M %Z}.")
-                return entry.buf, fingerprint
+                if from_phone:
+                    try:
+                        cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                        with tempfile.TemporaryDirectory(dir=cache.parent) as folder:
+                            staged = Path(folder) / cache.name
+                            staged.write_bytes(raw)
+                            staged.chmod(0o600)
+                            staged.replace(cache)
+                    except OSError:
+                        print("Could not cache the profile. Continuing with the phone copy.")
+                return raw, fingerprint
     sys.exit("No valid Fridgely profile matching this iPhone and Mac signing identity. "
              "Renew with AltServer using the same Apple account, then retry.")
 
@@ -115,6 +141,53 @@ def sign(ipa, folder, bundle, profile, fingerprint):
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], check=True)
     print("Local signature verified.")
     return app
+
+
+def launch_preview(udid, bundle):
+    # Only the configured paired phone receives an assistant-only session.
+    key = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "com.fridgely.preview",
+                          "-a", "PREVIEW_ACCESS_CODE", "-w"], capture_output=True)
+    code = key.stdout.strip().decode()
+    token = None
+    if not key.returncode and re.fullmatch(r"[a-f0-9]{64}", code):
+        connection = http.client.HTTPSConnection("fridgely-api.1hrly.workers.dev", timeout=12)
+        try:
+            connection.request("POST", "/auth/preview", json.dumps({"code": code}),
+                               {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            if response.status == 200:
+                token = json.load(response).get("token")
+        except (OSError, http.client.HTTPException, ValueError):
+            pass
+        finally:
+            connection.close()
+    if not token:
+        print("AI pairing unavailable. Keeping existing iPhone session.")
+        device_command(udid, "process", "launch", bundle)
+        return
+
+    domain = ["--domain-type", "appDataContainer", "--domain-identifier", bundle]
+    with tempfile.TemporaryDirectory() as folder:
+        receipt = Path(folder) / "fridgely-paired.txt"
+        payload = Path(folder) / "fridgely-pairing.json"
+        receipt.write_text("pending")
+        payload.write_text(json.dumps({"code": code, "token": token}))
+        payload.chmod(0o600)
+        for file in (receipt, payload):
+            device_command(udid, "copy", "to", *domain, "--source", str(file),
+                           "--destination", "tmp/" + file.name)
+        device_command(udid, "process", "launch", "--terminate-existing", bundle)
+        for attempt in range(10):
+            time.sleep(0.5)
+            result = Path(folder) / str(attempt)
+            device_command(udid, "copy", "from", *domain, "--source", "tmp/" + receipt.name,
+                           "--destination", str(result))
+            if result.read_text() == "paired":
+                listing = device_command(udid, "info", "files", *domain, "--subdirectory", "tmp")
+                if payload.name not in json.dumps(listing):
+                    print("AI pairing confirmed. Temporary pairing file removed.")
+                    return
+        sys.exit("AI pairing unconfirmed. Unlock the iPhone and retry --launch.")
 
 
 def main(mode):
@@ -163,7 +236,7 @@ def main(mode):
             if result["bundleIdentifier"] != bundle or int(result["bundleVersion"]) != build:
                 sys.exit("Could not confirm the updated preview on the iPhone.")
             print(f"Confirmed build {build} installed.")
-    device_command(udid, "process", "launch", bundle)
+    launch_preview(udid, bundle)
     print("Opened Fridgely Preview.")
 
 

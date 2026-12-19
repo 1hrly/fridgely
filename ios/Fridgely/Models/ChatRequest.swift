@@ -1,7 +1,7 @@
 import Foundation
 
-nonisolated struct ChatTurn: Encodable, Sendable {
-    enum Outcome: String, Encodable, Sendable {
+nonisolated struct ChatTurn: Codable, Sendable {
+    enum Outcome: String, Codable, Sendable {
         case applied, partial, discarded, undone
     }
 
@@ -13,7 +13,6 @@ nonisolated struct ChatTurn: Encodable, Sendable {
 // A fresh, allowlisted snapshot for each turn. Never encode UserProfile or KitchenMemory.
 nonisolated struct ChatRequest: Encodable, Sendable {
     struct Profile: Encodable, Sendable {
-        let firstName: String?
         let age: Int?
         let gender: String?
         let checkinHour: Int
@@ -25,16 +24,23 @@ nonisolated struct ChatRequest: Encodable, Sendable {
         let kitchen: RecipeBrief
     }
 
+    enum ReplyStyle: String, Codable, CaseIterable, Sendable {
+        case brief, balanced, steps
+    }
+
+    let replyStyle: ReplyStyle
     let today: String
     let message: String
     let profile: Profile
     let inventory: [AssistantFood]
     let expired: [Int]
     let includeActivity = true
+    let includeKitchenEdits = true
     var history: [ChatTurn]
 
     @MainActor init(message: String, history: [ChatTurn], user: UserProfile, inventory: [AssistantFood],
-                    expired: [Int], energy: CookingEnergy, now: Date = .now) {
+                    expired: [Int], energy: CookingEnergy, replyStyle: ReplyStyle = .balanced, now: Date = .now) {
+        self.replyStyle = replyStyle
         self.message = message
         self.history = Array(history.suffix(6))
         today = now.formatted(AssistantFood.dateFormat)
@@ -42,9 +48,7 @@ nonisolated struct ChatRequest: Encodable, Sendable {
         self.expired = expired
         let kitchen = user.kitchen
         let memory = user.memory
-        let first = user.name.split(whereSeparator: \.isWhitespace).first
         profile = Profile(
-            firstName: first.map { String(decoding: $0.utf16.prefix(100), as: UTF16.self) },
             age: (13...100).contains(user.age) ? user.age : nil,
             gender: user.gender == .undisclosed ? nil : user.gender.rawValue,
             checkinHour: user.checkinHour,

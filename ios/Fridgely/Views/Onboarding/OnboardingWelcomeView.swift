@@ -10,7 +10,7 @@ struct OnboardingWelcomeView: View {
                 VStack(spacing: 0) {
                     hero
                         .frame(height: max(248, proxy.size.height * 0.57))
-                    VStack(spacing: 18) {
+                    VStack(spacing: DS.sectionSpacing) {
                         VStack(spacing: 0) {
                             Text("Good food.")
                                 .foregroundStyle(Palette.ink)
@@ -28,7 +28,7 @@ struct OnboardingWelcomeView: View {
                             .frame(maxWidth: 310)
                     }
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, DS.screenPadding)
                     .padding(.vertical, 18)
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height * 0.43)
                 }
@@ -38,7 +38,7 @@ struct OnboardingWelcomeView: View {
     }
 
     private var hero: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: DS.itemSpacing) {
             Text("Fridgely")
                 .fridgeHeading(FridgeType.medium(24, relativeTo: .title2), color: .accentColor)
                 .accessibilityLabel("Welcome to Fridgely")
@@ -63,6 +63,7 @@ struct OnboardingWelcomeView: View {
             .accessibilityLabel("Make the skater flip")
             .accessibilityHidden(reduceMotion)
             .frame(maxWidth: 300, maxHeight: .infinity)
+            .anchorPreference(key: MascotBounds.self, value: .bounds) { $0 }
             .padding(.vertical, 16)
         }
         .frame(maxWidth: .infinity)

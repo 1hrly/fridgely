@@ -8,6 +8,9 @@ import SwiftUI
     static func disconnect() {
         guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
         KeychainStore.set(nil, for: APIClient.assistantKey)
+        #if IPHONE_PREVIEW
+        KeychainStore.set(nil, for: APIClient.pairingKey)
+        #endif
         KeychainStore.set(nil, for: APIClient.tokenKey)
         Household.shared.disconnect()
     }
@@ -58,12 +61,12 @@ struct AccountView: View {
                             syncing = false
                         }
                     }
-                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    .signInWithAppleButtonStyle(.black).frame(height: DS.ctaHeight)
                     .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
                 }
             }.disabled(verifying || working)
             Section {
-                Text("Deletion permanently removes your membership, shared posts, linked reports, cloud inventory and stored scans. It also clears this iPhone's profile, groceries, diary, meal photos and saved recipes. Other devices may still have local copies.")
+                Text("Deletion permanently removes your membership, shared posts, linked reports, cloud inventory and stored scans. It also clears this iPhone's profile, saved chats, groceries, diary, meal photos and saved recipes. Other devices may still have local copies.")
                 if working {
                     KitLoading(label: "Deleting account")
                 } else if verifying {
@@ -76,7 +79,7 @@ struct AccountView: View {
                         }
                         identity = token
                     }
-                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    .signInWithAppleButtonStyle(.black).frame(height: DS.ctaHeight)
                     .disabled(ProcessInfo.processInfo.arguments.contains("-uiTesting"))
                     Button("Cancel", role: .cancel) { verifying = false }
                 } else {
@@ -86,7 +89,7 @@ struct AccountView: View {
             }
             Link("Contact Support", destination: FridgelyLinks.support).kitTextLink()
         }
-        .fridgeBackground(hour: 12, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("Account"))
         .navigationBarBackButtonHidden(working)
         .interactiveDismissDisabled(working)

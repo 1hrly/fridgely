@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <path fill="none" stroke="#57BD65" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M32 50V58"/>
+  <path fill="#147565" d="M32 3Q-14 49 32 54Q76 49 32 3"/>
+  <g transform="translate(20 13)">
+<path fill="#57BD65" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+  <g transform="translate(44 13)">
+<path fill="#57BD65" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+  <g transform="translate(32 16)">
+<path fill="#92DA46" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+  <g transform="translate(17 25)">
+<path fill="#28AF8F" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+  <g transform="translate(47 25)">
+<path fill="#28AF8F" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+  <g transform="translate(32 29)">
+<path fill="#57BD65" d="M0 0Q-18 18 0 24Q18 18 0 0"/>
+</g>
+</svg>

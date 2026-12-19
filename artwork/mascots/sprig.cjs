@@ -59,7 +59,8 @@ const still=legs([145,354,153,312],[249,354,239,313]);
 const skip=legs([94,331,152,319,16,6],[227,353,232,316]);
 const run=legs([96,348,133,319,7],[293,328,244,313,17,-7]);
 const sit=legs([93,358,153,354,14],[305,358,237,354,-14]);
-const jumper=legs([97,351,155,327,12,7],[301,351,241,327,-12,-7]);
+// Both shoes support the wide stance. Keep the celebratory motion above the hips.
+const wide=legs([97,351,155,327,12],[301,351,241,327,-12]);
 const together=legs([157,353,164,319],[232,353,224,319]);
 const step=legs([134,354,152,321],[291,337,245,320,-12,-5]);
 const fist=(x,y,r=0,s=100)=>at("Grip",x,y,r,s,p("M-20 8C-28 -7 -13 -23 -4 -26C4 -28 8 -22 5 -16C19 -24 31 -3 18 13Q-4 32 -20 8Z",ink));
@@ -133,7 +134,7 @@ const board=g("Cruiser",{},dot(118,366,13,ink),dot(271,366,13,ink),
     p("M37 320Q67 337 101 337H303Q336 338 360 316Q352 357 300 357H105Q48 356 37 320Z",red),
     l("M69 337Q84 342 106 342H302Q326 342 342 334",ink,7));
 const skating=legs([117,321,157,296,0,0,1],[260,321,258,290]);
-scene("Welcome",g("Kick push",{a:[200,343],pos:move(200,343,0,-6,34)},g("Balance",sway(196,349,0,-4,39),skating,board),torso({r:3,dy:-4,look:7,mood:"grin",peek:-6,
+scene("Welcome",g("Balance",{},skating,board),g("Kick push",{pos:move(0,0,0,-6,34)},torso({r:3,dy:-4,look:7,mood:"grin",peek:-6,
     back:[wave,l("M119 204C56 190 33 213 34 238",ink,18)],
     front:[at("Market",21,84,0,69,bag),l("M34 238Q35 260 67 259",ink,18),fist(67,259,25)]})));
 const click=pop("Shutter",204,236,k([[0,[100,100]],[31,[100,100]],[38,[94,94]],[47,[103,103]],[64,[100,100]],[168,[100,100]]]),
@@ -177,7 +178,7 @@ const cake=g("Cake",sway(246,302,2,-5),
     b(183,247,122,66,11,sun),b(183,273,122,13,1,petal),b(166,308,158,13,6,sky),
     p("M179 250Q179 239 193 239H296Q311 239 310 252C310 269 292 269 287 258C284 281 257 277 256 257C253 276 232 275 229 258C219 276 203 270 203 258Q181 272 179 250Z",red),
     b(236,213,14,27,2,sky),rot("Candle",243,209,nod(0,-17),p("M243 215C222 213 240 202 244 193Q264 212 243 215Z",sun)));
-character("Birthday",jumper,{r:3,dy:18,mood:"laugh",leaves:greenLeaf(160,84,-8,78),head:hat,
+character("Birthday",wide,{r:3,dy:18,mood:"laugh",leaves:greenLeaf(160,84,-8,78),head:hat,
     back:[waveL,l("M279 205Q339 208 337 253",ink,18)],
     front:[g("Serve",{pos:[8,34],scale:[82,82]},cake),l("M337 253Q334 282 261 277",ink,18),fist(261,277,-18)]});
 
@@ -221,7 +222,7 @@ const cup=g("Trophy",{},l("M133 217C50 182 97 286 147 253",sun,14),l("M250 217C3
     p("M129 201H260Q260 286 195 286Q129 286 129 201Z",sun),b(145,304,100,24,6,sun),
     p("M173 224H198V262H185V236H173Z",cream),b(119,198,150,13,6,"#F89820"));
 const celebrate=(x,y,r,c,t)=>g("Paper",{pos:k([[0,[x,y]],[t,[x+8,y-35]],[76,[x-12,y+54]],[110,[x,y+85]],[129,[x,y]],[168,[x,y]]]),r:k([[0,r],[103,r+180],[128,r],[168,r]]),opacity:k([[0,100],[59,100],[100,0],[125,0],[151,100],[168,100]])},b(-5,-14,10,28,2,c));
-character("Champion",jumper,{r:-5,mood:"laugh",...carry(cup,[104,247,34],[282,248,-32],{pos:move(0,0,6,-14,32)})},
+character("Champion",wide,{r:-5,mood:"laugh",...carry(cup,[104,247,34],[282,248,-32],{pos:move(0,0,6,-14,32)})},
     [celebrate(57,148,-38,red,15),celebrate(336,83,38,sky,10),celebrate(73,69,-22,sun,18),celebrate(366,168,20,green,19)]);
 const basket=g("Empty",{},
     p("M98 242H301L282 318Q281 329 270 329H130Q120 329 118 318Z",sky),
@@ -275,6 +276,14 @@ character("Lens",together,{r:3,up:7,peek:4,look:-3,
     ...carry([phone,tomato,viewfinder],[111,258,26],[284,258,-22],{pos:move(0,0,0,-7,35)})},
     [spark(342,112,87,56,sky)]);
 
+const scanBadge=(color,...marks)=>[b(122,210,141,104,23,cream),dot(192,262,42,color),marks.map(mark=>l(mark,cream,12))];
+character("ScanMiss",together,{r:-6,look:-3,up:7,mood:"oops",
+    head:[l("M139 111L156 103",ink,6),l("M222 103L240 111",ink,6)],
+    ...carry(scanBadge(scarlet,"M176 246L208 278","M208 246L176 278"),[122,269,28],[263,269,-28],sway(192,262,0,-8))});
+character("ScanMatch",skip,{r:4,mood:"laugh",
+    ...carry(scanBadge(pine,"M170 261L186 277L215 246"),[122,269,28],[263,269,-28],{pos:move(0,0,0,-14,31)})},
+    [spark(342,112,87,56,sun),spark(46,161,72,38,sun)]);
+
 const salad=[e(196,268,109,52,navy),e(196,262,109,49,sky),e(196,258,97,39,cream),
     [0,1,2,3,4,5].map(i=>rot("Leaf",194,254,i*60,e(194,230,20,14,i%2?leaf:green))),
     e(193,254,33,27,"#FFE2AF"),e(193,250,33,28,cream),dot(195,249,16,sun),
@@ -303,7 +312,7 @@ character("Privacy",still,{r:0,look:0,mood:"smile",...carry(shield,[129,253,33],
 
 const clipped=[b(128,203,136,126,15,navy),b(121,198,136,125,15,sky),b(132,209,114,103,8,cream),
     b(159,192,62,26,8,sun),b(171,201,38,6,3,"#E28122")];
-character("Pulse",jumper,{r:-4,mood:"joy",
+character("Pulse",wide,{r:-4,mood:"joy",
     ...carry([clipped,dot(190,264,38,plum),badgeCheck(190,264,101,cream)],[126,261,27],[256,261,-27],{pos:move(0,5,0,-8,31)})},
     [spark(63,146,85,28,red),spark(323,85,98,42),spark(348,125,61,50,sky)]);
 const rows=[0,1,2].map(i=>g("Entry",{pos:move(0,0,5,0,19+i*17)},

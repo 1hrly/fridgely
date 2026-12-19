@@ -21,7 +21,7 @@ struct ScanView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.itemSpacing) {
             FridgeMark(image: plate ? .fridgePlate : .fridgeLens).frame(height: 110).frame(maxWidth: .infinity)
             if !available || authorization == .denied || authorization == .restricted {
                 KitAlert(message: "Choose a single photo instead or add groceries by hand.", tone: .info,
@@ -41,7 +41,7 @@ struct ScanView: View {
                     Label("Take a photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
                 }.buttonStyle(KitButtonStyle())
             }
-            Text(plate ? "Mistral AI will match groceries and portions. Review before logging." : "Mistral AI will identify groceries and read visible dates. Check results before adding.")
+            Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Wherearound AI will identify groceries and read visible dates. Check results before adding.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             Button { picking = true } label: {
                 Label("Choose a photo", fridgeIcon: .kitImageSquarePictureLibrary).frame(maxWidth: .infinity)

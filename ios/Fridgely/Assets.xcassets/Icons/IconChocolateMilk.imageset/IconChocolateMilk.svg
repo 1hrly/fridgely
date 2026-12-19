@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
+  <rect x="23" y="3" width="18" height="9" rx="3" fill="#91472C"/>
+  <path fill="#6099EF" d="M23 12H41Q41 18 48 22Q52 26 52 34V53Q52 61 44 61H20Q12 61 12 53V34Q12 26 16 22Q23 18 23 12"/>
+  <rect x="14" y="25" width="35" height="33" rx="7" fill="#FFC783"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M19 28L24 22"/>
+  <rect x="13" y="32" width="38" height="19" rx="2" fill="#FFFFFF"/>
+  <g transform="translate(20 29) scale(.38)">
+<g transform="rotate(18 32 32)">
+<rect x="14" y="5" width="36" height="52" rx="5" fill="#91472C"/>
+<rect x="17" y="8" width="13" height="11" rx="2" fill="#D77A3B"/>
+<rect x="17" y="22" width="13" height="11" rx="2" fill="#D77A3B"/>
+<rect x="34" y="8" width="13" height="11" rx="2" fill="#D77A3B"/>
+<rect x="34" y="22" width="13" height="11" rx="2" fill="#D77A3B"/>
+<path fill="#C3ABFF" d="M12 25L52 34V55Q52 60 46 60H18Q12 60 12 55Z"/>
+<path fill="#8567DA" d="M12 35L52 42V55Q52 60 46 60H18Q12 60 12 55Z"/>
+<path fill="#FFE27B" d="M32 41Q33 47 41 48Q34 49 32 56Q30 50 23 48Q30 47 32 41"/>
+</g>
+</g>
+</svg>

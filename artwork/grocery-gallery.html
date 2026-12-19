@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fridgely · Grocery icons</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8fc;color:#191c2d;font:16px -apple-system,system-ui,sans-serif}
+header,main{max-width:1140px;margin:auto;padding:24px 16px}header{padding-bottom:8px}
+h1{letter-spacing:-1px;font-size:32px;margin:16px 0 24px}small{color:#6940b4;font-size:14px;font-weight:600}
+input{width:100%;padding:0 16px;height:48px;font:inherit;border:1px solid #d9dbe3;border-radius:12px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}button{min-height:36px;padding:0 16px;font:inherit;font-size:14px;border:none;background:#e9eaf1;color:inherit;border-radius:999px;cursor:pointer}
+[aria-pressed=true]{background:#6240ad;color:white}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
+article{padding:16px;text-align:center;background:white;border-radius:20px;font-size:14px;min-height:130px}img{display:block;margin:0 auto 12px;width:64px;height:64px}
+#count{color:#505469;font-size:14px}main{padding-top:0}p{margin:12px 0}
+</style>
+<header><small>FRIDGELY &nbsp; / &nbsp; ARTWORK</small><h1>Grocery icons</h1>
+<input id="query" type="search" placeholder="Search for pomegranate, anar, coconut water…" aria-label="Search icons">
+<nav aria-label="Food group"></nav><p id="count" role="status"></p></header>
+<main><section></section></main>
+<script src="grocery-gallery.js"></script>
+<script>
+const section=document.querySelector('section'), query=document.querySelector('input')
+let filter='All'
+function render(){
+ const term=query.value.trim().toLowerCase()
+ const results=icons.filter(([group,key,aliases])=>(filter==='All'||filter===group)&&aliases.some(a=>a.includes(term)))
+ document.querySelector('#count').textContent=results.length+' of '+icons.length+' new illustrations'
+ section.replaceChildren(...results.map(([group,key,aliases])=>{
+  const card=document.createElement('article'),image=new Image()
+  image.src='../ios/Fridgely/Assets.xcassets/Icons/Icon'+key+'.imageset/Icon'+key+'.svg'
+  image.alt=''
+  card.append(image,aliases[0][0].toUpperCase()+aliases[0].slice(1))
+  return card
+ }))
+}
+for(const group of ['All',...new Set(icons.map(i=>i[0]))]){
+ const button=document.createElement('button')
+ button.textContent=group
+ button.setAttribute('aria-pressed',group===filter)
+ button.onclick=()=>{filter=group;for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b===button);render()}
+ document.querySelector('nav').append(button)
+}
+query.oninput=render
+render()
+</script></html>

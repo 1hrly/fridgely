@@ -30,6 +30,7 @@ final class UserProfile {
     // Optional attributes keep existing profiles eligible for lightweight migration.
     private var kitchenData: Data?
     private var memoryData: Data?
+    @Attribute(.externalStorage) var chatArchive: Data?
 
     var kitchen: Kitchen {
         get { kitchenData.flatMap { try? JSONDecoder().decode(Kitchen.self, from: $0) } ?? Kitchen() }
@@ -68,7 +69,7 @@ final class UserProfile {
 
 // A different provider or a material change to the data shared requires a new opt-in.
 nonisolated struct AIConsent: Sendable {
-    static let version = 2
+    static let version = 3
 
     @MainActor init(_ profile: UserProfile) throws {
         guard profile.aiConsentVersion == Self.version else { throw APIError.permissionRequired }

@@ -45,7 +45,7 @@ struct ItemEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 12) {
+                    HStack(spacing: DS.itemSpacing) {
                         FridgeIcon(GroceryIcon.image(for: name, category: category), size: 44)
                         TextField("Name, e.g. Milk", text: $name)
                             .kitInput(focused: isNameFocused, invalid: trimmedName.utf16.count > 100)
@@ -105,7 +105,7 @@ struct ItemEditorView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: category) { Haptics.tick() }
             .onChange(of: unit) { Haptics.tick() }
-            .fridgeBackground(hour: 16, framing: .list)
+            .fridgeBackground(framing: .list)
             .fridgeNavigationTitle(Text(item == nil ? "Add Item" : "Edit Item"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

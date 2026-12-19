@@ -69,7 +69,7 @@ struct FridgePulseView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: DS.sectionSpacing) {
                     if answers.count < cards.count {
                         let current = cards[answers.count]
                         HStack {
@@ -84,7 +84,7 @@ struct FridgePulseView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .padding(20)
+                .padding(DS.screenPadding)
                 .animation(reduceMotion ? nil : .snappy, value: answers.count)
             }
             .fridgeActionBar {
@@ -97,7 +97,7 @@ struct FridgePulseView: View {
                     Button(action: undo) { Label("Undo last reply", fridgeIcon: .kitUndo).frame(minHeight: 44) }
                 }
             }
-            .fridgeBackground(hour: profile.checkinHour)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Fridge Pulse"))
             .toolbar { Button("Done") { dismiss() } }
             .alert("This shelf changed. Reopen Fridge Pulse to check again.", isPresented: $failed) {
@@ -112,25 +112,37 @@ struct FridgePulseView: View {
         let (partial, title) = partialReply(food)
         SwipeCard(left: "Finished", right: "Still here",
                   onLeft: { reply(current, 0) }, onRight: { reply(current, amount) }) {
-            VStack(spacing: 14) {
-                FridgeIcon(GroceryIcon.image(for: food.name, category: food.category), size: 124)
-                Text("Still got \(food.name)?").fridgeHeading()
-                Text("\(food.amount.isEmpty ? "1" : food.amount) on the shelf").font(FridgeType.label)
-                if let date = current.expiresAt {
-                    let label = current.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
-                    Text("\(label) \(date.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(Palette.amber)
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
+                GroceryLine {
+                    HStack(spacing: DS.inset) {
+                        FridgeIcon(GroceryIcon.image(for: food.name, category: food.category), size: DS.rowHeight)
+                        VStack(alignment: .leading, spacing: DS.small) {
+                            Text("Still got \(food.name)?").fridgeHeading(FridgeType.heading)
+                            if let date = current.expiresAt {
+                                let label = current.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
+                                Text("\(label) \(date.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(FridgeType.caption).foregroundStyle(Palette.amber)
+                            }
+                        }
+                    }
+                } amount: {
+                    VStack(alignment: .trailing, spacing: DS.small) {
+                        Text(food.amount.isEmpty ? "1" : food.amount).font(FridgeType.heading)
+                        Text("on the shelf").font(FridgeType.caption).foregroundStyle(Palette.muted)
+                    }
                 }
+                Divider()
                 if partial > 0 {
                     Text("Tap for \(title.lowercased())").font(FridgeType.detail).foregroundStyle(Palette.muted)
                 } else {
                     Text("Tap if it's still here").font(FridgeType.detail).foregroundStyle(Palette.muted)
                 }
             }
-            .padding(24).frame(maxWidth: .infinity)
+            .padding(DS.screenPadding).frame(maxWidth: .infinity)
             .softSurface()
             .background {
                 if answers.count + 1 < cards.count {
-                    RoundedRectangle(cornerRadius: 22).fill(Palette.lilac).padding(.horizontal, 12).offset(y: 10)
+                    RoundedRectangle(cornerRadius: DS.cardRadius).fill(Palette.lilac).padding(.horizontal, 12).offset(y: 10)
                 }
             }
         }

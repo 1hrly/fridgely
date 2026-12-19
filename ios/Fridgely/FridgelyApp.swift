@@ -10,10 +10,28 @@ struct FridgelyApp: App {
         let process = ProcessInfo.processInfo
         let isUITesting = process.arguments.contains("-uiTesting")
         // Adding a widget App Group must not redirect an existing private SwiftData store.
-        let config = ModelConfiguration(isStoredInMemoryOnly: isUITesting, groupContainer: .none)
+        var config = ModelConfiguration(isStoredInMemoryOnly: isUITesting, groupContainer: .none)
+        #if IPHONE_PREVIEW
+        if isUITesting && process.arguments.contains("-archiveCheck") {
+            let url = FileManager.default.temporaryDirectory.appending(path: "ChatTest.store")
+            config = ModelConfiguration(url: url, cloudKitDatabase: .none)
+        }
+        #endif
         container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, LedgerRecord.self, configurations: config)
         guard let container else { return }
         let context = container.mainContext
+        #if IPHONE_PREVIEW
+        if isUITesting && process.arguments.contains("-archiveCheck") {
+            if process.arguments.contains("-seedChats") {
+                let user = UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18)
+                user.aiConsentVersion = AIConsent.version
+                for prior in (try? context.fetch(FetchDescriptor<UserProfile>())) ?? [] { context.delete(prior) }
+                context.insert(user)
+                try? context.save()
+            }
+            return
+        }
+        #endif
         #if DEBUG
         if isUITesting, process.arguments.contains("-testProfile") {
             context.insert(UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18))
@@ -29,6 +47,9 @@ struct FridgelyApp: App {
             KitchenStore.shared.perform(.bootstrap, in: context)
         }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+            #if IPHONE_PREVIEW
+            APIClient.importTesterPairing()
+            #endif
             NotificationManager.shared.configure(context: context)
             CookActivity.closeOrphans()
         }
@@ -39,6 +60,13 @@ struct FridgelyApp: App {
             if let container {
                 #if IPHONE_PREVIEW
                 if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
+                    ProcessInfo.processInfo.arguments.contains("-archiveCheck"),
+                    let user = try? container.mainContext.fetch(FetchDescriptor<UserProfile>()).first {
+                    AssistantView(profile: user, mode: .ask, archiveCheck: true).modelContainer(container)
+                } else if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
+                    ProcessInfo.processInfo.arguments.contains("-liveMistralCheck") {
+                    LiveMistralCheck().modelContainer(container)
+                } else if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
                     ProcessInfo.processInfo.arguments.contains("-screenCheck") {
                     PreviewScreenCheck().modelContainer(container)
                 } else {
