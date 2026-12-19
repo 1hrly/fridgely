@@ -58,15 +58,10 @@ struct OnboardingAgeView: View {
         Button {
             withAnimation(reduceMotion ? nil : .snappy) { age += delta }
         } label: {
-            FridgeIcon(delta < 0 ? .kitMinus : .kitPlus, size: 26)
-                .foregroundStyle(delta < 0 ? Palette.cherry : Palette.blue)
-                .frame(width: 48, height: 48)
-                .background(delta < 0 ? Palette.blush : Palette.sky, in: Circle())
-                .contentShape(Circle())
+            FridgeIcon(delta < 0 ? .kitMinus : .kitPlus, size: 24)
         }
         .accessibilityLabel(label)
-        .buttonStyle(SetupPressStyle())
-        .opacity(ages.contains(age + delta) ? 1 : 0.35)
+        .buttonStyle(KitButtonStyle(variant: .soft, tone: delta < 0 ? .danger : .info, uniform: true))
         .disabled(!ages.contains(age + delta))
     }
 

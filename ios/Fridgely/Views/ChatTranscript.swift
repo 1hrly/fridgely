@@ -112,6 +112,9 @@ struct KitMarkdown: View {
         guard var result = try? AttributedString(markdown: text, options: options) else { return AttributedString(text) }
         result.link = nil
         result.imageURL = nil
+        for run in result.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+            result[run.range].font = FridgeType.label
+        }
         return result
     }
 

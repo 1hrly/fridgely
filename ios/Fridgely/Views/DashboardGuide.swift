@@ -149,7 +149,7 @@ private struct GuideSheet: View {
                                 HStack {
                                     Text(topic.rawValue).multilineTextAlignment(.leading)
                                     Spacer()
-                                    FridgeIcon(.iconSuggest, size: 19).foregroundStyle(Color.accentColor)
+                                    FridgeIcon(.kitArrowRight, size: 19).foregroundStyle(Color.accentColor)
                                 }
                                 .padding(.vertical, 12)
                                 .frame(minHeight: 48)

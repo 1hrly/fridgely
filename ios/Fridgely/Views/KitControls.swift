@@ -2,7 +2,7 @@ import SwiftUI
 
 // Apps SDK UI light variants, using the iOS control sizes (2xl and 3xl).
 enum KitTone {
-    case secondary, info, discovery, warning, danger
+    case secondary, info, discovery, warning, danger, success
 
     var text: Color {
         switch self {
@@ -11,6 +11,7 @@ enum KitTone {
         case .discovery: KitToken.purple600
         case .warning: KitToken.orange700
         case .danger: KitToken.red600
+        case .success: KitToken.green700
         }
     }
 
@@ -21,6 +22,7 @@ enum KitTone {
         case .discovery: KitToken.purple50
         case .warning: KitToken.orange50
         case .danger: KitToken.red50
+        case .success: KitToken.green50
         }
     }
 }

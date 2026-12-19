@@ -27,13 +27,8 @@ struct OnboardingTrackingIntroView: View {
                         withAnimation(reduceMotion ? nil : .snappy) { used.toggle() }
                     } label: {
                         Text(used ? "Undo" : "Used")
-                            .font(FridgeType.medium(14, relativeTo: .subheadline))
-                            .padding(.horizontal, 15)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(used ? Palette.blue : Palette.cherry)
-                            .background(used ? Palette.sky : Palette.blush, in: Capsule())
                     }
-                    .buttonStyle(SetupPressStyle())
+                    .buttonStyle(KitButtonStyle(variant: .soft, tone: used ? .info : .danger))
                 }
                 HStack(spacing: 12) {
                     FridgeIcon(.iconMilk, size: 42).frame(height: 48)

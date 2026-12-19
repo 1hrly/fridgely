@@ -57,10 +57,9 @@ struct FridgeIcon: View {
             case .iconHaptics:
                 tilt = -11
                 dx = 0.05
-            case .kitArrowRight, .kitChevronRight, .kitArrowLeft, .kitUndo, .iconSuggest:
+            case .kitArrowRight, .kitChevronRight, .kitArrowLeft, .kitUndo:
                 directional = true
                 dx = image == .kitArrowRight || image == .kitChevronRight ? 0.12 : -0.12
-                dy = image == .iconSuggest ? -0.1 : 0
             case .kitArrowUpLg:
                 dy = -0.08
             case .kitCheckCircle, .kitCheck, .kitPlus, .kitMinus, .kitCamera, .kitChat:

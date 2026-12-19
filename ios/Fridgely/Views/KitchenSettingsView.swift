@@ -11,23 +11,57 @@ struct FoodListField: View {
     let title: String
     @Binding var values: [String]
     @State private var input = ""
+    @State private var draftIndex: Int?
+    @FocusState private var focused: Bool
 
-    private var names: [String] {
-        input.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    // Keep even an unsubmitted last tag in the binding: Save must never lose an exclusion.
+    private func update(_ text: String) {
+        var tags = values
+        if let draftIndex, tags.indices.contains(draftIndex) { tags.remove(at: draftIndex) }
+        let parts = text.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+        tags += parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        input = parts.last ?? ""
+        draftIndex = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : tags.indices.last
+        values = tags
+    }
+
+    private func commit() {
+        draftIndex = nil
+        input = ""
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(FridgeType.label)
-            TextField("Separate with commas", text: $input, axis: .vertical)
-                .kitInput(invalid: !values.validFoodList)
+            if values.count > (draftIndex == nil ? 0 : 1) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6)], spacing: 6) {
+                    ForEach(values.indices, id: \.self) { index in
+                        if index != draftIndex {
+                            let tag = values[index]
+                            Button {
+                                commit()
+                                values.remove(at: index)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(tag).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                    FridgeIcon(.kitX, size: 16)
+                                }
+                                .frame(minHeight: 40).kitBadge(.discovery)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(tag)")
+                        }
+                    }
+                }
+            }
+            TextField("Separate with commas", text: Binding(get: { input }, set: { update($0) }))
+                .focused($focused)
+                .kitInput(focused: focused, invalid: !values.validFoodList)
                 .accessibilityLabel(title)
                 .autocorrectionDisabled()
-                .onChange(of: values, initial: true) {
-                    if names != values { input = values.joined(separator: ", ") }
-                }
-                .onChange(of: input) { values = names }
+                .onSubmit { commit() }
+                .onChange(of: focused) { if !focused { commit() } }
             if !values.validFoodList {
                 KitAlert(message: "Use up to 30 names, each 1-100 characters long.")
             }

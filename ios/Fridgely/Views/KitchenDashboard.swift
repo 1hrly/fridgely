@@ -167,7 +167,7 @@ private struct KitchenTotals: View {
             }
             if let best = snapshot.recipes.first(where: { $0.maxServings >= kitchen.people && $0.rescueScore > 0 }),
                let recipe = saved.first(where: { $0.key == best.id }) {
-                Label("Rescue recipe: \(recipe.title)", fridgeIcon: .iconRecipes)
+                Label("Rescue recipe: \(recipe.title)", fridgeIcon: .kitBookOpen)
             }
             SourcesButton()
         }.font(FridgeType.detail).card(fill: Palette.butter)

@@ -49,10 +49,14 @@ enum Palette {
     }
 
     var color: Color {
+        tone.text
+    }
+
+    var tone: KitTone {
         switch self {
-        case .fresh: KitToken.green700
-        case .soon: Palette.amber
-        case .expired: Palette.cherry
+        case .fresh: .success
+        case .soon: .warning
+        case .expired: .danger
         }
     }
 

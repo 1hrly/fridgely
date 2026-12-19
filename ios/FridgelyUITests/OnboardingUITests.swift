@@ -379,7 +379,7 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "-testProfile"]
         app.launchEnvironment["TEST_CHAT"] = """
         [
-          {"message":"You cook for one.","changes":[]},
+          {"message":"You cook for **one**.","changes":[]},
           {"message":"I can add two apples for you.","changes":[{"index":-1,"item":{"name":"Apples","quantity":2}}]},
           {"message":"They are no longer in your fridge.","changes":[]}
         ]
@@ -403,6 +403,7 @@ final class OnboardingUITests: XCTestCase {
         allowAI(in: app)
         let first = app.staticTexts["chatReply-0"]
         XCTAssertTrue(first.wait(for: \.label, toEqual: "You cook for one.", timeout: 5))
+        XCTAssertTrue(app.buttons["Copy reply"].exists)
         send("Add two apples for me.")
         let apply = app.buttons["Apply changes"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
