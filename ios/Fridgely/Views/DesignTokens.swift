@@ -57,13 +57,11 @@ struct DashboardIntro: View {
     let mascot: ImageResource
     let title: String
     let detail: String
-    var hideMascot = false
 
     var body: some View {
         VStack(spacing: DS.itemSpacing) {
             GroceryArt(mascot: mascot)
                 .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
-                .opacity(hideMascot ? 0 : 1)
                 .accessibilityHidden(true)
             Text(title).fridgeHeading(FridgeType.title).accessibilityAddTraits(.isHeader)
             Text(detail).font(FridgeType.body).foregroundStyle(Palette.muted)

@@ -22,8 +22,8 @@
         </g>
       </g>
       <g>
-        <g transform="translate(200 263) translate(-200 -263)">
-          <g transform="translate(211 277) translate(-211 -277)">
+        <g transform="translate(200 263) rotate(5) translate(-200 -263)">
+          <g transform="translate(211 277) rotate(1) translate(-211 -277)">
             <path d="M131 214C95 214 66 199 66 223" fill="none" stroke="#053D38" stroke-width="18"/>
             <path d="M269 214C305 214 333 205 333 229" fill="none" stroke="#053D38" stroke-width="18"/>
           </g>
@@ -51,19 +51,19 @@
             <ellipse cx="239" cy="168" rx="14" ry="8" fill="#FF9068"/>
             <g transform="translate(161 141) translate(-161 -141)">
               <ellipse cx="161" cy="141" rx="22" ry="29" fill="#FFFDF1"/>
-              <g transform="translate(0 -9)">
+              <g transform="translate(3 8)">
                 <ellipse cx="161" cy="141" rx="11.4" ry="17" fill="#053D38"/>
               </g>
             </g>
             <g transform="translate(215 141) translate(-215 -141)">
               <ellipse cx="215" cy="141" rx="22" ry="29" fill="#FFFDF1"/>
-              <g transform="translate(0 -9)">
+              <g transform="translate(3 8)">
                 <ellipse cx="215" cy="141" rx="11.4" ry="17" fill="#053D38"/>
               </g>
             </g>
             <path d="M174 174C179 185 194 186 202 173" fill="none" stroke="#053D38" stroke-width="6.8"/>
           </g>
-          <g transform="translate(211 277) translate(-211 -277)">
+          <g transform="translate(211 277) rotate(1) translate(-211 -277)">
             <g>
               <g transform="translate(200 -830) rotate(-111) scale(0 0)">
                 <path d="M0 -19C-49 -42 -32 36 0 25C32 36 49 -42 0 -19Z" fill="#FB543E"/>

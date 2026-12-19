@@ -79,6 +79,8 @@ enum InteractionCheck {
         try await refresh("Repeat")
         try addStock()
         try await Task.sleep(for: .milliseconds(550))
+        try capture("Added")
+        try await refresh("JustAdded")
         for name in ["List", "Scan", "Meals", "Ask", "Done", "Ask", "Fridge"] {
             NotificationCenter.default.post(name: press, object: name)
             try await Task.sleep(for: .milliseconds(65))

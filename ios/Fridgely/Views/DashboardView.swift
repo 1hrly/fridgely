@@ -26,7 +26,6 @@ struct DashboardView: View {
     @State var catching = false
     @State private var catchID = 0
     @State private var settling = false
-    @State private var returning = false
     private var catchVisible: Bool { showCatch && !settling }
     private var showCatch: Bool { catching && !reduceMotion && section == .fridge && !asking }
     @State private var isAdding = false
@@ -123,11 +122,7 @@ struct DashboardView: View {
                         let side = DS.scanMascotHeight / 0.30
                         BasketCatch()
                             .frame(width: side, height: side)
-                            .scaleEffect(returning ? target.height / DS.scanMascotHeight : 1,
-                                         anchor: UnitPoint(x: 0.5, y: 0.85))
-                            .position(x: returning ? target.midX : proxy.size.width / 2,
-                                      y: target.midY - side * 0.35)
-                            .opacity(items.isEmpty && settling ? 0 : 1)
+                            .position(x: target.midX, y: target.midY - side * 0.35)
                             .id(catchID)
                     }
                     .ignoresSafeArea(.container, edges: .top)
@@ -136,18 +131,16 @@ struct DashboardView: View {
             }
             .task(id: catchID) {
                 guard catching else { return }
-                // Keep the target mounted through the fade so the overlay never loses its anchor.
+                // The catch ends on the exact starting pose of the resting basket.
                 do {
-                    try await Task.sleep(for: .milliseconds(2660))
-                    withAnimation(.easeInOut(duration: 0.34)) { returning = true }
-                    try await Task.sleep(for: .milliseconds(340))
-                    withAnimation(.easeInOut(duration: 0.42)) { settling = true }
-                    try await Task.sleep(for: .milliseconds(480))
+                    try await Task.sleep(for: .milliseconds(2550))
+                    withAnimation(.easeInOut(duration: 0.38)) { settling = true }
+                    try await Task.sleep(for: .milliseconds(430))
                     catching = false
                 } catch { return }
             }
             .onChange(of: section) { catching = false }
-            .fridgeBackground(framing: section == .fridge && !asking && items.isEmpty ? .onboarding : .header)
+            .fridgeBackground(framing: section == .fridge && !asking ? .onboarding : .header)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
                 profile.memory.record(KitchenEvent(kind: .opened))
@@ -383,15 +376,11 @@ struct DashboardView: View {
     }
 
     private var stockLabel: some View {
-        VStack(alignment: .leading, spacing: DS.small) {
-            Text("In your fridge").cardCaption()
-            HStack(alignment: .firstTextBaseline, spacing: DS.inset) {
-                Text("\(stockCount)")
-                    .fridgeHeading(FridgeType.title.monospacedDigit(), color: Palette.blue)
-                    .contentTransition(.numericText())
-                Text(stockCount == 1 ? "item" : "items")
-                    .font(FridgeType.body)
-            }
+        let countLabel = stockCount == 1 ? "1 item" : "\(stockCount) items"
+        return VStack(alignment: .leading, spacing: DS.small) {
+            Text("\(countLabel) in your fridge")
+                .fridgeHeading(FridgeType.heading, color: Palette.blue)
+                .contentTransition(.numericText())
             Text(summary)
                 .font(FridgeType.detail)
                 .foregroundStyle(count(.expired) > 0 ? Palette.cherry : Palette.ink)
@@ -417,24 +406,26 @@ struct DashboardView: View {
 
     private var fridgeSummary: some View {
         VStack(alignment: .leading, spacing: 0) {
+            stockMascot
+                .frame(maxWidth: .infinity)
+                .padding(.top, DS.sectionSpacing)
+                .padding(.bottom, DS.itemSpacing)
             if items.isEmpty {
-                DashboardIntro(mascot: .fridgeBasket, title: "Add your first grocery",
-                               detail: "Start with milk, eggs or anything you have. Add a date to track when it expires.",
-                               hideMascot: catchVisible)
-                    .padding(.bottom, DS.sectionSpacing)
+                VStack(spacing: DS.itemSpacing) {
+                    Text("Add your first grocery").fridgeHeading(FridgeType.title)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Start with milk, eggs or anything you have. Add a date to track when it expires.")
+                        .font(FridgeType.body).foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, DS.sectionSpacing)
             } else {
                 NavigationLink(value: "all") {
                     HStack(spacing: DS.inset) {
-                        if typeSize >= .xxLarge {
-                            VStack(spacing: 0) {
-                                stockMascot
-                                stockLabel.frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        } else {
-                            stockLabel
-                            Spacer(minLength: 0)
-                            stockMascot
-                        }
+                        stockLabel
+                        Spacer(minLength: 0)
                         FridgeIcon(.kitChevronRight, size: 16)
                             .foregroundStyle(Palette.muted)
                     }
@@ -456,6 +447,7 @@ struct DashboardView: View {
             if items.contains(where: { $0.available }) { dinnerDeck.padding(.top, DS.itemSpacing) }
         }
         .foregroundStyle(Palette.ink)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: items.isEmpty)
     }
 
     @ViewBuilder private var groceryActions: some View {
@@ -637,7 +629,6 @@ struct DashboardView: View {
 
     private func refreshDashboard(replay: Bool = true) async {
         if replay && section == .fridge && !reduceMotion {
-            returning = false
             settling = false
             catching = true
             catchID += 1
