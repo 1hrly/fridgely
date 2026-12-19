@@ -27,7 +27,6 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     private var side: CGFloat = 0
     private var stage = 0
     private var distance: CGFloat = 0
-    private var startX: CGFloat = 0
     private var clock: CADisplayLink?
     private var glide: (from: CGFloat, to: CGFloat, start: Double, duration: Double)?
     private var lastWind = 0.0
@@ -36,7 +35,7 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
 
     // Place the leading wheel near the edge. Banking carries the torso farther
     // out so about half the mascot disappears beyond either side of the phone.
-    private var limit: CGFloat { max(0, bounds.midX - side * 0.17) }
+    private var limit: CGFloat { max(0, bounds.midX - side * 0.205) }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -154,10 +153,12 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began:
             glide = nil
-            startX = distance
             fallthrough
         case .changed:
-            move(to: startX + pan.translation(in: self).x, speed: pan.velocity(in: self).x)
+            // Consume each delta even at a stop so reversing never has a dead zone.
+            let delta = pan.translation(in: self).x
+            move(to: distance + delta, speed: pan.velocity(in: self).x)
+            pan.setTranslation(.zero, in: self)
         default:
             animate(to: 0, duration: 0.52)
         }
@@ -229,6 +230,14 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
+        #if IPHONE_PREVIEW
+        if let start = sweepStart {
+            let t = min(1, max(0, (now - start) / 0.65))
+            move(to: limit * (2*t - 1), speed: 2*limit / 0.65)
+            samples.append((now, distance))
+            if t >= 1 { sweepStart = nil }
+        }
+        #endif
         if let motion = glide {
             let t = min(1, max(0, (now - motion.start) / motion.duration))
             let progress = motion.duration > 1 ? 1 - pow(1-t, 4) : t*t*(3-2*t)
@@ -251,11 +260,23 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
     }
 
     #if IPHONE_PREVIEW
+    private var sweepStart: Double?
+    private var samples: [(Double, CGFloat)] = []
+
     @objc private func check(_ note: Notification) {
         switch note.object as? String {
         case "Left": move(to: -limit, speed: -360)
-        case "Right": move(to: limit, speed: 420)
-        case "Release": animate(to: 0, duration: 0.52)
+        case "Right":
+            samples.removeAll()
+            sweepStart = CACurrentMediaTime()
+            startClock()
+        case "Release":
+            sweepStart = nil
+            if let folder = note.userInfo?["folder"] as? URL {
+                let rows = samples.map { "\($0.0),\($0.1)" }.joined(separator: "\n")
+                try? rows.write(to: folder.appending(path: "Skate.csv"), atomically: true, encoding: .utf8)
+            }
+            animate(to: 0, duration: 0.52)
         default: break
         }
     }

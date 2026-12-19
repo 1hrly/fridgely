@@ -19,7 +19,6 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>PlusJakartaSans-Regular.ttf</string>
-		<string>Satisfy-Regular.ttf</string>
 		<string>PlusJakartaSans-Medium.ttf</string>
 	</array>
 	<key>NSAppTransportSecurity</key>

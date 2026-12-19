@@ -32,7 +32,7 @@ struct OnboardingWelcomeView: View {
                                 .allowsHitTesting(stage >= 4)
                             }
                         }
-                    WelcomeLettering(writing: stage >= 4)
+                    WelcomeLettering(visible: stage >= 4)
                         .padding(.horizontal, DS.sectionSpacing)
                         .padding(.top, DS.sectionSpacing)
                         .frame(maxWidth: .infinity, minHeight: proxy.size.height * 0.4)
