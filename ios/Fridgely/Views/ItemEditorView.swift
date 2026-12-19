@@ -46,7 +46,7 @@ struct ItemEditorView: View {
             Form {
                 Section {
                     HStack(spacing: 12) {
-                        CategoryIcon(category: category)
+                        FridgeIcon(GroceryIcon.image(for: name, category: category), size: 44)
                         TextField("Name, e.g. Milk", text: $name)
                             .font(FridgeType.body)
                             .textInputAutocapitalization(.sentences)
@@ -54,7 +54,9 @@ struct ItemEditorView: View {
                             .submitLabel(.done)
                     }
                     Picker("Category", selection: $category) {
-                        ForEach(Self.categories, id: \.self) { Text($0) }
+                        ForEach(Self.categories, id: \.self) { choice in
+                            Label(choice, image: GroceryIcon.category(choice))
+                        }
                         if !Self.categories.contains(category) { Text(category).tag(category) }
                     }
                 } footer: {
@@ -65,12 +67,15 @@ struct ItemEditorView: View {
                     HStack {
                         Text("Quantity")
                         Spacer()
-                        Button("Decrease quantity", systemImage: "minus.circle.fill") {
+                        Button {
                             if let amount {
                                 quantity = Self.format(amount - 1)
                                 Haptics.tick()
                             }
+                        } label: {
+                            FridgeIcon(.iconMinus).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
+                        .accessibilityLabel("Decrease quantity")
                         .disabled((amount ?? 0) <= 1)
                         TextField("Quantity", text: $quantity)
                             .keyboardType(.decimalPad)
@@ -78,15 +83,16 @@ struct ItemEditorView: View {
                             .font(FridgeType.label.monospacedDigit())
                             .frame(minWidth: 60, maxWidth: 104)
                             .accessibilityIdentifier("itemQuantity")
-                        Button("Increase quantity", systemImage: "plus.circle.fill") {
+                        Button {
                             quantity = Self.format((amount ?? 0) + 1)
                             Haptics.tick()
+                        } label: {
+                            FridgeIcon(.iconPlus).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
+                        .accessibilityLabel("Increase quantity")
                         .disabled((amount ?? 0) >= 1_000_000)
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .imageScale(.large)
+                    .buttonStyle(SetupPressStyle())
                     Picker("Unit", selection: $unit) {
                         ForEach(Self.units, id: \.self) { Text($0.isEmpty ? "Items" : $0) }
                         if !Self.units.contains(unit) { Text(unit).tag(unit) }
@@ -101,7 +107,9 @@ struct ItemEditorView: View {
                 }
                 .listRowBackground(Palette.surface.opacity(0.86))
                 Section {
-                    Toggle("Expiry date", isOn: $hasExpiry)
+                    Toggle(isOn: $hasExpiry) {
+                        Label("Expiry date", fridgeIcon: .iconCalendar)
+                    }
                     ViewThatFits(in: .horizontal) {
                         HStack { shortcuts }
                         VStack { shortcuts }

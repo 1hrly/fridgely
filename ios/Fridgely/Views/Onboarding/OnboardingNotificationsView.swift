@@ -12,14 +12,14 @@ struct OnboardingNotificationsView: View {
         } accessory: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Fridgely", systemImage: "bell")
+                    Label("Fridgely", fridgeIcon: .iconBell, size: 24)
                         .font(FridgeType.label)
                     Spacer()
                     Text(UserProfile.label(forHour: checkinHour))
                         .font(FridgeType.detail)
                         .foregroundStyle(Palette.muted)
                 }
-                Text("Your strawberries expire today. Do you still have them?")
+                Text("Your spinach expires tomorrow. Do you still have it?")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { actions }
                     VStack(alignment: .leading) { actions }
@@ -35,9 +35,9 @@ struct OnboardingNotificationsView: View {
     }
 
     @ViewBuilder private var actions: some View {
-        Text("Used")
-        Text("Still have it")
-        Text("Tossed")
+        ForEach(ExpiryReminder.Kind.divisible.actions, id: \.self) { action in
+            Text(action.title)
+        }
     }
 }
 

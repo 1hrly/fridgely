@@ -50,7 +50,3 @@ struct ItemDTO: Decodable, Sendable {
     let expiresAt: Date?
     let updatedAt: Date
 }
-
-enum ItemAction: String, Codable, CaseIterable, Sendable {
-    case used, still, tossed
-}

@@ -20,7 +20,7 @@ struct OnboardingNameView: View {
                 ZStack {
                     Circle().fill(Palette.mint)
                     if initials.isEmpty {
-                        Image(systemName: "person.fill")
+                        FridgeIcon(.iconPerson, size: 34)
                     } else {
                         Text(initials).lineLimit(1).minimumScaleFactor(0.6)
                     }
@@ -38,14 +38,17 @@ struct OnboardingNameView: View {
                     .focused($isNameFocused)
                     .onSubmit(onContinue)
                 if !name.isEmpty {
-                    Button("Clear name", systemImage: "xmark.circle.fill") {
+                    Button {
                         Haptics.tap()
                         name = ""
                         isNameFocused = true
+                    } label: {
+                        FridgeIcon(.iconClose, size: 20)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .labelStyle(.iconOnly)
+                    .accessibilityLabel("Clear name")
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 44, height: 44)
                 }
             }
             .padding(12)

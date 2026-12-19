@@ -4,7 +4,7 @@ import SwiftUI
 
 struct AssistantView: View {
     enum Mode: String, Identifiable {
-        case ask, scan
+        case ask, scan, recipes
         var id: String { rawValue }
     }
 
@@ -22,31 +22,50 @@ struct AssistantView: View {
     @State private var answer = ""
     @State private var errorMessage: String?
     @State private var update: AssistantUpdate?
+    @State private var recipes: [RecipeIdeasView.Option]?
     @State private var skipped = Set<String>()
     @State private var saved = false
     @FocusState private var typing: Bool
+
+    private var canUseAssistant: Bool {
+        #if DEBUG
+        if mode == .recipes, APIClient.recipeFixture != nil { return true }
+        #endif
+        return signedIn
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if !signedIn {
+                    if !canUseAssistant {
                         signIn
                     } else if isWorking {
                         VStack(spacing: 8) {
-                            FridgeMark(image: .fridgeScout).frame(height: 110)
-                            ProgressView("Checking your fridge...")
+                            FridgeMark(image: .fridgeScout, looping: true).frame(height: 110)
+                            Text("Checking your fridge...")
                         }
                         .frame(maxWidth: .infinity)
                     } else if let update {
                         changes(update)
+                    } else if mode == .recipes {
+                        if let recipes {
+                            RecipeIdeasView(options: recipes, cook: cook)
+                        }
+                        if errorMessage != nil {
+                            Button {
+                                Task { await loadRecipes() }
+                            } label: {
+                                Label("Refresh recipes", fridgeIcon: .iconRefresh)
+                            }
+                        }
                     } else if !answer.isEmpty {
                         Text(answer).textSelection(.enabled)
                     } else {
                         suggestions
                     }
                     if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.circle")
+                        Label { Text(errorMessage) } icon: { FridgeIcon(.iconAlert) }
                             .font(FridgeType.detail)
                             .foregroundStyle(Freshness.expired.color)
                     }
@@ -57,9 +76,9 @@ struct AssistantView: View {
             .scrollDismissesKeyboard(.interactively)
             .fridgeBackground(hour: 15)
             .safeAreaInset(edge: .bottom) {
-                if signedIn && (update == nil || saved) { composer }
+                if signedIn && mode != .recipes && (update == nil || saved) { composer }
             }
-            .fridgeNavigationTitle(Text("Ask Fridgely"))
+            .fridgeNavigationTitle(Text(mode == .recipes ? "Recipes" : "Ask Fridgely"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.disabled(isWorking)
@@ -79,6 +98,9 @@ struct AssistantView: View {
             .onAppear {
                 openCameraIfNeeded()
             }
+            .task(id: canUseAssistant) {
+                if mode == .recipes, canUseAssistant, recipes == nil { await loadRecipes() }
+            }
         }
     }
 
@@ -90,8 +112,13 @@ struct AssistantView: View {
 
     private var signIn: some View {
         VStack(alignment: .leading, spacing: 16) {
-            assistantHeading("Tell me what changed.")
-            Text("Try \"I bought six eggs and used two.\" I'll update your fridge and keep the count for you.")
+            if mode == .recipes {
+                assistantHeading("Cook what you have.")
+                Text("I'll look for meals that use what's expiring first. You decide when to take ingredients out of your fridge.")
+            } else {
+                assistantHeading("Tell me what changed.")
+                Text("Try \"I bought six eggs and used two.\" I'll update your fridge and keep the count for you.")
+            }
             Text("Continue with Apple to use the assistant. Mistral processes your message and grocery list or the photo you choose. Photo results are yours to review before saving.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
@@ -113,7 +140,7 @@ struct AssistantView: View {
 
     private func assistantHeading(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: 12) {
-            FridgeMark(image: mode == .scan ? .fridgeCamera : .fridgeAssistant)
+            FridgeMark(image: mode == .scan ? .fridgeCamera : mode == .recipes ? .fridgeChef : .fridgeAssistant)
                 .frame(width: 76, height: 76)
             Text(title).fridgeHeading(FridgeType.heading)
         }
@@ -131,7 +158,7 @@ struct AssistantView: View {
                     HStack {
                         Text(example).multilineTextAlignment(.leading)
                         Spacer()
-                        Image(systemName: "arrow.up.left").foregroundStyle(Color.accentColor)
+                        FridgeIcon(.iconSuggest, size: 19).foregroundStyle(Color.accentColor)
                     }
                     .padding(14)
                     .foregroundStyle(Palette.ink)
@@ -144,12 +171,15 @@ struct AssistantView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            Button("Scan fridge", systemImage: "camera.fill") {
+            Button {
                 typing = false
                 isScanning = true
+            } label: {
+                FridgeIcon(.iconCamera, size: 31)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .labelStyle(.iconOnly)
-            .frame(width: 44, height: 44)
+            .accessibilityLabel("Scan fridge")
             TextField("Ask or update your fridge", text: $message, axis: .vertical)
                 .font(FridgeType.body)
                 .focused($typing)
@@ -158,7 +188,7 @@ struct AssistantView: View {
             Button {
                 Task { await ask() }
             } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.largeTitle).frame(width: 44, height: 44)
+                FridgeIcon(.iconSend, size: 38).frame(width: 44, height: 44)
             }
             .accessibilityLabel("Send")
             .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.count > 1000)
@@ -170,7 +200,7 @@ struct AssistantView: View {
 
     private func changes(_ batch: AssistantUpdate) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(saved ? "Fridge updated" : "Review changes", systemImage: saved ? "checkmark.circle.fill" : "checklist")
+            Label(saved ? "Fridge updated" : "Review changes", fridgeIcon: saved ? .iconDone : .iconReview, size: 26)
                 .fridgeHeading(FridgeType.heading)
             ForEach(batch.edits) { edit in
                 if !saved || !skipped.contains(edit.id) {
@@ -178,29 +208,34 @@ struct AssistantView: View {
                         if !skipped.insert(edit.id).inserted { skipped.remove(edit.id) }
                     } label: {
                         HStack(spacing: 12) {
-                            if !saved {
-                                Image(systemName: skipped.contains(edit.id) ? "circle" : "checkmark.circle.fill")
-                                    .foregroundStyle(Color.accentColor)
-                            }
+                            let food = edit.after?.food ?? edit.before?.food
+                            FridgeIcon(GroceryIcon.image(for: food?.name ?? "", category: food?.category), size: 32)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(edit.after?.food.name ?? edit.before?.food.name ?? "").font(FridgeType.label)
+                                Text(food?.name ?? "").font(FridgeType.label)
                                 Text(detail(edit)).font(FridgeType.detail).foregroundStyle(Palette.muted)
                             }
                             Spacer()
+                            if !saved {
+                                FridgeIcon(skipped.contains(edit.id) ? .iconUnchecked : .iconDone)
+                            }
                         }
                         .padding(14)
                         .foregroundStyle(Palette.ink)
                         .softSurface()
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(!saved && !skipped.contains(edit.id) ? .isSelected : [])
                     .disabled(saved)
                 }
             }
             if batch.newHour != batch.oldHour {
-                Label("Daily check-in: \(UserProfile.label(forHour: batch.newHour))", systemImage: "clock")
+                Label("Daily check-in: \(UserProfile.label(forHour: batch.newHour))", fridgeIcon: .iconClock)
             }
             if saved {
-                Button("Undo changes", systemImage: "arrow.uturn.backward") { save(batch, undo: true) }
+                Button { save(batch, undo: true) } label: {
+                    Label("Undo changes", fridgeIcon: .iconUndo)
+                }
+                .accessibilityIdentifier("undoChanges")
             } else {
                 Button("Apply changes") { save(batch) }
                     .buttonStyle(PrimaryActionStyle())
@@ -259,6 +294,42 @@ struct AssistantView: View {
             errorMessage = APIError.unauthorized.localizedDescription
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func loadRecipes() async {
+        guard !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        recipes = nil
+        defer { isWorking = false }
+        let original = items.filter { $0.freshness != .expired }.map(AssistantUpdate.Snapshot.init)
+        do {
+            let ideas = try await APIClient.shared.recipes(inventory: original.map(\.food))
+            recipes = try ideas.map { recipe in
+                let batch = try AssistantUpdate(recipe: recipe, original: original, hour: profile.checkinHour)
+                return RecipeIdeasView.Option(recipe: recipe, batch: batch)
+            }
+        } catch APIError.unauthorized {
+            KeychainStore.set(nil, for: APIClient.assistantKey)
+            signedIn = false
+            errorMessage = APIError.unauthorized.localizedDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func cook(_ batch: AssistantUpdate) {
+        guard !saved else { return }
+        let today = Calendar.current.startOfDay(for: .now)
+        guard batch.edits.allSatisfy({ ($0.before?.expiresAt ?? .distantFuture) >= today }) else {
+            errorMessage = "An ingredient is past its date. Refresh to get new ideas."
+            return
+        }
+        save(batch)
+        if saved {
+            Haptics.confirm()
+            update = batch
         }
     }
 

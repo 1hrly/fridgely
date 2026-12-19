@@ -7,7 +7,7 @@ struct OnboardingView: View {
     }
 
     #if IPHONE_PREVIEW
-    private let steps: [Step] = [.welcome, .track, .name, .age, .gender, .checkin, .done]
+    private let steps: [Step] = [.welcome, .track, .name, .age, .gender, .checkin, .notifications, .done]
     #else
     private let steps = Step.allCases
     #endif
@@ -22,6 +22,7 @@ struct OnboardingView: View {
     @State private var age = 25
     @State private var gender: Gender?
     @State private var checkinHour = 18
+    @State private var wantsReminders = false
     @State private var isRequesting = false
     @State private var showSaveError = false
     @State private var movingBack = false
@@ -68,13 +69,16 @@ struct OnboardingView: View {
         }
         .overlay(alignment: .topTrailing) {
             if replay {
-                Button("Close preview", systemImage: "xmark") {
+                Button {
                     Haptics.tap()
                     dismiss()
+                } label: {
+                    FridgeIcon(.iconClose)
                 }
-                    .setupIconButton()
-                    .padding(.trailing, 20)
-                    .padding(.top, 6)
+                .accessibilityLabel("Close preview")
+                .setupIconButton()
+                .padding(.trailing, 20)
+                .padding(.top, 6)
             }
         }
         .foregroundStyle(Palette.ink)
@@ -89,7 +93,8 @@ struct OnboardingView: View {
     private var progress: some View {
         let count = steps.count - 2
         return HStack(spacing: 16) {
-            Button("Back", systemImage: "chevron.left", action: goBack)
+            Button(action: goBack) { FridgeIcon(.iconBack, size: 20) }
+                .accessibilityLabel("Back")
                 .setupIconButton()
                 .disabled(isRequesting)
             HStack(spacing: 5) {
@@ -120,11 +125,10 @@ struct OnboardingView: View {
                 HStack(spacing: 10) {
                     Text(primaryTitle)
                     if isRequesting {
-                        ProgressView().tint(Palette.muted)
+                        FridgeIcon(.iconSoon)
                     } else {
-                        Image(systemName: step == .done ? "checkmark" : "arrow.right")
-                            .font(.body)
-                            .accessibilityHidden(true)
+                        FridgeIcon(step == .done ? .iconCheck : .iconNext)
+                            .id(step)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 32)
@@ -139,7 +143,7 @@ struct OnboardingView: View {
                     .frame(minHeight: 44)
                     .disabled(isRequesting)
             } else if step == .welcome {
-                Label("No account needed to get started", systemImage: "lock")
+                Label("No account needed to get started", fridgeIcon: .iconLock, size: 17)
                     .font(FridgeType.caption)
                     .foregroundStyle(Palette.muted)
             }
@@ -192,6 +196,7 @@ struct OnboardingView: View {
             Haptics.tap()
             isRequesting = true
             Task {
+                wantsReminders = true
                 await NotificationManager.shared.requestAuthorization()
                 isRequesting = false
                 go(to: .done)
@@ -200,6 +205,7 @@ struct OnboardingView: View {
             if replay { Haptics.confirm(); dismiss(); return }
             withAnimation {
                 let profile = UserProfile(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
+                profile.remindersEnabled = wantsReminders
                 modelContext.insert(profile)
                 do {
                     try modelContext.save()

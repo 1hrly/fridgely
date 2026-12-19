@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct InventoryView: View {
     @Environment(\.modelContext) private var modelContext
@@ -26,6 +27,9 @@ struct InventoryView: View {
     var body: some View {
         let results = visible
         VStack(spacing: 0) {
+            GrocerySearch(text: $search)
+                .frame(height: 52)
+                .padding(.horizontal, 8)
             Picker("Freshness", selection: Binding(get: { filter }, set: { value in
                 if filter != value { Haptics.tick() }
                 filter = value
@@ -53,19 +57,20 @@ struct InventoryView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Palette.surface.opacity(0.86))
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button(item.tossLabel, systemImage: "trash", role: .destructive) {
+                    Button(item.tossLabel, image: .iconBin, role: .destructive) {
                         modelContext.delete(item)
                         Haptics.notify(.warning)
                     }
                 }
                 .swipeActions(edge: .leading) {
-                    Button(item.useLabel, systemImage: "checkmark") {
+                    Button(item.useLabel, image: .iconCheck) {
                         item.useOne(in: modelContext)
                         Haptics.confirm()
                     }
                     .tint(.accentColor)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .animation(.snappy, value: results.map(\.id))
             .overlay {
                 if results.isEmpty { emptyState }
@@ -76,10 +81,12 @@ struct InventoryView: View {
             if opened { Haptics.tap() }
         }
         .fridgeNavigationTitle(Text("Fridge"))
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by name or category")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Item", systemImage: "plus") { isAdding = true }
+                Button { isAdding = true } label: {
+                    FridgeIcon(.iconAdd, size: 28)
+                }
+                .accessibilityLabel("Add Item")
             }
         }
         .sheet(isPresented: $isAdding) { ItemEditorView(onSave: reveal) }
@@ -110,8 +117,10 @@ struct InventoryView: View {
             } description: {
                 Text("Add a grocery to start tracking it on this iPhone.")
             } actions: {
-                Button("Add item") { isAdding = true }
-                    .buttonStyle(PrimaryActionStyle())
+                Button { isAdding = true } label: {
+                    Label("Add item", fridgeIcon: .iconAdd, size: 26)
+                }
+                .buttonStyle(PrimaryActionStyle())
             }
         }
     }
@@ -125,6 +134,41 @@ struct InventoryView: View {
     }
 }
 
+// Keep the native search field and its clear action, but use the app's own artwork.
+private struct GrocerySearch: UIViewRepresentable {
+    @Binding var text: String
+
+    func makeUIView(context: Context) -> UISearchBar {
+        let bar = UISearchBar()
+        bar.searchBarStyle = .minimal
+        bar.placeholder = "Search by name or category"
+        bar.setImage(UIImage(resource: .iconSearch), for: .search, state: .normal)
+        bar.setImage(UIImage(resource: .iconClose), for: .clear, state: .normal)
+        bar.delegate = context.coordinator
+        return bar
+    }
+
+    func updateUIView(_ bar: UISearchBar, context: Context) {
+        if bar.text != text { bar.text = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator($text) }
+
+    final class Coordinator: NSObject, UISearchBarDelegate {
+        private let text: Binding<String>
+
+        init(_ text: Binding<String>) { self.text = text }
+
+        func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+            text.wrappedValue = searchText
+        }
+
+        func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+            searchBar.resignFirstResponder()
+        }
+    }
+}
+
 struct ItemMenu: View {
     let item: FridgeItem
     let edit: () -> Void
@@ -132,19 +176,19 @@ struct ItemMenu: View {
 
     var body: some View {
         Menu {
-            Button("Edit", systemImage: "pencil", action: edit)
-            Button(item.useLabel, systemImage: "checkmark") {
+            Button("Edit", image: .iconPencil, action: edit)
+            Button(item.useLabel, image: .iconDone) {
                 withAnimation { item.useOne(in: modelContext) }
                 Haptics.confirm()
             }
-            Button(item.tossLabel, systemImage: "trash", role: .destructive) {
+            Button(item.tossLabel, image: .iconBin, role: .destructive) {
                 withAnimation { modelContext.delete(item) }
                 Haptics.notify(.warning)
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.title3)
+            FridgeIcon(.iconMore, size: 30)
                 .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("Actions for \(item.name)")
     }

@@ -22,6 +22,7 @@ final class UserProfile {
     var age: Int
     var gender: Gender
     var checkinHour: Int
+    var remindersEnabled: Bool = true
     var createdAt: Date
 
     init(name: String, age: Int, gender: Gender, checkinHour: Int, createdAt: Date = .now) {

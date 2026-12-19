@@ -8,7 +8,7 @@ struct OnboardingScanIntroView: View {
         ) {
             GroceryArt(mascot: .fridgeCamera)
         } accessory: {
-            Label("You can also add items by hand.", systemImage: "pencil.line")
+            Label("You can also add items by hand.", fridgeIcon: .iconPencil)
                 .font(FridgeType.detail)
                 .foregroundStyle(Palette.muted)
                 .padding(.vertical, 12)

@@ -50,6 +50,28 @@ struct AssistantUpdate {
         }
     }
 
+    // Recipes describe amounts to use, never replacement groceries or new totals.
+    init(recipe: RecipeSuggestion, original: [Snapshot], hour: Int) throws {
+        guard !recipe.ingredients.isEmpty else { throw APIError.http(422) }
+        var seen = Set<Int>()
+        let changes = try recipe.ingredients.map { ingredient -> AssistantPlan.Change in
+            let index = ingredient.index
+            guard original.indices.contains(index), seen.insert(index).inserted else { throw APIError.http(422) }
+            let food = original[index].food
+            let available = food.quantity ?? 1
+            let used = ingredient.quantity
+            guard ingredient.name == food.name, ingredient.unit == (food.unit ?? ""),
+                  used > 0, used <= available,
+                  !AssistantFood.isCount(food.unit) || available.rounded() != available || used.rounded() == used
+            else { throw APIError.http(422) }
+            let remaining = NSDecimalNumber(decimal: Decimal(available) - Decimal(used)).doubleValue
+            let after = remaining > 0 ? AssistantFood(name: food.name, category: food.category, quantity: remaining,
+                                                       unit: food.unit, expiry: food.expiry) : nil
+            return AssistantPlan.Change(index: index, item: after)
+        }
+        try self.init(AssistantPlan(message: recipe.title, changes: changes, checkinHour: nil), original: original, hour: hour)
+    }
+
     var needsReview: Bool { oldHour != newHour || edits.contains { $0.after == nil } }
     var isEmpty: Bool { edits.isEmpty && oldHour == newHour }
 

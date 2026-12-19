@@ -76,6 +76,14 @@ enum Freshness: String, CaseIterable, Identifiable {
         case .expired: Color(hex: 0xDC8189)
         }
     }
+
+    var icon: ImageResource {
+        switch self {
+        case .fresh: .iconFresh
+        case .soon: .iconSoon
+        case .expired: .iconExpired
+        }
+    }
 }
 
 extension FridgeItem {
@@ -180,41 +188,13 @@ struct PrimaryActionStyle: ButtonStyle {
     }
 }
 
-struct CategoryIcon: View {
-    let category: String?
-
-    private var symbol: String {
-        switch category {
-        case "Produce": "carrot.fill"
-        case "Dairy": "drop.fill"
-        case "Meat & fish": "fish.fill"
-        case "Leftovers": "takeoutbag.and.cup.and.straw.fill"
-        case "Drinks": "cup.and.saucer.fill"
-        default: "basket.fill"
-        }
-    }
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.title3)
-            .foregroundStyle(Color.accentColor)
-            .frame(width: 44, height: 44)
-            .background(Palette.mint, in: RoundedRectangle(cornerRadius: 14))
-            .accessibilityHidden(true)
-    }
-}
-
 struct ItemRow: View {
     let item: FridgeItem
     var compactIcon = false
 
     var body: some View {
         HStack(spacing: 12) {
-            if compactIcon {
-                Circle().fill(item.freshness.marker).frame(width: 9, height: 9)
-            } else {
-                CategoryIcon(category: item.category)
-            }
+            FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: compactIcon ? 32 : 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(FridgeType.label)

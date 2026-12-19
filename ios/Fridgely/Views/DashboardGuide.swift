@@ -34,11 +34,7 @@ struct DashboardGuide: View {
             .padding(3)
             .background(Palette.surface, in: Capsule())
             .overlay(alignment: .topTrailing) {
-                Image(systemName: "questionmark")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.actionInk)
-                    .frame(width: 22, height: 22)
-                    .background(Palette.action, in: Circle())
+                FridgeIcon(.iconHelp, size: 26)
             }
             .shadow(color: .black.opacity(0.08), radius: 14, y: 5)
             .contentShape(Capsule())
@@ -108,7 +104,7 @@ private struct GuideSheet: View {
                   action: "Open my fridge", shortcut: .inventory(nil))
         case .checkin:
             Reply(mascot: .fridgeBell,
-                  message: "Your daily check-in is set for \(checkinTime). Tap Check-in on the dashboard, turn the wheel to a new time, then tap Done.",
+                  message: "Your check-in time is \(checkinTime). Tap Check-in to change it or turn on expiry reminders. Press and hold a reminder to update your fridge without opening the app.",
                   action: "Change check-in time", shortcut: .checkin)
         #if !IPHONE_PREVIEW
         case .scan:
@@ -169,8 +165,7 @@ private struct GuideSheet: View {
                                 HStack {
                                     Text(topic.rawValue).multilineTextAlignment(.leading)
                                     Spacer()
-                                    Image(systemName: "arrow.up.left").foregroundStyle(Color.accentColor)
-                                        .accessibilityHidden(true)
+                                    FridgeIcon(.iconSuggest, size: 19).foregroundStyle(Color.accentColor)
                                 }
                                 .padding(.vertical, 12)
                                 .frame(minHeight: 48)
@@ -218,8 +213,7 @@ private struct GuideSheet: View {
                 HStack {
                     Text(reply.action)
                     Spacer()
-                    Image(systemName: "arrow.right")
-                        .accessibilityHidden(true)
+                    FridgeIcon(.iconNext)
                 }
             }
             .buttonStyle(PrimaryActionStyle())

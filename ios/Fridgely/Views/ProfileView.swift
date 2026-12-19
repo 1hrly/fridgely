@@ -47,12 +47,14 @@ struct ProfileView: View {
                 }
                 Section {
                     Toggle(isOn: $hapticsEnabled) {
-                        Label("App haptics", systemImage: "waveform")
+                        Label("App haptics", fridgeIcon: .iconHaptics, size: 26)
                     }
                     #if IPHONE_PREVIEW || DEBUG
-                    Button("Replay onboarding", systemImage: "arrow.counterclockwise") {
+                    Button {
                         Haptics.tap()
                         replaying = true
+                    } label: {
+                        Label("Replay onboarding", fridgeIcon: .iconReplay, size: 26)
                     }
                     .fullScreenCover(isPresented: $replaying) {
                         OnboardingView(replay: true)

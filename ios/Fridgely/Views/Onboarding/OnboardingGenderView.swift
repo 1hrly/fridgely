@@ -26,11 +26,9 @@ struct OnboardingGenderView: View {
                                 .font(selected ? FridgeType.label : FridgeType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(Color.accentColor)
-                                .opacity(selected ? 1 : 0)
-                                .accessibilityHidden(true)
+                            if selected {
+                                FridgeIcon(.iconDone, size: 24)
+                            }
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)

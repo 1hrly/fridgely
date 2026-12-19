@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DashboardView: View {
     @Bindable var profile: UserProfile
+    @ObservedObject private var notifications = NotificationManager.shared
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
@@ -26,11 +27,6 @@ struct DashboardView: View {
 
     private var urgent: [FridgeItem] {
         items.filter { $0.freshness == .soon }
-    }
-
-    private var hoursUntilCheckin: Int {
-        let delta = (profile.checkinHour - Calendar.current.component(.hour, from: .now) + 24) % 24
-        return delta == 0 ? 24 : delta
     }
 
     private var firstName: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
@@ -94,10 +90,12 @@ struct DashboardView: View {
             .sheet(isPresented: $isShowingProfile) { ProfileView(profile: profile) }
             .sheet(isPresented: $isAdding) { ItemEditorView() }
             .sheet(item: $editing) { ItemEditorView(item: $0) }
-            .fullScreenCover(isPresented: $isEditingCheckin) { CheckinEditorView(checkinHour: $profile.checkinHour) }
+            .fullScreenCover(isPresented: $isEditingCheckin) {
+                CheckinEditorView(checkinHour: $profile.checkinHour, remindersEnabled: $profile.remindersEnabled)
+            }
             .sheet(item: $assistantMode) { mode in
                 AssistantView(profile: profile, mode: mode)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(mode == .recipes ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
             }
             .alert("Something went wrong", isPresented: .constant(errorMessage != nil)) {
@@ -146,8 +144,7 @@ struct DashboardView: View {
                     Spacer(minLength: 0)
                     GroceryArt(mascot: status.mascot)
                         .frame(width: typeSize.isAccessibilitySize ? 64 : 132, height: 132)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote)
+                    FridgeIcon(.iconChevron, size: 16)
                         .foregroundStyle(Palette.muted)
                 }
                 .padding(.horizontal, 6)
@@ -159,32 +156,37 @@ struct DashboardView: View {
             .accessibilityIdentifier("fridgeSummary")
 
             #if !IPHONE_PREVIEW
-            Button { assistantMode = .ask } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
-                    Text("Ask Fridgely").font(FridgeType.label)
-                    Spacer()
-                    Image(systemName: "arrow.up.right").font(.subheadline)
+            let actions = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            actions {
+                Button { assistantMode = .ask } label: {
+                    Label("Ask Fridgely", fridgeIcon: .iconChat, size: 26)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Palette.surface, in: Capsule())
                 }
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 50)
-                .background(Palette.surface, in: Capsule())
+                .accessibilityIdentifier("askFridgely")
+                if items.contains(where: { $0.freshness != .expired }) {
+                    Button { assistantMode = .recipes } label: {
+                        Label("Recipes", fridgeIcon: .iconRecipes, size: 26)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Palette.surface, in: Capsule())
+                    }
+                    .accessibilityIdentifier("findRecipes")
+                }
             }
+            .font(FridgeType.label)
             .buttonStyle(.plain)
             .padding(.top, 18)
-            .accessibilityIdentifier("askFridgely")
             #endif
 
             HStack(spacing: 10) {
                 Button { isAdding = true } label: {
-                    Label("Add item", systemImage: "plus")
+                    Label("Add item", fridgeIcon: .iconAdd, size: 26)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PrimaryActionStyle())
                 #if !IPHONE_PREVIEW
                 Button { assistantMode = .scan } label: {
-                    Label("Scan fridge", systemImage: "camera")
+                    Label("Scan fridge", fridgeIcon: .iconCamera, size: 26)
                         .font(FridgeType.label)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Palette.surface.opacity(0.78), in: Capsule())
@@ -219,15 +221,14 @@ struct DashboardView: View {
                 ForEach(Freshness.allCases) { freshness in
                     NavigationLink(value: freshness) {
                         HStack(spacing: 10) {
-                            Circle().fill(freshness.marker).frame(width: 9, height: 9)
+                            FridgeIcon(freshness.icon, size: 24)
                             Text(freshness.label)
                                 .font(FridgeType.body)
                             Spacer()
                             Text("\(count(freshness))")
                                 .font(FridgeType.label.monospacedDigit())
                                 .contentTransition(.numericText())
-                            Image(systemName: "chevron.right")
-                                .font(.footnote)
+                            FridgeIcon(.iconChevron, size: 15)
                                 .foregroundStyle(Palette.muted)
                         }
                         .frame(minHeight: 44)
@@ -263,16 +264,14 @@ struct DashboardView: View {
                 HStack {
                     Text("Check-in").cardCaption()
                     Spacer()
-                    Image(systemName: "pencil")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.muted)
+                    FridgeIcon(.iconPencil, size: 20)
                 }
                 Spacer()
                 Text(profile.checkinTimeLabel)
                     .fridgeHeading(FridgeType.medium(26, relativeTo: .title2))
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                Text("in \(hoursUntilCheckin) \(hoursUntilCheckin == 1 ? "hour" : "hours")")
+                Text(profile.remindersEnabled && notifications.authorized ? "Reminders on" : "Reminders off")
                     .font(FridgeType.caption)
                     .foregroundStyle(Palette.muted)
             }

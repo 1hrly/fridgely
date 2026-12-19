@@ -57,17 +57,29 @@ nonisolated struct APIClient: Sendable {
                               body: JSONEncoder().encode(input), contentType: "application/json", session: session)
     }
 
-    func reply(itemID: String, action: ItemAction) async throws {
-        let body = try JSONEncoder().encode(["item_id": itemID, "action": action.rawValue])
-        let _: Empty = try await send("POST", "v1/replies", body: body, contentType: "application/json")
+    #if DEBUG
+    static var recipeFixture: Data? {
+        let process = ProcessInfo.processInfo
+        guard process.arguments.contains("-uiTesting") else { return nil }
+        return process.environment["TEST_RECIPES"]?.data(using: .utf8)
     }
+    #endif
 
-    func registerDevice(apnsToken: String) async throws {
-        let body = try JSONEncoder().encode(["apns_token": apnsToken])
-        let _: Empty = try await send("PUT", "v1/me/device", body: body, contentType: "application/json")
+    func recipes(inventory: [AssistantFood]) async throws -> [RecipeSuggestion] {
+        struct Input: Encodable {
+            let today: String
+            let inventory: [AssistantFood]
+        }
+        struct Response: Decodable { let recipes: [RecipeSuggestion] }
+        #if DEBUG
+        if let fixture = Self.recipeFixture { return try decoder.decode(Response.self, from: fixture).recipes }
+        #endif
+        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
+        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), inventory: inventory)
+        let response: Response = try await send("POST", "v1/recipes/optimize",
+                                               body: JSONEncoder().encode(input), contentType: "application/json", session: session)
+        return response.recipes
     }
-
-    private struct Empty: Decodable {}
 
     private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil, contentType: String? = nil, session: String? = nil) async throws -> T {
         var request = URLRequest(url: baseURL.appending(path: path))

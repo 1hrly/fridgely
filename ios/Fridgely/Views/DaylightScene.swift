@@ -97,18 +97,22 @@ struct DaylightScene: View {
             let progress = light.sunPosition
             let level = framing.horizon
             let highlight = framing.hasTextOverSky ? Color(light: 0xFFFFFF, dark: 0x567A8F) : .white
-            Image(systemName: light.night ? "moon.fill" : "circle.fill")
-                .font(.system(size: min(width * 0.19, height * 0.1)))
+            let size = min(width * 0.21, height * 0.115)
+            Image(light.night ? .iconMoon : .iconSun)
+                .resizable()
+                .frame(width: size, height: size)
                 .foregroundStyle(highlight.opacity(0.9))
                 .shadow(color: highlight.opacity(0.65), radius: 28)
                 .position(x: width * (0.14 + progress * 0.72),
                           y: height * (level - 0.05 - sin(progress * .pi) * 0.12))
-            Image(systemName: light.night ? "sparkles" : "cloud.fill")
-                .font(.system(size: light.night ? 24 : 44))
+            Image(light.night ? .iconStars : .iconCloud)
+                .resizable()
+                .frame(width: light.night ? 28 : 56, height: light.night ? 28 : 56)
                 .foregroundStyle(highlight.opacity(0.6))
                 .position(x: width * 0.1, y: height * level * 0.62)
-            Image(systemName: light.night ? "sparkles" : "cloud.fill")
-                .font(.system(size: light.night ? 16 : 32))
+            Image(light.night ? .iconStars : .iconCloud)
+                .resizable()
+                .frame(width: light.night ? 18 : 40, height: light.night ? 18 : 40)
                 .foregroundStyle(highlight.opacity(0.5))
                 .position(x: width * 0.88, y: height * level * 0.53)
         }

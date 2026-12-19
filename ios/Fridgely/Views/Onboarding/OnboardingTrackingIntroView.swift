@@ -13,8 +13,8 @@ struct OnboardingTrackingIntroView: View {
         } accessory: {
             VStack(spacing: 20) {
                 HStack(spacing: 12) {
-                    Image(.berry).resizable().scaledToFit().frame(width: 42, height: 48)
-                        .opacity(used ? 0.5 : 1)
+                    FridgeIcon(used ? .iconDone : .iconStrawberry, size: 42)
+                        .frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Strawberries").font(FridgeType.label).strikethrough(used)
                         Text(used ? "Used today" : "Expires today")
@@ -35,7 +35,7 @@ struct OnboardingTrackingIntroView: View {
                     .buttonStyle(SetupPressStyle())
                 }
                 HStack(spacing: 12) {
-                    Image(.milkCarton).resizable().scaledToFit().frame(width: 42, height: 48)
+                    FridgeIcon(.iconMilk, size: 42).frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Milk").font(FridgeType.label)
                         Text("Expires in 4 days").font(FridgeType.detail).foregroundStyle(Palette.muted)

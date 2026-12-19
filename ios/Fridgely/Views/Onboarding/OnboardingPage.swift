@@ -13,8 +13,7 @@ struct SetupPressStyle: ButtonStyle {
 
 extension View {
     func setupIconButton() -> some View {
-        labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+        buttonStyle(.plain)
             .font(.body)
             .foregroundStyle(Palette.ink)
             .frame(width: 44, height: 44)

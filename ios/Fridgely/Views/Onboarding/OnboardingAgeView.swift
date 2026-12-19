@@ -21,7 +21,7 @@ struct OnboardingAgeView: View {
         } accessory: {
             VStack(spacing: 12) {
                 HStack {
-                    changeButton("Decrease age", symbol: "minus", delta: -1)
+                    changeButton("Decrease age", delta: -1)
                     Spacer()
                     VStack(spacing: 0) {
                         Text("\(age)")
@@ -41,7 +41,7 @@ struct OnboardingAgeView: View {
                         if ages.contains(next) { age = next }
                     }
                     Spacer()
-                    changeButton("Increase age", symbol: "plus", delta: 1)
+                    changeButton("Increase age", delta: 1)
                 }
                 .padding(.horizontal, 24)
                 ruler
@@ -54,12 +54,11 @@ struct OnboardingAgeView: View {
         }
     }
 
-    private func changeButton(_ label: String, symbol: String, delta: Int) -> some View {
+    private func changeButton(_ label: String, delta: Int) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .snappy) { age += delta }
         } label: {
-            Image(systemName: symbol)
-                .font(.title3)
+            FridgeIcon(delta < 0 ? .iconMinus : .iconPlus, size: 26)
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 48, height: 48)
                 .background(Palette.mint, in: Circle())

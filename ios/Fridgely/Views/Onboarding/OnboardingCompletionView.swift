@@ -23,17 +23,14 @@ struct OnboardingCompletionView: View {
                             .foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
+                    FridgeIcon(.iconDone, size: 30)
                 }
                 LabeledContent {
                     Text(UserProfile.label(forHour: checkinHour))
                         .font(FridgeType.label)
                         .foregroundStyle(Color.accentColor)
                 } label: {
-                    Label("Daily check-in", systemImage: "clock")
+                    Label("Daily check-in", fridgeIcon: .iconClock)
                         .font(FridgeType.detail)
                 }
             }

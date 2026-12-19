@@ -227,6 +227,48 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testRecipeDeductsOnlyAfterCookingAndSupportsUndo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_RECIPES"] = """
+        {"recipes":[{"title":"Scrambled eggs","minutes":5,"steps":["Cook until set."],
+        "ingredients":[{"index":0,"name":"Eggs","quantity":2,"unit":""}]}]}
+        """
+        app.launch()
+        let add = app.buttons["Add item"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["Name, e.g. Milk"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Eggs\n")
+        app.buttons["Increase quantity"].tap()
+        app.buttons["Increase quantity"].tap()
+        app.buttons["Add"].tap()
+
+        let summary = app.buttons["fridgeSummary"]
+        let recipes = app.buttons["findRecipes"]
+        let cook = app.buttons["cookRecipe"]
+        let undo = app.buttons["undoChanges"]
+        for action in ["review", "undo", "cook"] {
+            XCTAssertTrue(recipes.waitForExistence(timeout: 5))
+            recipes.tap()
+            XCTAssertTrue(cook.waitForExistence(timeout: 5))
+            if action != "review" {
+                if !cook.isHittable { app.swipeUp() }
+                cook.tap()
+                XCTAssertTrue(undo.waitForExistence(timeout: 5))
+                if action == "undo" {
+                    undo.tap()
+                    XCTAssertTrue(cook.waitForExistence(timeout: 5))
+                }
+            }
+            app.buttons["Done"].tap()
+            let expected = action == "cook" ? "In your fridge, 1 item" : "In your fridge, 3 items"
+            XCTAssertTrue(summary.wait(for: \.label, toEqual: expected, timeout: 5))
+        }
+    }
+
+    @MainActor
     func testMeasuredPackageCountsOnce() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
