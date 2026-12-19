@@ -16,7 +16,7 @@ struct LiveMistralCheck: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Mistral live check").font(.title.bold())
+            Text("Wherearound AI live check").font(.title.bold())
             Text("Sample data only").foregroundStyle(.secondary)
             ForEach(lines.indices, id: \.self) { i in
                 Text(lines[i]).font(.footnote).foregroundStyle(lines[i].hasPrefix("FAIL") ? Color.red : Color.primary)

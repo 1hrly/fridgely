@@ -460,7 +460,7 @@ struct AssistantView: View {
         VStack(alignment: .leading, spacing: 16) {
             if mode == .plate {
                 assistantHeading("What was on your plate?")
-                Text("Mistral matches your plate to available groceries. Review portions before logging. Fridgely calculates nutrition for known matches. Saving a photo is optional.")
+                Text("Wherearound AI matches your plate to available groceries. Review portions before logging. Fridgely calculates nutrition for known matches. Saving a photo is optional.")
             } else if mode == .recipes {
                 assistantHeading("Cook what you have.")
                 Text("I'll look for meals that use what's expiring first. You decide when to take ingredients out of your fridge.")
@@ -472,7 +472,7 @@ struct AssistantView: View {
                 Text("Take a photo or choose one from your library. Review the groceries before adding them.")
             }
             #if IPHONE_PREVIEW
-            Text("Pair this iPhone once to use Mistral. Enter your private tester code.")
+            Text("Pair this iPhone once to use Wherearound AI. Enter your private tester code.")
             SecureField("Tester code", text: $pairingCode)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().kitInput()
             Button("Pair this iPhone") {
@@ -481,7 +481,7 @@ struct AssistantView: View {
             .buttonStyle(KitButtonStyle())
             .disabled(isWorking || pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count != 64)
             #else
-            Text("Continue with Apple to use the assistant. Mistral processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
+            Text("Continue with Apple to use the assistant. Wherearound AI processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
                 do {
@@ -575,7 +575,7 @@ struct AssistantView: View {
                 }
                 .buttonStyle(KitButtonStyle(variant: .ghost, uniform: true))
                 .accessibilityLabel("Scan fridge")
-                TextField("Message Fridgely", text: $message, axis: .vertical)
+                TextField("Message Wherearound AI", text: $message, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(FridgeType.body)
                     .foregroundStyle(Palette.ink)

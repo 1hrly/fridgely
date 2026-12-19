@@ -153,7 +153,7 @@ struct KitchenSettingsView: View {
                 Button("Save kitchen", action: save).buttonStyle(KitButtonStyle())
                     .disabled(!canSave)
             } footer: {
-                Text("Your history stays here. For AI recipes, Mistral receives kitchen preferences, exclusions, meal and portion preferences, priority groceries and weather, not your name, city or trip dates.")
+                Text("Your history stays here. For AI recipes, Wherearound AI receives kitchen preferences, exclusions, meal and portion preferences, priority groceries and weather, not your name, city or trip dates.")
             }
         }
         .tint(Palette.violetFill)

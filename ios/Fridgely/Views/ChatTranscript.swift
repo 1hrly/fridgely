@@ -20,7 +20,7 @@ struct ChatTranscript: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     FridgeMark(image: .fridgeAssistant).frame(width: 36, height: 36)
-                    Text("Fridgely").font(FridgeType.label)
+                    Text("Wherearound AI").font(FridgeType.label).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                     KitCopyButton(text: turn.answer)
                     ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)

@@ -41,7 +41,7 @@ struct ScanView: View {
                     Label("Take a photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
                 }.buttonStyle(KitButtonStyle())
             }
-            Text(plate ? "Mistral AI will match groceries and portions. Review before logging." : "Mistral AI will identify groceries and read visible dates. Check results before adding.")
+            Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Wherearound AI will identify groceries and read visible dates. Check results before adding.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             Button { picking = true } label: {
                 Label("Choose a photo", fridgeIcon: .kitImageSquarePictureLibrary).frame(maxWidth: .infinity)
