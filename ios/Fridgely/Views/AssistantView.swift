@@ -250,6 +250,9 @@ struct AssistantView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }.disabled(isWorking)
+                            #if IPHONE_PREVIEW
+                            .interactionCheck("Done")
+                            #endif
                     }
                 }
                 .interactiveDismissDisabled(isWorking)

@@ -20,6 +20,8 @@ struct DashboardView: View {
     @State var section: Section = .fridge
     @State var catching = false
     @State private var catchID = 0
+    @State private var settling = false
+    private var catchVisible: Bool { showCatch && !settling }
     private var showCatch: Bool { catching && !reduceMotion && section == .fridge }
     @State private var isAdding = false
     @State private var editing: FridgeItem?
@@ -65,7 +67,7 @@ struct DashboardView: View {
                 if section == .list {
                     GroceryListView(profile: profile, input: $listDraft)
                 } else {
-                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue, hideTitle: showCatch) {
+                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue, hideTitle: catchVisible) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
                         Button { isShowingProfile = true } label: {
@@ -95,6 +97,7 @@ struct DashboardView: View {
                         FridgeMark(image: .fridgeCatch)
                             .frame(width: side, height: side)
                             .position(x: proxy.size.width / 2, y: target.maxY - side / 2)
+                            .opacity(settling ? 0 : 1)
                             .id(catchID)
                     }
                     .ignoresSafeArea(.container, edges: .top)
@@ -103,8 +106,13 @@ struct DashboardView: View {
             }
             .task(id: catchID) {
                 guard catching else { return }
-                do { try await Task.sleep(for: .milliseconds(2800)) } catch { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { catching = false }
+                // Keep the target mounted through the fade so the overlay never loses its anchor.
+                do {
+                    try await Task.sleep(for: .milliseconds(2650))
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) { settling = true }
+                    try await Task.sleep(for: .milliseconds(550))
+                    catching = false
+                } catch { return }
             }
             .onChange(of: section) { catching = false }
             .fridgeBackground(framing: section == .fridge && items.isEmpty ? .onboarding : .header)
@@ -192,6 +200,9 @@ struct DashboardView: View {
             }
             .accessibilityLabel("Ask Fridgely")
             .accessibilityIdentifier("askFridgely")
+            #if IPHONE_PREVIEW
+            .interactionCheck("Ask")
+            #endif
         }
         .buttonStyle(KitPressStyle())
         .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: section)
@@ -215,6 +226,9 @@ struct DashboardView: View {
         }
         .accessibilityAddTraits(section == destination ? .isSelected : [])
         .accessibilityIdentifier(identifier)
+        #if IPHONE_PREVIEW
+        .interactionCheck(destination.rawValue)
+        #endif
     }
 
     private func tabLabel(_ label: String, _ icon: ImageResource, selected: Bool) -> some View {
@@ -296,7 +310,7 @@ struct DashboardView: View {
     private var basket: some View {
         GroceryArt(mascot: .fridgeBasket)
             .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
-            .opacity(showCatch ? 0 : 1)
+            .opacity(catchVisible ? 0 : 1)
             .accessibilityHidden(true)
     }
 
@@ -348,8 +362,8 @@ struct DashboardView: View {
                     .frame(minHeight: DS.scanMascotHeight)
                     .padding(.horizontal, DS.cardPadding)
                     .softSurface(fill: Palette.sky.opacity(0.85))
-                    .opacity(showCatch ? 0 : 1)
-                    .overlay { if showCatch { basket } }
+                    .opacity(catchVisible ? 0 : 1)
+                    .overlay { if showCatch { basket.opacity(0) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -551,6 +565,7 @@ struct DashboardView: View {
 
     private func refreshDashboard(replay: Bool = true) async {
         if replay && section == .fridge && !reduceMotion {
+            settling = false
             catching = true
             catchID += 1
         }

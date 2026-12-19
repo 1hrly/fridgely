@@ -58,6 +58,7 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
+            case "Interactions": DashboardView(profile: profile)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
@@ -201,12 +202,21 @@ struct PreviewScreenCheck: View {
         guard current == "Preparing" else { return }
         context.insert(profile)
         let dashboardOnly = ProcessInfo.processInfo.arguments.contains("-dashboardCheck")
-        if !dashboardOnly { context.insert(item) }
+        if !dashboardOnly && !InteractionCheck.enabled { context.insert(item) }
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if InteractionCheck.enabled {
+                current = "Interactions"
+                try await InteractionCheck.run(in: folder) {
+                    context.insert(item)
+                    try context.save()
+                    KitchenStore.shared.refresh(in: context)
+                }
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("-chatMotionCheck") {
                 current = "Chat"
                 return

@@ -55,6 +55,7 @@ struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
                     .padding(.top, DS.inset)
                     .padding(.bottom, DS.sectionSpacing)
             }
+            .scrollBounceBehavior(.always, axes: .vertical)
         }
         .toolbar(.hidden, for: .navigationBar)
         .ignoresSafeArea(.keyboard, edges: .bottom)
