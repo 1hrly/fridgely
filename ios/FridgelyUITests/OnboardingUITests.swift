@@ -14,6 +14,55 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testQuickSetupAndReplayDoNotOverwriteKitchen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
+        for choice in ["2 people", "High protein", "Microwave only"] {
+            XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 8))
+            snapshot("setup-\(choice)")
+            app.buttons[choice].tap()
+        }
+        XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 5))
+        app.buttons["Profile"].tap()
+        app.buttons["Replay onboarding"].tap()
+        for choice in ["Just me", "Vegan", "Stovetop only"] {
+            XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 5))
+            app.buttons[choice].tap()
+        }
+        XCTAssertTrue(app.buttons["My kitchen"].waitForExistence(timeout: 5))
+        app.buttons["My kitchen"].tap()
+        XCTAssertTrue(app.staticTexts["Cooking for 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["High protein"].exists)
+        app.swipeUp()
+        XCTAssertEqual(app.switches["Microwave"].value as? String, "1")
+        XCTAssertEqual(app.switches["Stovetop"].value as? String, "0")
+    }
+
+    @MainActor
+    func testRepeatWasteSurvivesRemovalAndOffersSwap() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        for _ in 0..<2 {
+            XCTAssertTrue(app.buttons["Add item"].waitForExistence(timeout: 8))
+            app.buttons["Add item"].tap()
+            let field = app.textFields["Name, e.g. Milk"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.typeText("Spinach\n")
+            app.buttons["Tomorrow"].tap()
+            app.buttons["Add"].tap()
+            let menu = app.buttons["Actions for Spinach"]
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            menu.tap()
+            app.buttons["Tossed"].tap()
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        }
+        app.buttons["groceryList"].tap()
+        XCTAssertTrue(app.staticTexts["Tossed 2 times. Try frozen portions."].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testOnboardingCreatesProfileAndShowsDashboard() {
         let app = XCUIApplication()
         let primary = app.buttons["primaryButton"]
@@ -22,6 +71,8 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Welcome to Fridgely"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["dashboardGuide"].exists)
+        app.buttons["Take the full tour instead"].tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5))
         snapshot("welcome")
         let skater = app.buttons["Make the skater flip"]
         if skater.exists {
@@ -104,7 +155,10 @@ final class OnboardingUITests: XCTestCase {
 
         app.buttons["checkinCard"].tap()
         XCTAssertTrue(app.staticTexts["Daily check-in"].waitForExistence(timeout: 5))
-        app.buttons["Done"].tap()
+        let done = app.buttons["saveCheckin"]
+        XCTAssertTrue(done.isHittable)
+        snapshot("check-in-editor")
+        done.tap()
 
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts["Member since"].waitForExistence(timeout: 5))
@@ -171,7 +225,7 @@ final class OnboardingUITests: XCTestCase {
         snapshot("guide-use-first")
         shortcut.tap()
         XCTAssertTrue(app.buttons["editItem-Yogurt"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.segmentedControls.buttons["Soon"].isSelected)
+        XCTAssertTrue(app.buttons["freshness-soon"].isSelected)
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
     }
 
@@ -185,6 +239,9 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Profile"].tap()
         app.buttons["Replay onboarding"].tap()
 
+        XCTAssertTrue(app.buttons["Take the full tour instead"].waitForExistence(timeout: 5))
+        app.buttons["Take the full tour instead"].tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5))
         for title in ["Welcome to Fridgely", "Snap your fridge", "Waste less food"] {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
             primary.tap()
@@ -234,16 +291,16 @@ final class OnboardingUITests: XCTestCase {
 
         let eggs = app.buttons["editItem-Eggs"]
         XCTAssertTrue(eggs.waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["Fresh"].tap()
+        app.buttons["freshness-fresh"].tap()
         XCTAssertTrue(app.buttons["Show all items"].waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["Soon"].tap()
+        app.buttons["freshness-soon"].tap()
         XCTAssertTrue(eggs.waitForExistence(timeout: 5))
         snapshot("inventory-soon")
         eggs.tap()
         app.buttons["1 week"].tap()
         app.buttons["Save"].tap()
         XCTAssertTrue(eggs.waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["Fresh"].tap()
+        app.buttons["freshness-fresh"].tap()
         XCTAssertTrue(eggs.waitForExistence(timeout: 5))
 
         eggs.tap()
@@ -257,6 +314,276 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    private func addEggs(_ count: Int, in app: XCUIApplication) {
+        let add = app.buttons["Add item"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["Name, e.g. Milk"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Eggs\n")
+        for _ in 1..<count { app.buttons["Increase quantity"].tap() }
+        app.buttons["Add"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func allowAI(in app: XCUIApplication) {
+        let allow = app.buttons["Allow & Continue"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        XCTAssertTrue(allow.isHittable)
+        allow.tap()
+    }
+
+    @MainActor
+    func testDecliningAIKeepsManualInventoryAndSampleAvailable() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_SCAN"] = #"{"message":"Example","changes":[{"index":-1,"item":{"name":"Milk","quantity":1}}]}"#
+        app.launch()
+        let scan = app.buttons["Scan fridge"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 8))
+        scan.tap()
+        XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+        snapshot("ai-consent")
+        app.buttons["Not Now"].tap()
+        let sample = app.buttons["Try Sample Fridge"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 5))
+        sample.tap()
+        let recipes = app.buttons["See sample recipes"]
+        XCTAssertTrue(recipes.waitForExistence(timeout: 5))
+        if !recipes.isHittable { app.swipeUp() }
+        snapshot("sample-fridge")
+        recipes.tap()
+        XCTAssertTrue(app.staticTexts["Crisp tomato salad"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 0 items", timeout: 5))
+        addEggs(2, in: app)
+        scan.tap()
+        allowAI(in: app)
+        XCTAssertTrue(app.buttons["Apply changes"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
+        app.buttons["Profile"].tap()
+        let revoke = app.buttons["Turn off AI processing"]
+        for _ in 0..<3 where !revoke.isHittable { app.swipeUp() }
+        XCTAssertTrue(revoke.isHittable)
+        revoke.tap()
+        app.buttons["Done"].tap()
+        scan.tap()
+        XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+    }
+
+    @MainActor
+    func testScanMarkersReviewBeforeApplyingStock() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_SCAN"] = """
+        {"message":"Two groceries","changes":[
+          {"index":-1,"item":{"name":"Eggs","quantity":6},"bounds":{"left":0.12,"top":0.18,"right":0.33,"bottom":0.37}},
+          {"index":-1,"item":{"name":"Milk","quantity":1},"bounds":{"left":0.73,"top":0.17,"right":0.90,"bottom":0.38}}
+        ]}
+        """
+        app.launch()
+        let scan = app.buttons["Scan fridge"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 8))
+        scan.tap()
+        allowAI(in: app)
+        let eggs = app.buttons["scanMarker-1"]
+        let milk = app.buttons["scanMarker-2"]
+        let apply = app.buttons["Apply changes"]
+        XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+        XCTAssertTrue(eggs.isSelected && milk.isSelected)
+        XCTAssertLessThan(eggs.frame.midX, milk.frame.midX)
+        XCTAssertTrue(app.frame.contains(eggs.frame) && app.frame.contains(milk.frame))
+        XCTAssertTrue(apply.isHittable)
+        snapshot("scan-review")
+        eggs.tap()
+        milk.tap()
+        XCTAssertFalse(apply.isEnabled)
+        milk.tap()
+        XCTAssertTrue(apply.isEnabled)
+        apply.tap()
+        XCTAssertTrue(app.buttons["undoChanges"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 1 item", timeout: 5))
+    }
+
+    @MainActor
+    func testStoreCheckMatchesWithoutChangingStock() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        addEggs(4, in: app)
+        let list = app.buttons["groceryList"]
+        if !list.isHittable { app.swipeUp() }
+        list.tap()
+        let check = app.buttons["storeCheck"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        check.tap()
+        let field = app.textFields["storeProduct"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Eggplant\n")
+        XCTAssertTrue(app.staticTexts["No matching shelf label"].waitForExistence(timeout: 5))
+        app.buttons["Clear product"].tap()
+        field.tap()
+        field.typeText("Free range eggs\n")
+        XCTAssertTrue(app.staticTexts["Already on your shelves"].waitForExistence(timeout: 5))
+        snapshot("store-check")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 4 items", timeout: 5))
+    }
+
+    @MainActor
+    func testCookTimersDoNotConfirmMeal() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_RECIPES"] = """
+        {"recipes":[{"title":"Omelet","minutes":5,"steps":["Beat eggs.","Cook until set."],
+        "ingredients":[{"index":0,"name":"Eggs","quantity":2,"unit":""}]}]}
+        """
+        app.launch()
+        addEggs(4, in: app)
+        app.buttons["findRecipes"].tap()
+        allowAI(in: app)
+        let cook = app.buttons["Cook mode"]
+        XCTAssertTrue(cook.waitForExistence(timeout: 5))
+        XCTAssertTrue(cook.isHittable)
+        snapshot("dinner-deck")
+        cook.tap()
+        let start = app.buttons["startCookTimer"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        XCTAssertTrue(app.buttons["Cancel Step 1 timer"].waitForExistence(timeout: 5))
+        let next = app.buttons["Next step"]
+        XCTAssertTrue(next.isHittable)
+        next.tap()
+        let finish = app.buttons["finishCookMode"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        XCTAssertTrue(finish.isHittable)
+        snapshot("cook-final-step")
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        XCTAssertTrue(app.buttons["Cancel Step 2 timer"].waitForExistence(timeout: 5))
+        app.buttons["Cancel Step 1 timer"].tap()
+        XCTAssertTrue(app.buttons["Cancel Step 2 timer"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 4 items", timeout: 5))
+    }
+
+    @MainActor
+    func testPulseHalvesStockAndUndoesFinished() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        addEggs(6, in: app)
+        app.buttons["fridgePulse"].tap()
+        XCTAssertTrue(app.buttons["Finished"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Half left"].isHittable)
+        snapshot("fridge-pulse")
+        app.buttons["Finished"].tap()
+        XCTAssertTrue(app.buttons["Undo last reply"].waitForExistence(timeout: 5))
+        app.buttons["Undo last reply"].tap()
+        XCTAssertTrue(app.buttons["Half left"].waitForExistence(timeout: 5))
+        app.buttons["Half left"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 3 items", timeout: 5))
+        app.buttons["fridgePulse"].tap()
+        XCTAssertTrue(app.staticTexts["Nothing to check right now"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testFreezerKeepsStockButExcludesDinner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launch()
+        addEggs(2, in: app)
+        XCTAssertTrue(app.buttons["findRecipes"].exists)
+        app.buttons["openShelves"].tap()
+        let item = app.buttons["shelf-Eggs"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        snapshot("my-shelves")
+        item.tap()
+        let freeze = app.buttons["Move to freezer"]
+        XCTAssertTrue(freeze.waitForExistence(timeout: 5))
+        if !freeze.isHittable { app.swipeUp() }
+        freeze.tap()
+        XCTAssertTrue(freeze.waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
+        XCTAssertFalse(app.buttons["findRecipes"].exists)
+    }
+
+    @MainActor
+    func testPlateReviewAndDiaryUndo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_PLATE"] = """
+        {"plate":{"title":"Omelet","nutrition":{"calories":210,"protein":14,"carbs":3,"fat":15},
+        "ingredients":[{"index":0,"name":"Eggs","quantity":2,"unit":""}]}}
+        """
+        app.launch()
+        addEggs(3, in: app)
+        for undo in [true, false] {
+            app.buttons["snapPlate"].tap()
+            if undo { allowAI(in: app) }
+            let log = app.buttons["logPlate"]
+            XCTAssertTrue(log.waitForExistence(timeout: 5))
+            XCTAssertTrue(log.isHittable)
+            if undo { snapshot("plate-review") }
+            log.tap()
+            XCTAssertTrue(app.buttons["undoChanges"].waitForExistence(timeout: 5))
+            if undo { app.buttons["undoChanges"].tap() }
+            app.buttons["Done"].tap()
+            let count = undo ? "3 items" : "1 item"
+            XCTAssertTrue(app.buttons["fridgeSummary"].wait(for: \.label, toEqual: "In your fridge, \(count)", timeout: 5))
+            app.buttons["mealDiary"].tap()
+            let title = undo ? "No plates logged on this day. Use Snap plate to add a meal." : "Omelet"
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testLoggingRecentlyCookedPlateDoesNotDeductTwice() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        let portions = #"[{"index":0,"name":"Eggs","quantity":2,"unit":""}]"#
+        app.launchEnvironment["TEST_RECIPES"] = """
+        {"recipes":[{"title":"Omelet","minutes":5,"steps":["Cook until set."],"ingredients":\(portions)}]}
+        """
+        app.launchEnvironment["TEST_PLATE"] = """
+        {"plate":{"title":"Omelet","nutrition":{"calories":210,"protein":14,"carbs":3,"fat":15},"ingredients":\(portions)}}
+        """
+        app.launch()
+        addEggs(4, in: app)
+        app.buttons["findRecipes"].tap()
+        allowAI(in: app)
+        let cook = app.buttons["cookRecipe"]
+        XCTAssertTrue(cook.waitForExistence(timeout: 5))
+        if !cook.isHittable { app.swipeUp() }
+        cook.tap()
+        XCTAssertTrue(app.buttons["undoChanges"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        let summary = app.buttons["fridgeSummary"]
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
+        app.buttons["snapPlate"].tap()
+        let log = app.buttons["logPlate"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        if !log.isHittable { app.swipeUp() }
+        log.tap()
+        XCTAssertTrue(app.buttons["undoChanges"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(summary.wait(for: \.label, toEqual: "In your fridge, 2 items", timeout: 5))
+    }
+
+    @MainActor
     func testRecipeDeductsOnlyAfterCookingAndSupportsUndo() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
@@ -265,15 +592,7 @@ final class OnboardingUITests: XCTestCase {
         "ingredients":[{"index":0,"name":"Eggs","quantity":2,"unit":""}]}]}
         """
         app.launch()
-        let add = app.buttons["Add item"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
-        add.tap()
-        let name = app.textFields["Name, e.g. Milk"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.typeText("Eggs\n")
-        app.buttons["Increase quantity"].tap()
-        app.buttons["Increase quantity"].tap()
-        app.buttons["Add"].tap()
+        addEggs(3, in: app)
 
         let summary = app.buttons["fridgeSummary"]
         let recipes = app.buttons["findRecipes"]
@@ -282,8 +601,12 @@ final class OnboardingUITests: XCTestCase {
         for action in ["review", "undo", "cook"] {
             XCTAssertTrue(recipes.waitForExistence(timeout: 5))
             recipes.tap()
+            if action == "review" { allowAI(in: app) }
             XCTAssertTrue(cook.waitForExistence(timeout: 5))
-            if action != "review" {
+            if action == "review" {
+                app.buttons["Cook mode"].tap()
+                XCTAssertTrue(app.buttons["finishCookMode"].waitForExistence(timeout: 5))
+            } else {
                 if !cook.isHittable { app.swipeUp() }
                 cook.tap()
                 XCTAssertTrue(undo.waitForExistence(timeout: 5))

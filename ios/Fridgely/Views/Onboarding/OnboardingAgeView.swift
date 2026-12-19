@@ -25,7 +25,7 @@ struct OnboardingAgeView: View {
                     Spacer()
                     VStack(spacing: 0) {
                         Text("\(age)")
-                            .fridgeHeading(FridgeType.hero.monospacedDigit())
+                            .fridgeHeading(FridgeType.hero.monospacedDigit(), color: .accentColor)
                             .lineLimit(1)
                             .minimumScaleFactor(0.55)
                             .contentTransition(.numericText())
@@ -59,9 +59,9 @@ struct OnboardingAgeView: View {
             withAnimation(reduceMotion ? nil : .snappy) { age += delta }
         } label: {
             FridgeIcon(delta < 0 ? .iconMinus : .iconPlus, size: 26)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(delta < 0 ? Palette.cherry : Palette.blue)
                 .frame(width: 48, height: 48)
-                .background(Palette.mint, in: Circle())
+                .background(delta < 0 ? Palette.blush : Palette.sky, in: Circle())
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)

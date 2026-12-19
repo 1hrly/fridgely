@@ -1,0 +1,182 @@
+import SwiftData
+import SwiftUI
+
+extension Array where Element == String {
+    var validFoodList: Bool {
+        count <= 30 && allSatisfy { !$0.foodKey.isEmpty && $0.utf16.count <= 100 }
+    }
+}
+
+struct FoodListField: View {
+    let title: String
+    @Binding var values: [String]
+    @State private var input = ""
+
+    private var names: [String] {
+        input.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(FridgeType.label)
+            TextField("Separate with commas", text: $input, axis: .vertical)
+                .accessibilityLabel(title)
+                .autocorrectionDisabled()
+                .onChange(of: values, initial: true) {
+                    if names != values { input = values.joined(separator: ", ") }
+                }
+                .onChange(of: input) { values = names }
+            if !values.validFoodList {
+                Text("Use up to 30 names, each 1-100 characters long.").foregroundStyle(Palette.cherry)
+            }
+        }
+    }
+}
+
+struct KitchenSettingsView: View {
+    let profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var kitchen: Kitchen
+    @State private var name: String
+    @State private var authorizing = false
+    @State private var problem: String?
+
+    init(profile: UserProfile) {
+        self.profile = profile
+        _kitchen = State(initialValue: profile.kitchen)
+        _name = State(initialValue: profile.name)
+    }
+
+    var body: some View {
+        Form {
+            Section("At home") {
+                TextField("Your name (optional)", text: $name)
+                Stepper("Cooking for \(kitchen.people)", value: $kitchen.people, in: 1...24)
+                Picker("Skill", selection: $kitchen.confident) {
+                    Text("Beginner").tag(false)
+                    Text("Confident").tag(true)
+                }
+                Picker("Goal", selection: $kitchen.goal) {
+                    ForEach(KitchenGoal.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                Picker("Diet", selection: $kitchen.diet) {
+                    ForEach(Diet.allCases, id: \.self) { Text($0.rawValue) }
+                }
+            }
+            Section {
+                FoodListField(title: "Allergies or exclusions", values: $kitchen.avoid)
+                FoodListField(title: "Always in my pantry", values: $kitchen.pantry)
+                ForEach(kitchen.pantryCandidates(from: profile.memory).prefix(5), id: \.self) { name in
+                    Button {
+                        kitchen.pantry.append(name)
+                        Haptics.tick()
+                    } label: {
+                        Label("Remember \(name)", fridgeIcon: .iconJar)
+                    }
+                }
+            } footer: {
+                Text("Add staples like olive oil, garlic or soy sauce once. They won't be deducted. Filters can't check product labels or cross-contact. Always verify ingredients.")
+            }
+            Section("Appliances") {
+                ForEach(Appliance.allCases, id: \.self) { tool in
+                    Toggle(tool.rawValue, isOn: Binding(get: { kitchen.equipment.contains(tool) }, set: { enabled in
+                        if enabled { kitchen.equipment.insert(tool) } else { kitchen.equipment.remove(tool) }
+                    }))
+                }
+            }
+            Section {
+                Picker("Freshness", selection: $kitchen.freshness) {
+                    ForEach(FreshnessMode.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                Toggle("Learn my check-in time", isOn: $kitchen.smartTiming)
+                Toggle("Include recipe ideas", isOn: $kitchen.recipeAlerts)
+            } header: {
+                Text("Check-ins")
+            } footer: {
+                Text("Enable reminders on the dashboard. Strict checks 3 days early, Standard 1 day early and Low-waste on the date. Check for spoilage and follow use-by dates in every mode. Repeat waste gets 2 extra days' notice.")
+            }
+            tripSection
+            #if !IPHONE_PREVIEW
+            Section {
+                TextField("City for weather (optional)", text: $kitchen.weatherCity)
+                Link("Weather by Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                Toggle("Apple Health workouts", isOn: Binding(get: { kitchen.useWorkouts }, set: enableHealth))
+                    .disabled(authorizing)
+            } header: {
+                Text("Meal ideas")
+            } footer: {
+                Text("Enter a city to look up its weather with Open-Meteo when you request recipes. Clear it to opt out. With Health access, 45 minutes of workouts today moves protein picks up on this iPhone. No workout data is sent. Manage read access in Health.")
+            }
+            #endif
+            Section {
+                Button("Save kitchen", action: save).buttonStyle(PrimaryActionStyle())
+                    .disabled(!canSave)
+            } footer: {
+                Text("Your history stays here. For AI recipes, Mistral receives kitchen preferences, exclusions, meal and portion preferences, priority groceries and weather, not your name, city or trip dates.")
+            }
+        }
+        .tint(Palette.violetFill)
+        .scrollDismissesKeyboard(.interactively)
+        .fridgeBackground(hour: 10, framing: .list)
+        .fridgeNavigationTitle(Text("My kitchen"))
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save", action: save).disabled(!canSave)
+            }
+        }
+        .alert("Couldn't update your kitchen", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+
+    private var tripSection: some View {
+        Section {
+            Toggle("Away mode", isOn: Binding(get: { kitchen.trip != nil }, set: { enabled in
+                let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+                kitchen.trip = enabled ? Trip(departure: tomorrow, days: 4) : nil
+            }))
+            if let trip = Binding($kitchen.trip) {
+                DatePicker("Leave", selection: trip.departure,
+                           in: min(trip.wrappedValue.start, Calendar.current.startOfDay(for: .now))...,
+                           displayedComponents: .date)
+                Stepper("Away for \(trip.wrappedValue.days) days", value: trip.days, in: 1...365)
+                LabeledContent("Back", value: trip.wrappedValue.end.formatted(date: .abbreviated, time: .omitted))
+            }
+        } footer: {
+            Text("See what to use or freeze before you leave. Check-ins pause while you're away and resume on your return.")
+        }
+    }
+
+    private var canSave: Bool { !authorizing && kitchen.avoid.validFoodList && kitchen.pantry.validFoodList }
+
+    #if !IPHONE_PREVIEW
+    private func enableHealth(_ enabled: Bool) {
+        guard enabled else { kitchen.useWorkouts = false; return }
+        authorizing = true
+        Task {
+            defer { authorizing = false }
+            do {
+                try await MealContext.enableWorkouts()
+                kitchen.useWorkouts = true
+            } catch { problem = "Health isn't available. You can still get meal ideas." }
+        }
+    }
+    #endif
+
+    private func save() {
+        do {
+            try context.save()
+            kitchen.weatherCity = kitchen.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
+            profile.kitchen = kitchen
+            profile.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            try context.save()
+            Haptics.confirm()
+            dismiss()
+        } catch {
+            context.rollback()
+            problem = "Check your settings and try again."
+        }
+    }
+}

@@ -1,6 +1,12 @@
 import Foundation
 import SwiftData
 
+nonisolated struct ShelfState: Equatable {
+    var frozenAt: Date?
+    var reservedUntil: Date?
+    var checkedAt: Date?
+}
+
 @Model
 final class FridgeItem {
     @Attribute(.unique) var id: String
@@ -10,6 +16,37 @@ final class FridgeItem {
     var unit: String?
     var expiresAt: Date?
     var updatedAt: Date
+    var frozenAt: Date?
+    var reservedUntil: Date?
+    var checkedAt: Date?
+
+    var shelf: ShelfState {
+        get { ShelfState(frozenAt: frozenAt, reservedUntil: reservedUntil, checkedAt: checkedAt) }
+        set {
+            frozenAt = newValue.frozenAt
+            reservedUntil = newValue.reservedUntil
+            checkedAt = newValue.checkedAt
+        }
+    }
+
+    var reserved: Bool { (reservedUntil ?? .distantPast) > .now }
+    var claimedBy: String? {
+        let shared = Household.shared.state
+        guard let claim = shared.claim(for: name) else { return nil }
+        return claim.author == shared.me?.id ? "you" : shared.author(of: claim)
+    }
+    var available: Bool { frozenAt == nil && !reserved && claimedBy == nil && freshness != .expired }
+
+    func move(frozen: Bool) {
+        guard frozen != (frozenAt != nil), !frozen || freshness != .expired else { return }
+        frozenAt = frozen ? .now : nil
+        updatedAt = .now
+    }
+
+    func toggleReservation() {
+        reservedUntil = reserved ? nil : Calendar.current.dateInterval(of: .day, for: .now)?.end
+        updatedAt = .now
+    }
 
     var stockCount: Int { AssistantFood.stockCount(quantity: quantity, unit: unit) }
 
@@ -17,12 +54,18 @@ final class FridgeItem {
     var tossLabel: String { stockCount > 1 ? "Toss all" : "Tossed" }
 
     func useOne(in context: ModelContext) {
+        UserProfile.record(.use, food: food, amount: stockCount > 1 ? 1 : quantity, in: context)
         if stockCount > 1 {
             quantity = Double(stockCount - 1)
             updatedAt = .now
         } else {
             context.delete(self)
         }
+    }
+
+    func toss(in context: ModelContext) {
+        UserProfile.record(.toss, food: food, in: context)
+        context.delete(self)
     }
 
     var food: AssistantFood {

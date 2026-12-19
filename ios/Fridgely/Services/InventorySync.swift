@@ -6,9 +6,13 @@ enum InventorySync {
     static func run(in context: ModelContext) async throws {
         guard isConnected else { return }
         let remote = try await APIClient.shared.items()
+        let shelves = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<FridgeItem>()).map { ($0.id, $0.shelf) })
         try context.delete(model: FridgeItem.self)
         for dto in remote {
-            context.insert(FridgeItem(id: dto.id, name: dto.name, category: dto.category, quantity: dto.quantity, unit: dto.unit, expiresAt: dto.expiresAt, updatedAt: dto.updatedAt))
+            let item = FridgeItem(id: dto.id, name: dto.name, category: dto.category, quantity: dto.quantity,
+                                  unit: dto.unit, expiresAt: dto.expiresAt, updatedAt: dto.updatedAt)
+            if let shelf = shelves[dto.id] { item.shelf = shelf }
+            context.insert(item)
         }
     }
 }

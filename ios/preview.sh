@@ -50,6 +50,7 @@ if [[ $mode != --download ]]; then
   export GIT_INDEX_FILE="$tmp/index"
   git read-tree "$commit"
   git add -A -- ios/Fridgely ios/FridgelyUITests ios/Fridgely.xcodeproj \
+    ios/Shared ios/FridgelyWidgets ios/FridgelyWidgets.entitlements ios/WidgetInfo.plist \
     ios/Fridgely.entitlements ios/Info.plist ios/preview.sh ios/preview-install.py .github/workflows/ios.yml
   git diff --cached --check "$commit"
   git diff --cached --stat "$commit"

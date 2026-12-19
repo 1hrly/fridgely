@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
   <g transform="rotate(-9 32 32)">
-<path fill="none" stroke="#147565" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M18 49L14 56M46 49L50 56"/>
+<path fill="none" stroke="#49289E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M18 49L14 56M46 49L50 56"/>
 <rect x="8" y="7" width="18" height="13" rx="6" fill="#F58B39"/>
 <rect x="38" y="7" width="18" height="13" rx="6" fill="#F58B39"/>
-<ellipse cx="32" cy="33" rx="25" ry="25" fill="#28AF8F"/>
-<ellipse cx="32" cy="33" rx="19.5" ry="19.5" fill="#D6F9E8"/>
-<path fill="none" stroke="#147565" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M32 21V33L43 38"/>
+<ellipse cx="32" cy="33" rx="25" ry="25" fill="#7942DB"/>
+<ellipse cx="32" cy="33" rx="19.5" ry="19.5" fill="#FFF3D0"/>
+<path fill="none" stroke="#49289E" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M32 21V33L43 38"/>
 <ellipse cx="32" cy="33" rx="3" ry="3" fill="#F58B39"/>
 </g>
 </svg>

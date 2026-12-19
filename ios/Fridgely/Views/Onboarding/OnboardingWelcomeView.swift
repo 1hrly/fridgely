@@ -15,7 +15,7 @@ struct OnboardingWelcomeView: View {
                             Text("Good food.")
                                 .foregroundStyle(Palette.ink)
                             Text("Less waste.")
-                                .foregroundStyle(Palette.heading)
+                                .foregroundStyle(Palette.cherry)
                         }
                         .font(FridgeType.hero)
                         .tracking(-1)
@@ -40,7 +40,7 @@ struct OnboardingWelcomeView: View {
     private var hero: some View {
         VStack(spacing: 12) {
             Text("Fridgely")
-                .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
+                .fridgeHeading(FridgeType.medium(24, relativeTo: .title2), color: .accentColor)
                 .accessibilityLabel("Welcome to Fridgely")
                 .padding(.top, 10)
             Button {

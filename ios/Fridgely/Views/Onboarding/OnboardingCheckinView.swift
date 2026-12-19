@@ -1,14 +1,15 @@
 import SwiftUI
 
-struct CheckinTimePicker: View {
+struct CheckinTimePicker<Settings: View>: View {
     @Binding var checkinHour: Int
     let title: LocalizedStringKey
+    @ViewBuilder let settings: () -> Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
             let scene = Daylight(hour: checkinHour)
-            let size = min(proxy.size.width * 0.68, proxy.size.height * 0.42)
+            let size = max(0, min(proxy.size.width * 0.64, proxy.size.height * 0.32))
             ScrollView {
                 VStack(spacing: 0) {
                     GroceryArt(mascot: scene.mascot)
@@ -17,7 +18,7 @@ struct CheckinTimePicker: View {
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
                     VStack(spacing: 10) {
                         Text(title)
-                            .fridgeHeading()
+                            .fridgeHeading(color: .accentColor)
                             .accessibilityAddTraits(.isHeader)
                         Text("When do you usually look in the fridge to plan your next meal?")
                             .font(FridgeType.body)
@@ -42,10 +43,11 @@ struct CheckinTimePicker: View {
                         HStack { presets }
                         VStack { presets }
                     }
+                    settings()
                 }
                 .frame(maxWidth: 440)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)

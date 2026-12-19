@@ -9,8 +9,9 @@ struct FridgelyApp: App {
     init() {
         let process = ProcessInfo.processInfo
         let isUITesting = process.arguments.contains("-uiTesting")
-        let config = ModelConfiguration(isStoredInMemoryOnly: isUITesting)
-        container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, configurations: config)
+        // Adding a widget App Group must not redirect an existing private SwiftData store.
+        let config = ModelConfiguration(isStoredInMemoryOnly: isUITesting, groupContainer: .none)
+        container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, configurations: config)
         guard let container else { return }
         let context = container.mainContext
         #if DEBUG
@@ -26,6 +27,7 @@ struct FridgelyApp: App {
         // A lock-screen action can launch the app without ever creating a window.
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
             NotificationManager.shared.configure(context: context)
+            CookActivity.closeOrphans()
         }
     }
 

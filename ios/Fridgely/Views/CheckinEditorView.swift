@@ -5,6 +5,8 @@ import UserNotifications
 struct CheckinEditorView: View {
     @Binding var checkinHour: Int
     @Binding var remindersEnabled: Bool
+    @Binding var smartTiming: Bool
+    let learnedTime: String
     @ObservedObject private var notifications = NotificationManager.shared
     @State private var requesting = false
     @State private var showSaveError = false
@@ -13,9 +15,44 @@ struct CheckinEditorView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 0) {
-            CheckinTimePicker(checkinHour: $checkinHour, title: "Daily check-in")
-                .padding(.top, 48)
+        CheckinTimePicker(checkinHour: $checkinHour, title: "Daily check-in") {
+            settings.padding(.top, 16)
+        }
+        .onChange(of: checkinHour) { smartTiming = false }
+        .fridgeActionBar {
+            Button {
+                do {
+                    try modelContext.save()
+                    Haptics.confirm()
+                    dismiss()
+                } catch {
+                    Haptics.notify(.error)
+                    showSaveError = true
+                }
+            } label: {
+                Text("Done").frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(PrimaryActionStyle())
+            .disabled(requesting)
+            .accessibilityIdentifier("saveCheckin")
+        }
+        .foregroundStyle(Palette.ink)
+        .fridgeBackground(hour: checkinHour, framing: .onboarding)
+        .alert("Couldn't save your check-in", isPresented: $showSaveError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Tap Done to try again.")
+        }
+    }
+
+    private var settings: some View {
+        VStack(spacing: 8) {
+            Toggle(isOn: $smartTiming) {
+                Text(smartTiming ? "Learn my routine · \(learnedTime)" : "Learn my routine")
+            }
+            .font(FridgeType.label)
+            .tint(Palette.violetFill)
+            .frame(minHeight: 44)
             Group {
                 if notifications.authorization == .denied {
                     Button {
@@ -38,41 +75,18 @@ struct CheckinEditorView: View {
                     )) {
                         Label("Expiry reminders", fridgeIcon: .iconBell)
                     }
+                    .tint(Palette.violetFill)
                 }
             }
             .font(FridgeType.label)
-            .frame(maxWidth: 440, minHeight: 44)
-            .padding(.horizontal, 28)
+            .frame(minHeight: 44)
             .disabled(requesting)
-            Button {
-                do {
-                    try modelContext.save()
-                    Haptics.confirm()
-                    dismiss()
-                } catch {
-                    Haptics.notify(.error)
-                    showSaveError = true
-                }
-            } label: {
-                Text("Done").frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(PrimaryActionStyle())
-            .disabled(requesting)
-            .frame(maxWidth: 480)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-        }
-        .foregroundStyle(Palette.ink)
-        .fridgeBackground(hour: checkinHour, framing: .onboarding)
-        .alert("Couldn't save your check-in", isPresented: $showSaveError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Tap Done to try again.")
         }
     }
 }
 
 #Preview {
     @Previewable @State var hour = 18
-    CheckinEditorView(checkinHour: $hour, remindersEnabled: .constant(false))
+    CheckinEditorView(checkinHour: $hour, remindersEnabled: .constant(false),
+                      smartTiming: .constant(false), learnedTime: "6:00 PM")
 }

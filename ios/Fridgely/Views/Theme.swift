@@ -1,18 +1,8 @@
 import SwiftUI
-import UIKit
 
 extension Color {
     nonisolated init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-
-    nonisolated init(light: UInt32, dark: UInt32) {
-        let day = UIColor(Color(hex: light))
-        let night = UIColor(Color(hex: dark))
-        // SwiftUI can resolve this provider on its background rendering thread.
-        self.init(uiColor: UIColor { @Sendable traits in
-            traits.userInterfaceStyle == .dark ? night : day
-        })
     }
 }
 
@@ -31,19 +21,23 @@ enum FridgeType {
 }
 
 enum Palette {
-    static let ink = Color(light: 0x28474D, dark: 0xEBF6F4)
-    static let muted = Color(light: 0x536B72, dark: 0xB4CBCD)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x1C2D32)
-    static let mint = Color(light: 0xDBF4EB, dark: 0x183A36)
-    static let sky = Color(light: 0xE4F2FB, dark: 0x1C3243)
-    static let actionInk = Color(hex: 0x17494C)
-    static let heading = LinearGradient(
-        colors: [Color(light: 0x197669, dark: 0x91DECA), Color(light: 0x446D94, dark: 0xAACEF7)],
-        startPoint: .leading, endPoint: .trailing
-    )
-    static let highlight = LinearGradient(colors: [mint, sky], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let ink = Color(hex: 0x241F39)
+    static let muted = Color(hex: 0x554F68)
+    static let canvas = Color(hex: 0xFFFCF7)
+    static let surface = Color.white
+
+    static let cherry = Color(hex: 0xBC153B)
+    static let blue = Color(hex: 0x204FB1)
+    static let amber = Color(hex: 0x874100)
+    static let blush = Color(hex: 0xFFE0E2)
+    static let sky = Color(hex: 0xD8EAFF)
+    static let butter = Color(hex: 0xFFEA94)
+    static let lilac = Color(hex: 0xE5DBFF)
+
+    static let violetFill = Color(hex: 0x6535D0)
+    static let actionInk = Color(hex: 0x2C2034)
     static let action = LinearGradient(
-        colors: [Color(hex: 0xA4E4CD), Color(hex: 0xB1DFEF)],
+        colors: [Color(hex: 0xFFE058), Color(hex: 0xFFBB32)],
         startPoint: .leading, endPoint: .trailing
     )
 }
@@ -63,17 +57,17 @@ enum Freshness: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .fresh: .accentColor
-        case .soon: Color(light: 0x95562E, dark: 0xF5C494)
-        case .expired: Color(light: 0xB14953, dark: 0xFFADB1)
+        case .fresh: Color(hex: 0x087048)
+        case .soon: Palette.amber
+        case .expired: Palette.cherry
         }
     }
 
     var marker: Color {
         switch self {
-        case .fresh: Color(hex: 0x62BBA3)
-        case .soon: Color(hex: 0xE6AE74)
-        case .expired: Color(hex: 0xDC8189)
+        case .fresh: Color(hex: 0x22AC64)
+        case .soon: Color(hex: 0xFFB71B)
+        case .expired: Color(hex: 0xF13F54)
         }
     }
 
@@ -82,6 +76,18 @@ enum Freshness: String, CaseIterable, Identifiable {
         case .fresh: .iconFresh
         case .soon: .iconSoon
         case .expired: .iconExpired
+        }
+    }
+}
+
+struct FittingRow<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing, content: content)
+            VStack(spacing: spacing, content: content)
         }
     }
 }
@@ -109,10 +115,20 @@ extension FridgeItem {
 }
 
 extension View {
-    func fridgeHeading(_ font: Font = FridgeType.title) -> some View {
+    func fridgeActionBar<Actions: View>(@ViewBuilder _ actions: () -> Actions) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8, content: actions)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.regularMaterial)
+        }
+    }
+
+    func fridgeHeading(_ font: Font = FridgeType.title, color: Color = Palette.ink) -> some View {
         self.font(font)
             .tracking(-0.5)
-            .foregroundStyle(Palette.heading)
+            .foregroundStyle(color)
     }
 
     func fridgeBackground(hour: Int, framing: DaylightScene.Framing = .header) -> some View {
@@ -134,20 +150,19 @@ extension View {
             }
     }
 
-    func softSurface(highlighted: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return background {
-            shape.fill(Palette.surface)
-                .overlay { shape.fill(Palette.highlight).opacity(highlighted ? 1 : 0) }
+    func softSurface(fill: Color = Palette.surface) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(fill)
                 .shadow(color: .black.opacity(0.045), radius: 14, y: 6)
         }
     }
 
-    func card() -> some View {
+    func card(fill: Color = Palette.surface) -> some View {
         padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
-            .softSurface()
+            .softSurface(fill: fill)
     }
 
     func cardCaption() -> some View {
@@ -157,10 +172,13 @@ extension View {
 
     func choiceLabel(selected: Bool) -> some View {
         font(FridgeType.medium(14, relativeTo: .subheadline))
-            .foregroundStyle(selected ? Palette.ink : Palette.muted)
+            .foregroundStyle(selected ? Color.accentColor : Palette.muted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(selected ? Palette.mint : Palette.ink.opacity(0.045), in: Capsule())
+            .background(selected ? Palette.lilac : Palette.ink.opacity(0.055), in: Capsule())
             .overlay(alignment: .bottom) {
                 if selected {
                     Circle().fill(Color.accentColor).frame(width: 4, height: 4).padding(.bottom, 4)
@@ -175,6 +193,8 @@ struct PrimaryActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(FridgeType.label)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(enabled ? Palette.actionInk : Palette.muted)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -193,31 +213,46 @@ struct ItemRow: View {
     var compactIcon = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: compactIcon ? 32 : 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(FridgeType.label)
-                    .foregroundStyle(Palette.ink)
-                Text(item.expiryLabel)
-                    .font(FridgeType.caption)
-                    .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                if item.quantity != nil && (item.quantity != 1 || item.unit != nil) {
-                    Text(item.food.amount)
-                        .font(FridgeType.detail.monospacedDigit())
-                        .foregroundStyle(Palette.ink)
-                        .contentTransition(.numericText())
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    details
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) { amount }
                 }
-                if let category = item.category {
-                    Text(category)
-                        .font(FridgeType.caption)
-                        .foregroundStyle(Palette.muted)
+                VStack(alignment: .leading, spacing: 3) {
+                    details
+                    amount
                 }
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.name).font(FridgeType.label).foregroundStyle(Palette.ink)
+            Text(item.expiryLabel)
+                .font(FridgeType.caption)
+                .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
+            if item.frozenAt != nil { Text("Freezer").font(FridgeType.caption).foregroundStyle(Palette.blue) }
+            if item.reserved { Label("Saved for tonight", fridgeIcon: .iconLock, size: 16).font(FridgeType.caption) }
+            if let person = item.claimedBy { Label("Claimed by \(person)", fridgeIcon: .iconLock, size: 16).font(FridgeType.caption) }
+        }
+    }
+
+    @ViewBuilder private var amount: some View {
+        if item.quantity != nil && (item.quantity != 1 || item.unit != nil) {
+            Text(item.food.amount)
+                .font(FridgeType.detail.monospacedDigit())
+                .foregroundStyle(Palette.ink)
+                .contentTransition(.numericText())
+        }
+        if let category = item.category {
+            Text(category).font(FridgeType.caption).foregroundStyle(Palette.muted)
+        }
     }
 }

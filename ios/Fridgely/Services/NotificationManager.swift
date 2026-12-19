@@ -8,6 +8,9 @@ import UIKit
 final class NotificationManager: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationManager()
     @Published private(set) var authorization: UNAuthorizationStatus = .notDetermined
+    @Published var openRecipes = false
+    @Published var widgetChange: AssistantUpdate?
+    private nonisolated static let recipeID = "fridgely.meal"
     private let log = Logger(subsystem: "com.fridgely.app", category: "Reminders")
     private let center = UNUserNotificationCenter.current()
     private var context: ModelContext?
@@ -55,15 +58,21 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             authorization = await center.notificationSettings().authorizationStatus
             do {
                 let profile = try context.fetch(FetchDescriptor<UserProfile>()).first
+                let items = try context.fetch(FetchDescriptor<FridgeItem>())
+                #if !IPHONE_PREVIEW
+                publishShelf(items, profile: profile)
+                #endif
                 let reminders: [ExpiryReminder]
+                var idea: UNNotificationRequest?
                 if let profile, profile.remindersEnabled, authorized {
-                    reminders = try context.fetch(FetchDescriptor<FridgeItem>()).compactMap {
-                        ExpiryReminder($0, hour: profile.checkinHour)
-                    }
+                    let memory = profile.memory
+                    let schedule = ReminderSchedule(kitchen: profile.kitchen, memory: memory, hour: profile.checkinHour)
+                    reminders = items.compactMap { ExpiryReminder($0, schedule: schedule) }
+                    idea = recipeIdea(items, schedule: schedule, memory: memory)
                 } else {
                     reminders = []
                 }
-                await reconcile(reminders)
+                await reconcile(reminders, idea: idea)
             } catch {
                 log.error("Couldn't read groceries for reminders.")
             }
@@ -71,7 +80,78 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         refreshing = false
     }
 
-    private func reconcile(_ reminders: [ExpiryReminder]) async {
+    private func publishShelf(_ items: [FridgeItem], profile: UserProfile?) {
+        guard let profile else {
+            FridgeSnapshot.current = nil
+            widgetChange = nil
+            return
+        }
+        let kitchen = profile.kitchen
+        let eligible = items.filter { $0.available && kitchen.permits($0.name) }.sorted {
+            ($0.expiresAt ?? .distantFuture, $0.id) < ($1.expiresAt ?? .distantFuture, $1.id)
+        }
+        guard let first = eligible.first else { FridgeSnapshot.current = nil; return }
+        let stock = eligible.map(\.food)
+        let memory = profile.memory
+        let brief = RecipeBrief(kitchen: kitchen, memory: memory, stock: stock, mood: nil, energy: .automatic, weather: nil)
+        let saved = memory.bookmarks.filter { recipe in
+            kitchen.permits(recipe) && recipe.ingredients.allSatisfy { part in
+                stock.contains { $0.name == part.name && ($0.unit ?? "") == part.unit && ($0.quantity ?? 1) >= part.quantity }
+            }
+        }
+        let ideas = (saved + OfflineRecipes.ideas(stock: stock, brief: brief).filter(kitchen.permits)).prefix(8).map(\.title)
+        // Keep an evening snapshot useful the next morning, but never display a
+        // dinner after the earliest eligible ingredient's printed day.
+        let week = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        let until = min(week, first.expiresAt.flatMap { Calendar.current.dateInterval(of: .day, for: $0)?.end } ?? week)
+        FridgeSnapshot.current = FridgeSnapshot(name: first.name, amount: first.food.amount, revision: ExpiryReminder.revision(first),
+                                               expiry: first.expiresAt, ideas: ideas, validUntil: until)
+    }
+
+    func finishGrocery(_ revision: String) async throws {
+        guard let context else { return }
+        guard let shown = FridgeSnapshot.current, shown.revision == revision, shown.validUntil > .now,
+              let profile = try context.fetch(FetchDescriptor<UserProfile>()).first,
+              let item = try context.fetch(FetchDescriptor<FridgeItem>()).first(where: {
+                  $0.available && ExpiryReminder.revision($0) == revision
+              }) else { await refresh(); return }
+        let batch = try AssistantUpdate(checking: .init(item), remaining: 0, hour: profile.checkinHour)
+        try batch.save(in: context, profile: profile, excluding: [], undo: false)
+        widgetChange = batch
+        await refresh()
+    }
+
+    private func recipeIdea(_ items: [FridgeItem], schedule: ReminderSchedule, memory: KitchenMemory) -> UNNotificationRequest? {
+        guard schedule.kitchen.recipeAlerts, let date = schedule.nextRecipeDate else { return nil }
+        let eligible = items.filter {
+            $0.frozenAt == nil && $0.claimedBy == nil && ($0.reservedUntil ?? .distantPast) <= date &&
+                ($0.expiresAt ?? .distantFuture) >= Calendar.current.startOfDay(for: date) && schedule.kitchen.permits($0.name)
+        }.sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
+        guard let first = eligible.first else { return nil }
+        let content = UNMutableNotificationContent()
+        content.title = "What's cooking?"
+        let stock = eligible.map(\.food)
+        let brief = RecipeBrief(kitchen: schedule.kitchen, memory: memory, stock: stock, mood: nil,
+                                energy: .automatic, weather: nil, now: date)
+        let favorites = memory.bookmarks + memory.events.reversed().filter { $0.kind == .cooked }.compactMap(\.recipe)
+        let ideas = favorites + OfflineRecipes.ideas(stock: stock, brief: brief)
+        let idea = ideas.first { recipe in
+            schedule.kitchen.permits(recipe) && recipe.ingredients.allSatisfy { ingredient in
+                stock.contains { $0.name == ingredient.name && ($0.unit ?? "") == ingredient.unit && ($0.quantity ?? 1) >= ingredient.quantity }
+            }
+        }
+        if let idea {
+            content.body = "How about \(idea.title) today? Tap for ideas from your fridge."
+        } else {
+            content.body = "Start with \(first.name). Tap for meal ideas for \(schedule.kitchen.people)."
+        }
+        content.sound = .default
+        let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        return UNNotificationRequest(identifier: Self.recipeID, content: content, trigger: trigger)
+    }
+
+    private func reconcile(_ reminders: [ExpiryReminder], idea: UNNotificationRequest?) async {
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         let delivered = await center.deliveredNotifications().map(\.request.identifier)
         let current = Set(reminders.map(\.id))
@@ -81,11 +161,18 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
 
         // Leave space for unrelated requests and keep the closest dates first.
         let existing = Set(pending.filter { $0.hasPrefix(ExpiryReminder.prefix) })
-        let capacity = max(0, 60 - (pending.count - existing.count))
+        let unrelated = pending.filter { !$0.hasPrefix(ExpiryReminder.prefix) && $0 != Self.recipeID }.count
+        let capacity = max(0, 60 - unrelated)
         let upcoming = reminders.filter { $0.fireDate > .now }
             .sorted { ($0.fireDate, $0.expiry, $0.id) < ($1.fireDate, $1.expiry, $1.id) }
             .prefix(capacity)
         center.removePendingNotificationRequests(withIdentifiers: Array(existing.subtracting(upcoming.map(\.id))))
+        if let idea, capacity > upcoming.count {
+            do { try await center.add(idea) } catch { log.error("Couldn't schedule a meal idea.") }
+        } else {
+            center.removePendingNotificationRequests(withIdentifiers: [Self.recipeID])
+            center.removeDeliveredNotifications(withIdentifiers: [Self.recipeID])
+        }
         for reminder in upcoming where !existing.contains(reminder.id) {
             do {
                 try await center.add(reminder.request)
@@ -96,6 +183,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.identifier == Self.recipeID,
+           response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            await MainActor.run { openRecipes = true }
+            return
+        }
         guard let action = ExpiryReminder.Action(rawValue: response.actionIdentifier) else { return }
         await respond(action, identifier: response.notification.request.identifier)
     }
@@ -103,9 +195,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     private func respond(_ action: ExpiryReminder.Action, identifier: String) async {
         guard let context else { return }
         do {
+            try await Household.shared.checkClaimsForBackgroundAction()
             guard let profile = try context.fetch(FetchDescriptor<UserProfile>()).first, profile.remindersEnabled,
                   let item = try context.fetch(FetchDescriptor<FridgeItem>()).first(where: {
-                      ExpiryReminder($0, hour: profile.checkinHour)?.id == identifier
+                      $0.claimedBy == nil && $0.frozenAt == nil && identifier.hasPrefix(ExpiryReminder.revision($0)) &&
+                          ($0.expiresAt ?? .distantPast) >= Calendar.current.startOfDay(for: .now)
                   }) else { return }
             try context.save()
             do {

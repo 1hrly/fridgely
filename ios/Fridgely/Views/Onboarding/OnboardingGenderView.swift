@@ -34,7 +34,7 @@ struct OnboardingGenderView: View {
                         .padding(.vertical, 12)
                         .frame(minHeight: 56)
                         .foregroundStyle(Palette.ink)
-                        .softSurface(highlighted: selected)
+                        .softSurface(fill: selected ? Palette.lilac : Palette.surface)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SetupPressStyle())

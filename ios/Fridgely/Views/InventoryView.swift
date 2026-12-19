@@ -30,18 +30,8 @@ struct InventoryView: View {
             GrocerySearch(text: $search)
                 .frame(height: 52)
                 .padding(.horizontal, 8)
-            Picker("Freshness", selection: Binding(get: { filter }, set: { value in
-                if filter != value { Haptics.tick() }
-                filter = value
-            })) {
-                Text("All").tag(nil as Freshness?)
-                Text("Fresh").tag(Freshness.fresh)
-                Text("Soon").tag(Freshness.soon)
-                Text("Expired").tag(Freshness.expired)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.top, 8)
+            freshnessFilters
+            if !items.isEmpty { SourcesButton() }
 
             List(results) { item in
                 HStack(spacing: 4) {
@@ -58,7 +48,7 @@ struct InventoryView: View {
                 .listRowBackground(Palette.surface.opacity(0.86))
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(item.tossLabel, image: .iconBin, role: .destructive) {
-                        modelContext.delete(item)
+                        item.toss(in: modelContext)
                         Haptics.notify(.warning)
                     }
                 }
@@ -67,7 +57,8 @@ struct InventoryView: View {
                         item.useOne(in: modelContext)
                         Haptics.confirm()
                     }
-                    .tint(.accentColor)
+                    .tint(Palette.violetFill)
+                    .disabled(item.claimedBy != nil)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -93,6 +84,49 @@ struct InventoryView: View {
         .sheet(item: $editing) { item in ItemEditorView(item: item, onSave: reveal) }
     }
 
+    private var freshnessFilters: some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    filterButton(nil, "All")
+                    filterButton(.fresh, "Fresh")
+                    filterButton(.soon, "Soon")
+                    filterButton(.expired, "Expired")
+                }
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .onChange(of: filter, initial: true) { _, selected in
+                reader.scrollTo(selected?.rawValue ?? "all", anchor: .center)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func filterButton(_ value: Freshness?, _ title: String) -> some View {
+        let selected = filter == value
+        let key = value?.rawValue ?? "all"
+        return Button {
+            if !selected { Haptics.tick(); filter = value }
+        } label: {
+            HStack(spacing: 5) {
+                if let value { FridgeIcon(value.icon, size: 18) }
+                Text(title).font(FridgeType.label)
+            }
+            .fixedSize()
+            .foregroundStyle(selected ? Palette.violetFill : Palette.ink)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(selected ? Palette.lilac : Palette.surface, in: Capsule())
+        }
+        .buttonStyle(SetupPressStyle())
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("freshness-\(key)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .id(key)
+    }
+
     private func reveal(_ item: FridgeItem) {
         if filter != item.freshness { filter = nil }
         search = ""
@@ -104,6 +138,8 @@ struct InventoryView: View {
                 emptyLabel("No results for \"\(query)\"", mascot: .fridgeScout)
             } description: {
                 Text("Try another name or category.")
+            } actions: {
+                Button("Clear search") { search = "" }
             }
         } else if let filter, !items.isEmpty {
             ContentUnavailableView {
@@ -121,6 +157,7 @@ struct InventoryView: View {
                     Label("Add item", fridgeIcon: .iconAdd, size: 26)
                 }
                 .buttonStyle(PrimaryActionStyle())
+                SampleFridgeButton()
             }
         }
     }
@@ -177,12 +214,22 @@ struct ItemMenu: View {
     var body: some View {
         Menu {
             Button("Edit", image: .iconPencil, action: edit)
+            ClaimControl(item: item)
+            Button(item.reserved ? "Release reservation" : "Save for tonight", image: .iconLock) {
+                item.toggleReservation()
+                Haptics.tick()
+            }
+            Button(item.frozenAt == nil ? "Move to freezer" : "Return to fridge", image: .iconBasket) {
+                item.move(frozen: item.frozenAt == nil)
+                Haptics.confirm()
+            }
+            .disabled(item.frozenAt == nil && item.freshness == .expired)
             Button(item.useLabel, image: .iconDone) {
                 withAnimation { item.useOne(in: modelContext) }
                 Haptics.confirm()
-            }
+            }.disabled(item.claimedBy != nil)
             Button(item.tossLabel, image: .iconBin, role: .destructive) {
-                withAnimation { modelContext.delete(item) }
+                withAnimation { item.toss(in: modelContext) }
                 Haptics.notify(.warning)
             }
         } label: {

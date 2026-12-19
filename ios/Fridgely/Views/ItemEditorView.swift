@@ -64,35 +64,14 @@ struct ItemEditorView: View {
                 }
                 .listRowBackground(Palette.surface.opacity(0.86))
                 Section {
-                    HStack {
+                    LabeledContent {
+                        HStack(spacing: 6) {
+                            quantityControls
+                        }
+                        .buttonStyle(SetupPressStyle())
+                    } label: {
                         Text("Quantity")
-                        Spacer()
-                        Button {
-                            if let amount {
-                                quantity = Self.format(amount - 1)
-                                Haptics.tick()
-                            }
-                        } label: {
-                            FridgeIcon(.iconMinus).frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Decrease quantity")
-                        .disabled((amount ?? 0) <= 1)
-                        TextField("Quantity", text: $quantity)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.center)
-                            .font(FridgeType.label.monospacedDigit())
-                            .frame(minWidth: 60, maxWidth: 104)
-                            .accessibilityIdentifier("itemQuantity")
-                        Button {
-                            quantity = Self.format((amount ?? 0) + 1)
-                            Haptics.tick()
-                        } label: {
-                            FridgeIcon(.iconPlus).frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Increase quantity")
-                        .disabled((amount ?? 0) >= 1_000_000)
                     }
-                    .buttonStyle(SetupPressStyle())
                     Picker("Unit", selection: $unit) {
                         ForEach(Self.units, id: \.self) { Text($0.isEmpty ? "Items" : $0) }
                         if !Self.units.contains(unit) { Text(unit).tag(unit) }
@@ -110,6 +89,7 @@ struct ItemEditorView: View {
                     Toggle(isOn: $hasExpiry) {
                         Label("Expiry date", fridgeIcon: .iconCalendar)
                     }
+                    .tint(Palette.violetFill)
                     ViewThatFits(in: .horizontal) {
                         HStack { shortcuts }
                         VStack { shortcuts }
@@ -117,6 +97,7 @@ struct ItemEditorView: View {
                     if hasExpiry {
                         DatePicker("Expires", selection: $expiresAt, displayedComponents: .date)
                     }
+                    FreshnessNotice()
                 }
                 .listRowBackground(Palette.surface.opacity(0.86))
             }
@@ -141,6 +122,33 @@ struct ItemEditorView: View {
                 Text("Your changes haven't been saved. Please try again.")
             }
         }
+    }
+
+    @ViewBuilder private var quantityControls: some View {
+        Button {
+            if let amount {
+                quantity = Self.format(amount - 1)
+                Haptics.tick()
+            }
+        } label: {
+            FridgeIcon(.iconMinus).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Decrease quantity")
+        .disabled((amount ?? 0) <= 1)
+        TextField("Quantity", text: $quantity)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .font(FridgeType.label.monospacedDigit())
+            .frame(minWidth: 60, maxWidth: 104)
+            .accessibilityIdentifier("itemQuantity")
+        Button {
+            quantity = Self.format((amount ?? 0) + 1)
+            Haptics.tick()
+        } label: {
+            FridgeIcon(.iconPlus).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Increase quantity")
+        .disabled((amount ?? 0) >= 1_000_000)
     }
 
     @ViewBuilder private var shortcuts: some View {
@@ -176,7 +184,10 @@ struct ItemEditorView: View {
             entry.unit = unit.isEmpty ? nil : unit
             entry.expiresAt = hasExpiry ? endOfDay : nil
             entry.updatedAt = .now
-            if item == nil { modelContext.insert(entry) }
+            if item == nil {
+                modelContext.insert(entry)
+                UserProfile.record(.add, food: entry.food, in: modelContext)
+            }
             try modelContext.save()
             onSave(entry)
             Haptics.notify(.success)

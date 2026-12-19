@@ -150,11 +150,11 @@ private struct DemoScanRound: View {
 
     private var scanLine: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: [.clear, Color(hex: 0x65EFCC).opacity(0.58)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Palette.violetFill.opacity(0.52)], startPoint: .top, endPoint: .bottom)
             Capsule()
                 .fill(Color.white)
                 .frame(height: 3)
-                .shadow(color: Color(hex: 0x00B09A), radius: 3)
+                .shadow(color: Palette.violetFill, radius: 3)
         }
     }
 
@@ -162,7 +162,7 @@ private struct DemoScanRound: View {
         let image = GroceryIcon.image(for: fridge.names[index])
         return ZStack {
             Ellipse()
-                .fill(Color(hex: 0x147565).opacity(0.13))
+                .fill(Palette.actionInk.opacity(0.13))
                 .frame(width: size * 0.73, height: size * 0.13)
                 .offset(y: size * 0.4)
             Image(image).resizable()
@@ -190,7 +190,7 @@ private struct DemoScanRound: View {
         VStack(spacing: 14) {
             let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout())
             header {
-                Text("Demo fridge").fridgeHeading(FridgeType.heading)
+                Text("Demo fridge").fridgeHeading(FridgeType.heading, color: Palette.cherry)
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Text("\(count) of \(fridge.names.count) added")
                     .font(FridgeType.detail.monospacedDigit())
@@ -198,8 +198,8 @@ private struct DemoScanRound: View {
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("demoScanCount")
             }
-            let columns = typeSize.isAccessibilitySize ? 1 : 3
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 10) {
+            let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 90), spacing: 8)
+            LazyVGrid(columns: [column], spacing: 10) {
                 ForEach(fridge.names.indices, id: \.self) { index in
                     let arrived = index < count
                     let cell = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 3))
@@ -213,8 +213,8 @@ private struct DemoScanRound: View {
                         Text(fridge.names[index])
                             .font(FridgeType.caption)
                             .foregroundStyle(Palette.ink)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            .minimumScaleFactor(0.75)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .opacity(arrived ? 1 : 0)
                             .accessibilityIdentifier("demoGrocery-\(index)")
                         if typeSize.isAccessibilitySize { Spacer() }

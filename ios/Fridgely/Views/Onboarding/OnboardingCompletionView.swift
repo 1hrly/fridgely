@@ -36,7 +36,7 @@ struct OnboardingCompletionView: View {
             }
             .padding(22)
             .foregroundStyle(Palette.ink)
-            .softSurface(highlighted: true)
+            .softSurface(fill: Palette.butter)
         }
     }
 }

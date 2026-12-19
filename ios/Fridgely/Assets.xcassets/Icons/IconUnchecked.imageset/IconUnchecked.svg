@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64">
   <ellipse cx="32" cy="32" rx="27" ry="27" fill="#A5DFFF"/>
   <ellipse cx="32" cy="32" rx="21" ry="21" fill="#E3F6FF"/>
-  <path fill="none" stroke="#147565" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9 32Q9 9 32 9Q55 9 55 32Q55 55 32 55Q9 55 9 32Z"/>
+  <path fill="none" stroke="#52459A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9 32Q9 9 32 9Q55 9 55 32Q55 55 32 55Q9 55 9 32Z"/>
 </svg>

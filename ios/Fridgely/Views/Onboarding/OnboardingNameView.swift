@@ -18,7 +18,7 @@ struct OnboardingNameView: View {
         } accessory: {
             HStack(spacing: 12) {
                 ZStack {
-                    Circle().fill(Palette.mint)
+                    Circle().fill(Palette.cherry)
                     if initials.isEmpty {
                         FridgeIcon(.iconPerson, size: 34)
                     } else {
@@ -26,7 +26,7 @@ struct OnboardingNameView: View {
                     }
                 }
                 .font(FridgeType.label)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Palette.surface)
                 .frame(width: 48, height: 48)
                 .accessibilityHidden(true)
                 TextField("Your name", text: $name)
@@ -52,7 +52,7 @@ struct OnboardingNameView: View {
                 }
             }
             .padding(12)
-            .softSurface(highlighted: isNameFocused)
+            .softSurface(fill: isNameFocused ? Palette.sky : Palette.surface)
         }
         .onAppear { isNameFocused = true }
     }

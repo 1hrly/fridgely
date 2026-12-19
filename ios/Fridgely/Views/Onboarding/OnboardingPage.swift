@@ -31,11 +31,11 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let compact = proxy.size.height < 420
+            let compact = proxy.size.height < 590
             ScrollView {
                 VStack(spacing: compact ? 14 : 26) {
                     artwork
-                        .frame(height: min(artHeight, max(64, proxy.size.height * (compact ? 0.23 : 0.33))))
+                        .frame(height: min(artHeight, proxy.size.width * 0.72, max(64, proxy.size.height * (compact ? 0.23 : 0.33))))
                         .accessibilityHidden(true)
                     VStack(spacing: 10) {
                         Text(title)
@@ -52,7 +52,7 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
                     accessory
                 }
                 .frame(maxWidth: 440)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
                 .padding(.vertical, compact ? 10 : 20)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }

@@ -19,7 +19,7 @@ struct OnboardingTrackingIntroView: View {
                         Text("Strawberries").font(FridgeType.label).strikethrough(used)
                         Text(used ? "Used today" : "Expires today")
                             .font(FridgeType.detail)
-                            .foregroundStyle(used ? Color.accentColor : Freshness.soon.color)
+                            .foregroundStyle(used ? Palette.blue : Freshness.soon.color)
                     }
                     Spacer(minLength: 0)
                     Button {
@@ -30,7 +30,8 @@ struct OnboardingTrackingIntroView: View {
                             .font(FridgeType.medium(14, relativeTo: .subheadline))
                             .padding(.horizontal, 15)
                             .frame(minHeight: 44)
-                            .background(used ? Palette.sky : Palette.mint, in: Capsule())
+                            .foregroundStyle(used ? Palette.blue : Palette.cherry)
+                            .background(used ? Palette.sky : Palette.blush, in: Capsule())
                     }
                     .buttonStyle(SetupPressStyle())
                 }

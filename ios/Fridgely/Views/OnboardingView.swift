@@ -4,6 +4,15 @@ import SwiftUI
 struct OnboardingView: View {
     enum Step: CaseIterable {
         case welcome, scan, track, name, age, gender, checkin, notifications, done
+
+        var progressColor: Color {
+            switch self {
+            case .scan, .name: Palette.blue
+            case .track, .gender: Palette.cherry
+            case .age, .notifications: Color(hex: 0xD87000)
+            case .welcome, .checkin, .done: .accentColor
+            }
+        }
     }
 
     #if IPHONE_PREVIEW
@@ -58,6 +67,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 0) {
             if step != .welcome && step != .done { progress }
+            else if replay { closePreview.frame(maxWidth: .infinity, alignment: .trailing) }
             page
                 .id(step)
                 .transition(reduceMotion ? .opacity : .asymmetric(
@@ -65,22 +75,8 @@ struct OnboardingView: View {
                     removal: .opacity
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            footer
         }
-        .overlay(alignment: .topTrailing) {
-            if replay {
-                Button {
-                    Haptics.tap()
-                    dismiss()
-                } label: {
-                    FridgeIcon(.iconClose)
-                }
-                .accessibilityLabel("Close preview")
-                .setupIconButton()
-                .padding(.trailing, 20)
-                .padding(.top, 6)
-            }
-        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .foregroundStyle(Palette.ink)
         .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding)
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
@@ -88,6 +84,17 @@ struct OnboardingView: View {
         } message: {
             Text("Tap Go to Dashboard to try again.")
         }
+    }
+
+    private var closePreview: some View {
+        Button {
+            Haptics.tap()
+            dismiss()
+        } label: { FridgeIcon(.iconClose) }
+        .accessibilityLabel("Close preview")
+        .setupIconButton()
+        .padding(.trailing, 20)
+        .padding(.vertical, 6)
     }
 
     private var progress: some View {
@@ -100,14 +107,14 @@ struct OnboardingView: View {
             HStack(spacing: 5) {
                 ForEach(1...count, id: \.self) { index in
                     Capsule()
-                        .fill(index <= position ? Color.accentColor.opacity(0.75) : Palette.ink.opacity(0.1))
-                        .frame(height: 4)
+                        .fill(index <= position ? steps[index].progressColor : Palette.ink.opacity(0.1))
+                        .frame(height: 6)
                 }
             }
             .accessibilityElement()
             .accessibilityLabel("Step \(position) of \(count)")
             if replay {
-                Color.clear.frame(width: 44, height: 44)
+                closePreview
             } else {
                 Text("\(position) / \(count)")
                     .font(FridgeType.caption.monospacedDigit())
@@ -115,8 +122,9 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 6)
+        .padding(.leading, 20)
+        .padding(.trailing, replay ? 0 : 20)
+        .padding(.vertical, replay ? 0 : 6)
     }
 
     private var footer: some View {
@@ -149,7 +157,7 @@ struct OnboardingView: View {
             }
         }
         .frame(maxWidth: 480)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
         .padding(.vertical, 12)
     }
 
@@ -237,7 +245,7 @@ struct OnboardingView: View {
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .checkin:
-            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time")
+            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time") { EmptyView() }
         case .notifications:
             OnboardingNotificationsView(checkinHour: checkinHour)
         case .done:

@@ -104,7 +104,7 @@ private struct GuideSheet: View {
             expiryReply
         case .use:
             Reply(mascot: .fridgeChef,
-                  message: "Open your fridge and tap the three dots next to a grocery. Choose Use one to take six eggs down to five, Used to remove the last one, or Edit to change a weight.",
+                  message: "Tap a grocery on My shelves to set how much is left. For a quick check, open Fridge Pulse. In the list, tap the three dots and choose Use one to take six eggs down to five.",
                   action: "Open my fridge", shortcut: .inventory(nil))
         case .checkin:
             Reply(mascot: .fridgeBell,
@@ -117,7 +117,7 @@ private struct GuideSheet: View {
                   action: "Scan fridge", shortcut: .assistant(.scan))
         case .ask:
             Reply(mascot: .fridgeAssistant,
-                  message: "Sign in with Apple to ask for a meal idea or say \"I bought six eggs and used two.\" You can undo grocery updates right in Ask Fridgely.",
+                  message: "Say \"I bought six eggs and used two.\" You can undo updates in Ask Fridgely. For meal ideas, open Dinner Deck. Use Snap plate to review a meal and log its estimated nutrition.",
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
         #endif
         case .profile:
