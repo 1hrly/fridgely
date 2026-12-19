@@ -198,7 +198,7 @@ struct MealDiary: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .fridgeBackground(hour: 12, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("Meal diary"))
         .sheet(isPresented: $adding, onDismiss: { date = .now }) { AssistantView(profile: profile, mode: .plate) }
     }

@@ -123,7 +123,7 @@ struct DashboardView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
             }
-            .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
+            .fridgeBackground()
             .fridgeNavigationTitle(Text(firstName.isEmpty ? "My fridge" : "Hi, \(firstName)"))
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }

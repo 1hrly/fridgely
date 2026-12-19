@@ -129,7 +129,7 @@ struct FridgeShelves: View {
                     .font(FridgeType.caption).foregroundStyle(Palette.muted)
             }.padding(18)
         }
-        .fridgeBackground(hour: 11)
+        .fridgeBackground()
         .fridgeNavigationTitle(Text("My shelves"))
         .onChange(of: eligible) { selection.formIntersection(eligible) }
         .safeAreaInset(edge: .bottom) {
@@ -357,7 +357,7 @@ struct ShelfInspector: View {
                 .disabled(left >= (original.food.quantity ?? 1) || item.claimedBy != nil)
             }
         }
-        .fridgeBackground(hour: 11)
+        .fridgeBackground()
         .onAppear { original = AssistantUpdate.Snapshot(item) }
         .alert("That amount changed. Reopen the item to check it.", isPresented: $failed) {
             Button("OK") { dismiss() }

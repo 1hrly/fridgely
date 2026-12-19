@@ -158,7 +158,7 @@ struct KitchenSettingsView: View {
         }
         .tint(Palette.violetFill)
         .scrollDismissesKeyboard(.interactively)
-        .fridgeBackground(hour: 10, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("My kitchen"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

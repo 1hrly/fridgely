@@ -96,7 +96,7 @@ struct FoodSourcesView: View {
                     Text("Fridgely matches grocery names to food groups for your goal. Each group gets up to 100% for three estimated portions per person. The score averages those percentages, counting priority groups more often. It's a shopping aid, not a measure of your health or intake.")
                 }
             }
-            .fridgeBackground(hour: 12, framing: .list)
+            .fridgeBackground(framing: .list)
             .fridgeNavigationTitle(Text("Sources & Methodology"))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

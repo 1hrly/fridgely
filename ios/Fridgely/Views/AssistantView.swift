@@ -171,7 +171,7 @@ struct AssistantView: View {
         NavigationStack {
             content
                 .scrollDismissesKeyboard(.interactively)
-                .fridgeBackground(hour: 15)
+                .fridgeBackground()
                 .fridgeNavigationTitle(Text(title))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {

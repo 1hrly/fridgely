@@ -53,14 +53,9 @@ struct OnboardingView: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     // Follow the sun through setup, then let the user's check-in set the light.
-    private var landscapeHour: Int {
+    private var landscapeHour: Int? {
         switch step {
-        case .welcome: 7
-        case .scan: 8
-        case .track: 9
-        case .name: 10
-        case .age: 14
-        case .gender: 16
+        case .welcome, .scan, .track, .name, .age, .gender: nil
         case .checkin, .notifications, .done: checkinHour
         }
     }

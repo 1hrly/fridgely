@@ -97,7 +97,7 @@ struct FridgePulseView: View {
                     Button(action: undo) { Label("Undo last reply", fridgeIcon: .kitUndo).frame(minHeight: 44) }
                 }
             }
-            .fridgeBackground(hour: profile.checkinHour)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Fridge Pulse"))
             .toolbar { Button("Done") { dismiss() } }
             .alert("This shelf changed. Reopen Fridge Pulse to check again.", isPresented: $failed) {

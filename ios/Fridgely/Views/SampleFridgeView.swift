@@ -77,7 +77,7 @@ struct SampleFridgeView: View {
                     Link("Photo licensed under CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!).kitTextLink()
                 }.padding(20)
             }
-            .fridgeBackground(hour: 10)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Sample fridge"))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -102,7 +102,7 @@ struct SampleFridgeView: View {
             }
             SourcesButton()
         }
-        .fridgeBackground(hour: 12, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("Sample recipes"))
     }
 

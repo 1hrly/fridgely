@@ -3,7 +3,6 @@ import SwiftUI
 // Each group stocks one position in the illustration. Demo food never enters SwiftData.
 private nonisolated struct SampleFridge: Hashable {
     let names: [String]
-    let hour: Int
 
     init(after previous: SampleFridge? = nil) {
         let shelves = [
@@ -15,7 +14,6 @@ private nonisolated struct SampleFridge: Hashable {
         names = shelves.compactMap { options in
             options.filter { !last.contains($0) }.randomElement()
         }
-        hour = [8, 12, 17, 21].filter { $0 != previous?.hour }.randomElement() ?? 12
     }
 }
 
@@ -30,7 +28,7 @@ struct DemoScanView: View {
                 fridge = SampleFridge(after: fridge)
             }
             .id(fridge)
-            .fridgeBackground(hour: fridge.hour, framing: .onboarding)
+            .fridgeBackground(framing: .onboarding)
             .fridgeNavigationTitle(Text("Demo scan"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

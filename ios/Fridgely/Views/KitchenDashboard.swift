@@ -254,7 +254,7 @@ struct GroceryListView: View {
             }
         }
         .fridgeNavigationTitle(Text("Grocery list"))
-        .fridgeBackground(hour: 10, framing: .list)
+        .fridgeBackground(framing: .list)
     }
 
     private func addEntry() {
@@ -316,6 +316,6 @@ struct SavedMealsView: View {
             }
         }
         .fridgeNavigationTitle(Text("Saved recipes"))
-        .fridgeBackground(hour: 14, framing: .list)
+        .fridgeBackground(framing: .list)
     }
 }

@@ -52,7 +52,7 @@ struct HouseholdView: View {
         }
         .refreshable { sharing.message = ""; await sharing.refresh() }
         .fridgeNavigationTitle(Text("Shared kitchen"))
-        .fridgeBackground(hour: 11, framing: .list)
+        .fridgeBackground(framing: .list)
         .confirmationDialog("Block this member?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }),
                             titleVisibility: .visible, presenting: blocking) { member in
             Button("Block User", role: .destructive) { submit(.init(action: .block, id: member.id)) }

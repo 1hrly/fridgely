@@ -67,7 +67,7 @@ struct InventoryView: View {
                 if results.isEmpty { emptyState }
             }
         }
-        .fridgeBackground(hour: 10, framing: .list)
+        .fridgeBackground(framing: .list)
         .onChange(of: isAdding || editing != nil) { _, opened in
             if opened { Haptics.tap() }
         }

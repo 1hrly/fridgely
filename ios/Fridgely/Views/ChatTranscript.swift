@@ -153,7 +153,7 @@ struct ChatStockSearch: View {
             }
             .font(FridgeType.body)
             .scrollContentBackground(.hidden)
-            .fridgeBackground(hour: 15)
+            .fridgeBackground()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Grocery name")
             .fridgeNavigationTitle(Text("Search fridge"))
             .toolbar {

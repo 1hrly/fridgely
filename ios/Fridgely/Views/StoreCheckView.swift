@@ -109,7 +109,7 @@ struct StoreCheckView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .fridgeNavigationTitle(Text("Store check"))
-        .fridgeBackground(hour: 11)
+        .fridgeBackground()
         .task(id: photo) {
             guard let photo else { return }
             scanning = false

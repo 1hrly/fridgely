@@ -105,7 +105,7 @@ struct ItemEditorView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: category) { Haptics.tick() }
             .onChange(of: unit) { Haptics.tick() }
-            .fridgeBackground(hour: 16, framing: .list)
+            .fridgeBackground(framing: .list)
             .fridgeNavigationTitle(Text(item == nil ? "Add Item" : "Edit Item"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -10,7 +10,7 @@ struct PreviewScreenCheck: View {
     @State private var item = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 6,
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var current = "Preparing"
-    private let screens = ["Dashboard", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
+    private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
                            "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
                            "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Loading"]
 
@@ -26,6 +26,9 @@ struct PreviewScreenCheck: View {
         } else {
             switch current {
             case "Dashboard": DashboardView(profile: profile)
+            case "Morning", "Noon", "Evening", "Night":
+                CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
+                                  remindersEnabled: .constant(false), smartTiming: .constant(false), learnedTime: "6 PM")
             case "Profile": ProfileView(profile: profile)
             case "Kitchen": NavigationStack { KitchenSettingsView(profile: profile) }
             case "Inventory": NavigationStack { InventoryView() }

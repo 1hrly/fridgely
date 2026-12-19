@@ -124,7 +124,7 @@ extension View {
             .foregroundStyle(color)
     }
 
-    func fridgeBackground(hour: Int, framing: DaylightScene.Framing = .header) -> some View {
+    func fridgeBackground(hour: Int? = nil, framing: DaylightScene.Framing = .header) -> some View {
         font(FridgeType.body)
             .toggleStyle(KitSwitchStyle())
             .scrollContentBackground(.hidden)

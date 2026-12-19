@@ -89,7 +89,7 @@ struct AccountView: View {
             }
             Link("Contact Support", destination: FridgelyLinks.support).kitTextLink()
         }
-        .fridgeBackground(hour: 12, framing: .list)
+        .fridgeBackground(framing: .list)
         .fridgeNavigationTitle(Text("Account"))
         .navigationBarBackButtonHidden(working)
         .interactiveDismissDisabled(working)

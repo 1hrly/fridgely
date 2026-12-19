@@ -106,7 +106,7 @@ struct ProfileView: View {
                     #endif
                 }
             }
-            .fridgeBackground(hour: profile.checkinHour)
+            .fridgeBackground()
             .fridgeNavigationTitle(Text("Profile"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
