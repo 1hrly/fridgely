@@ -89,7 +89,7 @@ struct FittingRow<Content: View>: View {
     }
 }
 
-extension FridgeItem {
+@MainActor extension FridgeItem {
     var expiryLabel: String {
         guard let expiresAt = effectiveExpiry else { return "No expiry date" }
         if self.expiresAt == nil {
