@@ -25,14 +25,19 @@ struct OnboardingCompletionView: View {
                     }
                     Spacer()
                     FridgeIcon(.kitCheckCircle, size: 30)
+                        .foregroundStyle(Palette.violetFill)
                 }
                 LabeledContent {
                     Text(UserProfile.label(forHour: checkinHour))
                         .font(FridgeType.label)
                         .foregroundStyle(Color.accentColor)
                 } label: {
-                    Label("Daily check-in", fridgeIcon: .kitClock)
-                        .font(FridgeType.detail)
+                    Label {
+                        Text("Daily check-in")
+                    } icon: {
+                        FridgeIcon(.kitClock).foregroundStyle(Palette.violetFill)
+                    }
+                    .font(FridgeType.detail)
                 }
                 Divider()
                 DisclosureGroup {
@@ -52,9 +57,9 @@ struct OnboardingCompletionView: View {
                 }
                 .tint(Palette.violetFill)
             }
-            .padding(22)
+            .padding(DS.cardPadding)
             .foregroundStyle(Palette.ink)
-            .softSurface(fill: Palette.butter)
+            .softSurface()
         }
     }
 }
