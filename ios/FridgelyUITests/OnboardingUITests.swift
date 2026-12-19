@@ -220,7 +220,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["scanTab"].tap()
         let demo = app.buttons["demoScan"]
         XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        let summary = app.staticTexts["Add groceries from a photo"]
+        let summary = app.staticTexts["Scan your fridge"]
         XCTAssertTrue(summary.exists)
         let original = summary.label
         demo.tap()

@@ -16,13 +16,16 @@ struct DashboardView: View {
     @Namespace private var tabMotion
     @State private var iconBeats: [String: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var asking = false
+    @State private var openedChat = false
     @State private var listDraft = ""
     @State var section: Section = .fridge
     @State var catching = false
     @State private var catchID = 0
     @State private var settling = false
+    @State private var returning = false
     private var catchVisible: Bool { showCatch && !settling }
-    private var showCatch: Bool { catching && !reduceMotion && section == .fridge }
+    private var showCatch: Bool { catching && !reduceMotion && section == .fridge && !asking }
     @State private var isAdding = false
     @State private var editing: FridgeItem?
     @State private var isShowingProfile = false
@@ -61,13 +64,19 @@ struct DashboardView: View {
         return ("No dates in the next 2 days", .fridgeFresh)
     }
 
+    private var screenTitle: String {
+        switch section {
+        case .fridge: firstName.isEmpty ? "My fridge" : "Hi, \(firstName)"
+        case .list: "Grocery list"
+        default: section.rawValue
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                if section == .list {
-                    GroceryListView(profile: profile, input: $listDraft)
-                } else {
-                    AppScreenShell(title: section == .fridge ? (firstName.isEmpty ? "My fridge" : "Hi, \(firstName)") : section.rawValue, hideTitle: catchVisible) {
+                ZStack {
+                    AppScreenShell(title: screenTitle, hideTitle: catchVisible, ownsScrollView: section == .list) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
                         Button { isShowingProfile = true } label: {
@@ -80,10 +89,21 @@ struct DashboardView: View {
                         case .fridge: home
                         case .scan: scanTools
                         case .meals: mealTools
-                        case .list: EmptyView()
+                        case .list: GroceryListView(profile: profile, input: $listDraft)
                         }
                     }
                     .id(section)
+                    .refreshable { await refreshDashboard() }
+                    .opacity(asking ? 0 : 1)
+                    .allowsHitTesting(!asking)
+                    .accessibilityHidden(asking)
+                    if openedChat {
+                        AssistantView(profile: profile, mode: .ask, closeChat: { asking = false }, chatActive: asking)
+                            .transformPreference(MascotBounds.self) { $0 = nil }
+                            .opacity(asking ? 1 : 0)
+                            .allowsHitTesting(asking)
+                            .accessibilityHidden(!asking)
+                    }
                 }
                 navigationBar
             }
@@ -93,10 +113,12 @@ struct DashboardView: View {
                         let target = proxy[anchor]
                         // FridgeCatch places the mascot in the bottom 30% of the artboard.
                         // Keep its feet anchored while the flight path extends above the display.
-                        let side = target.height / 0.30
-                        FridgeMark(image: .fridgeCatch)
+                        let size = returning ? target.height : DS.scanMascotHeight
+                        let side = size / 0.30
+                        BasketCatch()
                             .frame(width: side, height: side)
-                            .position(x: proxy.size.width / 2, y: target.maxY - side / 2)
+                            .position(x: returning ? target.midX : proxy.size.width / 2,
+                                      y: target.midY + size / 2 - side / 2)
                             .opacity(settling ? 0 : 1)
                             .id(catchID)
                     }
@@ -108,14 +130,16 @@ struct DashboardView: View {
                 guard catching else { return }
                 // Keep the target mounted through the fade so the overlay never loses its anchor.
                 do {
-                    try await Task.sleep(for: .milliseconds(2650))
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) { settling = true }
-                    try await Task.sleep(for: .milliseconds(550))
+                    try await Task.sleep(for: .milliseconds(2490))
+                    withAnimation(.easeInOut(duration: 0.34)) { returning = true }
+                    try await Task.sleep(for: .milliseconds(330))
+                    withAnimation(.easeInOut(duration: 0.42)) { settling = true }
+                    try await Task.sleep(for: .milliseconds(460))
                     catching = false
                 } catch { return }
             }
             .onChange(of: section) { catching = false }
-            .fridgeBackground(framing: section == .fridge && items.isEmpty ? .onboarding : .header)
+            .fridgeBackground(framing: section == .fridge && !asking && items.isEmpty ? .onboarding : .header)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isShowingDemo, !isShowingProfile else { return }
                 profile.memory.record(KitchenEvent(kind: .opened))
@@ -150,7 +174,6 @@ struct DashboardView: View {
             }
             .navigationDestination(for: Freshness.self) { InventoryView(filter: $0) }
             .navigationDestination(for: String.self) { _ in InventoryView() }
-            .refreshable { await refreshDashboard() }
             .task {
                 if catching { await refreshDashboard(replay: false) }
                 else { await sync() }
@@ -194,10 +217,14 @@ struct DashboardView: View {
             tab(.meals, .iconRecipes, "mealsTab")
             Button {
                 iconBeats["Ask", default: 0] += 1
-                assistantMode = .ask
+                Haptics.tick()
+                catching = false
+                openedChat = true
+                asking = true
             } label: {
-                tabLabel("Ask", .fridgeAssistant, selected: false)
+                tabLabel("Ask", .fridgeAssistant, selected: asking)
             }
+            .accessibilityAddTraits(asking ? .isSelected : [])
             .accessibilityLabel("Ask Fridgely")
             .accessibilityIdentifier("askFridgely")
             #if IPHONE_PREVIEW
@@ -205,7 +232,7 @@ struct DashboardView: View {
             #endif
         }
         .buttonStyle(KitPressStyle())
-        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: section)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: asking ? "Ask" : section.rawValue)
         .padding(DS.small)
         .background(.regularMaterial, in: Capsule())
         .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
@@ -218,13 +245,14 @@ struct DashboardView: View {
     private func tab(_ destination: Section, _ icon: ImageResource, _ identifier: String) -> some View {
         Button {
             iconBeats[destination.rawValue, default: 0] += 1
-            guard section != destination else { return }
+            guard asking || section != destination else { return }
+            asking = false
             Haptics.tick()
             section = destination
         } label: {
-            tabLabel(destination.rawValue, icon, selected: section == destination)
+            tabLabel(destination.rawValue, icon, selected: !asking && section == destination)
         }
-        .accessibilityAddTraits(section == destination ? .isSelected : [])
+        .accessibilityAddTraits(!asking && section == destination ? .isSelected : [])
         .accessibilityIdentifier(identifier)
         #if IPHONE_PREVIEW
         .interactionCheck(destination.rawValue)
@@ -318,20 +346,10 @@ struct DashboardView: View {
         let status = summary
         return VStack(alignment: .leading, spacing: 0) {
             if items.isEmpty {
-                VStack(spacing: DS.itemSpacing) {
-                    basket
-                    Text("Add your first grocery")
-                        .fridgeHeading(FridgeType.title)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Start with milk, eggs or anything you have. Add a date to track when it expires.")
-                        .font(FridgeType.body)
-                        .foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, DS.sectionSpacing)
-                .padding(.bottom, DS.sectionSpacing)
+                DashboardIntro(mascot: .fridgeBasket, title: "Add your first grocery",
+                               detail: "Start with milk, eggs or anything you have. Add a date to track when it expires.",
+                               hideMascot: catchVisible)
+                    .padding(.bottom, DS.sectionSpacing)
             } else {
                 NavigationLink(value: "all") {
                     HStack(spacing: 10) {
@@ -363,7 +381,7 @@ struct DashboardView: View {
                     .padding(.horizontal, DS.cardPadding)
                     .softSurface(fill: Palette.sky.opacity(0.85))
                     .opacity(catchVisible ? 0 : 1)
-                    .overlay { if showCatch { basket.opacity(0) } }
+                    .overlay { if typeSize.isAccessibilitySize && showCatch { basket.opacity(0) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -377,7 +395,7 @@ struct DashboardView: View {
             } else {
                 FittingRow { groceryActions }.padding(.top, DS.itemSpacing)
             }
-            if items.contains(where: { $0.available }) { dinnerDeck }
+            if items.contains(where: { $0.available }) { dinnerDeck.padding(.top, DS.itemSpacing) }
         }
         .foregroundStyle(Palette.ink)
     }
@@ -402,20 +420,14 @@ struct DashboardView: View {
         }
         .accessibilityIdentifier("findRecipes")
         .buttonStyle(KitButtonStyle(variant: .soft, tone: .info))
-        .padding(.top, DS.itemSpacing)
     }
 
     @ViewBuilder private var scanTools: some View {
-        VStack(spacing: DS.itemSpacing) {
-            GroceryArt(mascot: .fridgeLens)
-                .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
-            Text("Add groceries from a photo").fridgeHeading(FridgeType.title)
-            Text("Take a photo or choose one from your library. Review the items before adding them.")
-                .font(FridgeType.body).foregroundStyle(Palette.muted)
-            Button { assistantMode = .scan } label: {
-                Label("Scan fridge", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
-            }.buttonStyle(KitButtonStyle())
-        }.multilineTextAlignment(.center).card()
+        DashboardIntro(mascot: .fridgeLens, title: "Scan your fridge",
+                       detail: "Take a photo or choose one from your library. Review the items before adding them.")
+        Button { assistantMode = .scan } label: {
+            Label("Scan fridge", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
+        }.buttonStyle(KitButtonStyle())
         VStack(spacing: DS.inset) {
             Text("Practice without changing your fridge").cardCaption()
             Button { isShowingDemo = true } label: {
@@ -432,7 +444,7 @@ struct DashboardView: View {
         if items.contains(where: { $0.available }) {
             dinnerDeck
         } else {
-            KitEmptyMessage(title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.", mascot: .fridgeBasket)
+            DashboardIntro(mascot: .fridgeDeck, title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.")
         }
         NavigationLink { SavedMealsView(profile: profile) } label: {
             Label("Saved recipes", fridgeIcon: .kitSparkles).frame(maxWidth: .infinity)
@@ -565,6 +577,7 @@ struct DashboardView: View {
 
     private func refreshDashboard(replay: Bool = true) async {
         if replay && section == .fridge && !reduceMotion {
+            returning = false
             settling = false
             catching = true
             catchID += 1

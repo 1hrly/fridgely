@@ -28,34 +28,75 @@ nonisolated enum DS {
     static let pillRadius: CGFloat = 999
 }
 
+struct AppScreenHeader<Leading: View, Trailing: View>: View {
+    let title: String
+    var hideTitle = false
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        ZStack {
+            Text(title)
+                .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, DS.headerHeight)
+                .accessibilityAddTraits(.isHeader)
+                .opacity(hideTitle ? 0 : 1)
+            HStack(spacing: 0) {
+                leading()
+                Spacer(minLength: 0)
+                trailing()
+            }
+        }
+        .frame(height: DS.headerHeight)
+        .padding(.horizontal, DS.screenPadding)
+    }
+}
+
+struct DashboardIntro: View {
+    let mascot: ImageResource
+    let title: String
+    let detail: String
+    var hideMascot = false
+
+    var body: some View {
+        VStack(spacing: DS.itemSpacing) {
+            GroceryArt(mascot: mascot)
+                .frame(width: DS.scanMascotHeight, height: DS.scanMascotHeight)
+                .opacity(hideMascot ? 0 : 1)
+                .accessibilityHidden(true)
+            Text(title).fridgeHeading(FridgeType.title).accessibilityAddTraits(.isHeader)
+            Text(detail).font(FridgeType.body).foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, DS.sectionSpacing)
+    }
+}
+
 struct AppScreenShell<Leading: View, Trailing: View, Content: View>: View {
     let title: String
     var hideTitle = false
+    var ownsScrollView = false
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: DS.itemSpacing) {
-                leading()
-                Text(title)
-                    .fridgeHeading(FridgeType.medium(24, relativeTo: .title2))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
-                    .opacity(hideTitle ? 0 : 1)
-                trailing()
+            AppScreenHeader(title: title, hideTitle: hideTitle, leading: leading, trailing: trailing)
+            if ownsScrollView {
+                content()
+            } else {
+                ScrollView {
+                    VStack(spacing: DS.sectionSpacing, content: content)
+                        .padding(.horizontal, DS.screenPadding)
+                        .padding(.top, DS.inset)
+                        .padding(.bottom, DS.sectionSpacing)
+                }
+                .scrollBounceBehavior(.always, axes: .vertical)
             }
-            .frame(height: DS.headerHeight)
-            .padding(.horizontal, DS.screenPadding)
-            ScrollView {
-                VStack(spacing: DS.sectionSpacing, content: content)
-                    .padding(.horizontal, DS.screenPadding)
-                    .padding(.top, DS.inset)
-                    .padding(.bottom, DS.sectionSpacing)
-            }
-            .scrollBounceBehavior(.always, axes: .vertical)
         }
         .toolbar(.hidden, for: .navigationBar)
         .ignoresSafeArea(.keyboard, edges: .bottom)

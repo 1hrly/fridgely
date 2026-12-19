@@ -111,3 +111,18 @@ struct FridgeMark: View {
         .accessibilityHidden(true)
     }
 }
+
+// Each pull gets its own playback clock. Scrolling and navigation transitions
+// can change the local Core Animation time of a newly attached layer.
+struct BasketCatch: UIViewRepresentable {
+    func makeUIView(context: Context) -> LottieAnimationView {
+        let view = LottieAnimationView(animation: LottieAnimation.named("FridgeCatch"),
+                                       configuration: LottieConfiguration(renderingEngine: .mainThread))
+        view.contentMode = .scaleAspectFit
+        view.backgroundBehavior = .pauseAndRestore
+        view.play(fromProgress: 0, toProgress: 1, loopMode: .playOnce)
+        return view
+    }
+
+    func updateUIView(_ view: LottieAnimationView, context: Context) {}
+}
