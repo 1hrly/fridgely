@@ -97,6 +97,7 @@ struct AssistantView: View {
     @State private var plate: PlateEstimate?
     @State private var plateStock: [AssistantUpdate.Snapshot] = []
     @State private var thumbnail: Data?
+    @State private var scanStage: ScanFeedback.Stage?
     @State private var scanPreview: UIImage?
     @State private var skipped = Set<String>()
     @State private var saved = false
@@ -382,6 +383,15 @@ struct AssistantView: View {
             chat
         } else if needsConsent {
             AIConsentView(profile: profile)
+        } else if let scanStage, let scanPreview {
+            ScanFeedback(stage: scanStage, image: scanPreview) {
+                self.scanStage = nil
+            } retry: {
+                self.scanStage = nil
+                self.scanPreview = nil
+                update = nil
+                output = nil
+            }
         } else if canUseAssistant, !isWorking, update == nil, let plate {
             PlateReview(plate: plate, original: plateStock, thumbnail: thumbnail, recentlyCooked: recentlyCooked,
                         confirm: logPlate, retake: { self.plate = nil; thumbnail = nil }, errorMessage: errorMessage)
@@ -768,9 +778,19 @@ struct AssistantView: View {
             persistChats()
             Haptics.tap()
         }
+        if let photo {
+            answer = ""
+            output = nil
+            scanPreview = UIImage(data: photo)
+            scanStage = .scanning
+        }
         activity = photo == nil ? .reply : .scan
         defer {
             activity = nil
+            if scanStage == .scanning {
+                scanStage = nil
+                scanPreview = nil
+            }
             if errorMessage != nil, let pendingQuestion { message = pendingQuestion }
             pendingQuestion = nil
             if photo == nil { persistChats() }
@@ -783,7 +803,7 @@ struct AssistantView: View {
             let consent = try AIConsent(profile)
             let plan: AssistantPlan
             if let photo {
-                plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent)
+                plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent, checkFridge: true)
             } else {
                 let input = ChatRequest(message: question, history: history, user: profile, inventory: original.map(\.food),
                                         expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy, replyStyle: replyStyle)
@@ -803,18 +823,25 @@ struct AssistantView: View {
                 }
             }
             guard !needsConsent else { throw APIError.permissionRequired }
+            if photo != nil, plan.fridgeDetected == false {
+                scanStage = .missed
+                output = ("scan", plan.message)
+                Haptics.notify(.warning)
+                return
+            }
             let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: kitchen.smartTiming,
                                             kitchen: photo == nil ? kitchen : nil,
                                             source: photo == nil ? .manualScrub : .scanIn)
             skipped.removeAll()
             saved = false
             update = batch.isEmpty ? nil : batch
-            scanPreview = batch.isEmpty ? nil : photo.flatMap { UIImage(data: $0) }
             if photo == nil {
                 animatedTurn = history.count
                 history.append(ChatTurn(question: question, answer: plan.message))
             } else {
-                answer = batch.isEmpty ? plan.message : ""
+                // Older Workers cannot distinguish a repeat scan from an unrelated image.
+                scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
+                Haptics.notify(scanStage == .unconfirmed ? .warning : .success)
             }
             let details = batch.edits.map { edit in
                 let name = edit.after?.food.name ?? edit.before?.food.name ?? ""

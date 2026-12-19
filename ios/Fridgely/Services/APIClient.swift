@@ -169,7 +169,7 @@ nonisolated struct APIClient: Sendable {
         return try await assistantPost("v1/assistant", body: JSONEncoder().encode(input))
     }
 
-    func scan(photo: Data, inventory: [AssistantFood], consent: AIConsent) async throws -> AssistantPlan {
+    func scan(photo: Data, inventory: [AssistantFood], consent: AIConsent, checkFridge: Bool = false) async throws -> AssistantPlan {
         struct Input: Encodable {
             let today: String
             let photo: Data
@@ -177,11 +177,12 @@ nonisolated struct APIClient: Sendable {
             let includeActivity = true
             let includeBounds = true
             let includeRipeness = true
+            let checkFridge: Bool
         }
         #if DEBUG
         if let fixture = Self.scanFixture { return try decoder.decode(AssistantPlan.self, from: fixture) }
         #endif
-        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory)
+        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory, checkFridge: checkFridge)
         return try await assistantPost("v1/scans", body: JSONEncoder().encode(input))
     }
 

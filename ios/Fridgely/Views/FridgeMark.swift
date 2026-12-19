@@ -65,6 +65,8 @@ struct FridgeMark: View {
         .fridgeGuide: "FridgeGuide",
         .fridgeHousehold: "FridgeHousehold",
         .fridgeLabel: "FridgeLabel",
+        .fridgeScanMiss: "FridgeScanMiss",
+        .fridgeScanMatch: "FridgeScanMatch",
         .fridgeLens: "FridgeLens",
         .fridgeList: "FridgeList",
         .fridgeMidday: "FridgeMidday",

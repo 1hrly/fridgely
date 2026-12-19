@@ -512,11 +512,31 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    func testUnrelatedPhotoOffersRetryWithoutReview() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testProfile"]
+        app.launchEnvironment["TEST_SCAN"] = """
+        {"message":"No fridge","fridgeDetected":false,"changes":[]}
+        """
+        app.launch()
+        let scan = app.buttons["Scan fridge"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 8))
+        scan.tap()
+        allowAI(in: app)
+        let retry = app.buttons["Try another photo"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Review groceries"].exists)
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+        snapshot("scan-miss")
+        retry.tap()
+        XCTAssertTrue(app.buttons["Choose a photo"].waitForExistence(timeout: 5))
+    }
+
     func testScanMarkersReviewBeforeApplyingStock() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testProfile"]
         app.launchEnvironment["TEST_SCAN"] = """
-        {"message":"Two groceries","changes":[
+        {"message":"Two groceries","fridgeDetected":true,"changes":[
           {"index":-1,"item":{"name":"Eggs","quantity":6},"bounds":{"left":0.12,"top":0.18,"right":0.33,"bottom":0.37}},
           {"index":-1,"item":{"name":"Milk","quantity":1},"bounds":{"left":0.73,"top":0.17,"right":0.90,"bottom":0.38}}
         ]}
@@ -526,6 +546,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(scan.waitForExistence(timeout: 8))
         scan.tap()
         allowAI(in: app)
+        let review = app.buttons["Review groceries"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Apply changes"].exists)
+        snapshot("scan-match")
+        review.tap()
         let eggs = app.buttons["scanMarker-1"]
         let milk = app.buttons["scanMarker-2"]
         let apply = app.buttons["Apply changes"]
