@@ -1,6 +1,17 @@
 import ActivityKit
 import Foundation
 
+// Activity handles aren't Sendable. Resolve them by ID where the async work runs.
+extension Activity {
+    nonisolated static func endImmediately(id: String) async {
+        await activities.first { $0.id == id }?.end(nil, dismissalPolicy: .immediate)
+    }
+
+    nonisolated static func update(id: String, content: ActivityContent<Attributes.ContentState>) async {
+        await activities.first { $0.id == id }?.update(content)
+    }
+}
+
 @MainActor
 final class CookActivity {
     private static weak var current: CookActivity?
@@ -13,7 +24,7 @@ final class CookActivity {
         #if !IPHONE_PREVIEW
         // A terminated cook session no longer owns a reviewable inventory snapshot.
         for previous in Activity<CookingAttributes>.activities {
-            Task { await previous.end(nil, dismissalPolicy: .immediate) }
+            Task { [id = previous.id] in await Activity<CookingAttributes>.endImmediately(id: id) }
         }
         #endif
     }
@@ -37,24 +48,24 @@ final class CookActivity {
     }
 
     func update(_ state: CookingAttributes.ContentState) {
-        guard let activity else { return }
+        guard let id = activity?.id else { return }
         atLastStep = state.step == state.total
         let next = content(state)
         let prior = pending
         pending = Task {
             await prior?.value
-            await activity.update(next)
+            await Activity<CookingAttributes>.update(id: id, content: next)
         }
     }
 
     func end() {
         finish = nil
-        guard let activity else { return }
+        guard let id = activity?.id else { return }
         self.activity = nil
         let prior = pending
         pending = Task {
             await prior?.value
-            await activity.end(nil, dismissalPolicy: .immediate)
+            await Activity<CookingAttributes>.endImmediately(id: id)
         }
     }
 
