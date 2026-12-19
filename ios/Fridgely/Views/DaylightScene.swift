@@ -173,11 +173,11 @@ struct DaylightScene: View {
             let progress = light.sunPosition
             let level = framing.horizon
             // Keep the welcome sun above the skater rather than behind the board.
-            let sunLevel = framing == .welcome ? 0.185 : level - 0.05
+            let sunLevel = framing == .welcome ? 0.168 : level - 0.05
             let glow = Color(hex: light.night ? 0xFFF2BF : 0xFFDA3E)
             let highlight = light.night ? glow : Color.white
             let size = min(width * 0.21, height * 0.115)
-            let orbit = framing == .welcome ? min(0.67, 0.14 + progress * 0.72) : 0.14 + progress * 0.72
+            let orbit = framing == .welcome ? min(0.70, 0.14 + progress * 0.72) : 0.14 + progress * 0.72
             Image(light.night ? .iconMoon : .iconSun)
                 .resizable()
                 .frame(width: size, height: size)

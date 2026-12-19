@@ -52,13 +52,13 @@
             <g transform="translate(161 141) translate(-161 -141)">
               <ellipse cx="161" cy="141" rx="22" ry="29" fill="#FFFDF1"/>
               <g transform="translate(0 -9)">
-                <ellipse cx="165" cy="141" rx="11.4" ry="17" fill="#053D38"/>
+                <ellipse cx="161" cy="141" rx="11.4" ry="17" fill="#053D38"/>
               </g>
             </g>
             <g transform="translate(215 141) translate(-215 -141)">
               <ellipse cx="215" cy="141" rx="22" ry="29" fill="#FFFDF1"/>
               <g transform="translate(0 -9)">
-                <ellipse cx="219" cy="141" rx="11.4" ry="17" fill="#053D38"/>
+                <ellipse cx="215" cy="141" rx="11.4" ry="17" fill="#053D38"/>
               </g>
             </g>
             <path d="M174 174C179 185 194 186 202 173" fill="none" stroke="#053D38" stroke-width="6.8"/>

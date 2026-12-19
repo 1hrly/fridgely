@@ -81,13 +81,16 @@ struct OnboardingView: View {
                     .padding(.trailing, DS.screenPadding)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            page
-                .id(step)
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .offset(x: movingBack ? -32 : 32).combined(with: .opacity),
-                    removal: .opacity
-                ))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                page
+                    .id(step)
+                    .transition(.asymmetric(
+                        insertion: .offset(x: reduceMotion ? 0 : (movingBack ? -18 : 18))
+                            .combined(with: .opacity).animation(.easeOut(duration: 0.26).delay(0.11)),
+                        removal: .opacity.animation(.easeIn(duration: 0.13))
+                    ))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer.opacity(stage == 5 ? 1 : 0).allowsHitTesting(stage == 5)
@@ -109,6 +112,14 @@ struct OnboardingView: View {
                 }
             }
         }
+        #if IPHONE_PREVIEW
+        .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
+            guard ProcessInfo.processInfo.arguments.contains("-welcomeCheck"),
+                  ProcessInfo.processInfo.arguments.contains("-uiTesting"),
+                  note.object as? String == "Start", step == .welcome else { return }
+            advance()
+        }
+        #endif
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -203,7 +214,7 @@ struct OnboardingView: View {
         } else {
             Haptics.confirm()
         }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.32)) { step = next }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.37)) { step = next }
     }
 
     private func goBack() {

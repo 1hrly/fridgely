@@ -12,10 +12,13 @@ struct DashboardView: View {
     @State private var assistantMode: AssistantView.Mode?
     @State private var mood: Craving?
     @State private var energy = CookingEnergy.automatic
-    enum Section: String { case fridge = "Fridge", list = "List", scan = "Scan", meals = "Meals" }
+    enum Section: String, CaseIterable { case fridge = "Fridge", list = "List", scan = "Scan", meals = "Meals" }
     @Namespace private var tabMotion
     @State private var iconBeats: [String: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pageRequest: PageRequest?
+    @State private var pageOpacity = 1.0
+    @State private var pageOffset: CGFloat = 0
     @State private var asking = false
     @State private var openedChat = false
     @State private var listDraft = ""
@@ -98,12 +101,17 @@ struct DashboardView: View {
                     .allowsHitTesting(!asking)
                     .accessibilityHidden(asking)
                     if openedChat {
-                        AssistantView(profile: profile, mode: .ask, closeChat: { asking = false }, chatActive: asking)
+                        AssistantView(profile: profile, mode: .ask, closeChat: { requestPage(section) }, chatActive: asking)
                             .transformPreference(MascotBounds.self) { $0 = nil }
                             .opacity(asking ? 1 : 0)
                             .allowsHitTesting(asking)
                             .accessibilityHidden(!asking)
                     }
+                }
+                .opacity(pageOpacity)
+                .offset(x: pageOffset)
+                .task(id: pageRequest) {
+                    if let pageRequest { await changePage(pageRequest) }
                 }
                 navigationBar
             }
@@ -210,6 +218,51 @@ struct DashboardView: View {
         assistantMode = .recipes
     }
 
+    // A nil section opens Ask while retaining the previous tab for Done.
+    private struct PageRequest: Equatable {
+        let destination: Section?
+    }
+
+    private var selected: Section? {
+        if let pageRequest { return pageRequest.destination }
+        return asking ? nil : section
+    }
+
+    private func requestPage(_ destination: Section?) {
+        guard selected != destination else { return }
+        Haptics.tick()
+        pageRequest = PageRequest(destination: destination)
+    }
+
+    private func changePage(_ request: PageRequest) async {
+        let order = Section.allCases
+        let from = asking ? order.count : order.firstIndex(of: section) ?? 0
+        let to = request.destination.flatMap { order.firstIndex(of: $0) } ?? order.count
+        let distance: CGFloat = reduceMotion ? 0 : (to > from ? DS.itemSpacing : -DS.itemSpacing)
+        // Finish fading the old page before replacing it. SwiftUI cancels this
+        // task on a newer selection, so rapid taps land on the last choice.
+        withAnimation(.easeIn(duration: 0.12)) {
+            pageOpacity = 0
+            pageOffset = -distance
+        }
+        do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+        guard !Task.isCancelled else { return }
+        catching = false
+        if let destination = request.destination {
+            asking = false
+            section = destination
+        } else {
+            openedChat = true
+            asking = true
+        }
+        pageRequest = nil
+        pageOffset = distance
+        withAnimation(.easeOut(duration: 0.23)) {
+            pageOpacity = 1
+            pageOffset = 0
+        }
+    }
+
     private var navigationBar: some View {
         HStack(spacing: 0) {
             tab(.fridge, .iconApple, "fridgeTab")
@@ -218,14 +271,11 @@ struct DashboardView: View {
             tab(.meals, .iconRecipes, "mealsTab")
             Button {
                 iconBeats["Ask", default: 0] += 1
-                Haptics.tick()
-                catching = false
-                openedChat = true
-                asking = true
+                requestPage(nil)
             } label: {
-                tabLabel("Ask", .fridgeAssistant, selected: asking)
+                tabLabel("Ask", .fridgeAssistant, selected: selected == nil)
             }
-            .accessibilityAddTraits(asking ? .isSelected : [])
+            .accessibilityAddTraits(selected == nil ? .isSelected : [])
             .accessibilityLabel("Ask Fridgely")
             .accessibilityIdentifier("askFridgely")
             #if IPHONE_PREVIEW
@@ -233,7 +283,7 @@ struct DashboardView: View {
             #endif
         }
         .buttonStyle(KitPressStyle())
-        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: asking ? "Ask" : section.rawValue)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: selected)
         .padding(DS.small)
         .background(.regularMaterial, in: Capsule())
         .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
@@ -246,14 +296,11 @@ struct DashboardView: View {
     private func tab(_ destination: Section, _ icon: ImageResource, _ identifier: String) -> some View {
         Button {
             iconBeats[destination.rawValue, default: 0] += 1
-            guard asking || section != destination else { return }
-            asking = false
-            Haptics.tick()
-            section = destination
+            requestPage(destination)
         } label: {
-            tabLabel(destination.rawValue, icon, selected: !asking && section == destination)
+            tabLabel(destination.rawValue, icon, selected: selected == destination)
         }
-        .accessibilityAddTraits(!asking && section == destination ? .isSelected : [])
+        .accessibilityAddTraits(selected == destination ? .isSelected : [])
         .accessibilityIdentifier(identifier)
         #if IPHONE_PREVIEW
         .interactionCheck(destination.rawValue)
