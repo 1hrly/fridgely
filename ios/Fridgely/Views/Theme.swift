@@ -38,10 +38,6 @@ enum Palette {
         colors: [Color(light: 0x197669, dark: 0x91DECA), Color(light: 0x446D94, dark: 0xAACEF7)],
         startPoint: .leading, endPoint: .trailing
     )
-    static let canvas = LinearGradient(
-        colors: [mint, Color(light: 0xF0F8FB, dark: 0x14242D), Color(light: 0xF8FAFA, dark: 0x101B20)],
-        startPoint: .topLeading, endPoint: UnitPoint(x: 0.48, y: 0.84)
-    )
     static let highlight = LinearGradient(colors: [mint, sky], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let action = LinearGradient(
         colors: [Color(hex: 0xA4E4CD), Color(hex: 0xB1DFEF)],
@@ -108,10 +104,10 @@ extension View {
             .foregroundStyle(Palette.heading)
     }
 
-    func fridgeBackground() -> some View {
+    func fridgeBackground(hour: Int, framing: DaylightScene.Framing = .header) -> some View {
         font(FridgeType.body)
             .scrollContentBackground(.hidden)
-            .background(Palette.canvas.ignoresSafeArea())
+            .background { DaylightScene(hour: hour, framing: framing) }
     }
 
     func fridgeNavigationTitle(_ title: Text) -> some View {
@@ -136,11 +132,11 @@ extension View {
         }
     }
 
-    func card(highlighted: Bool = false) -> some View {
+    func card() -> some View {
         padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
-            .softSurface(highlighted: highlighted)
+            .softSurface()
     }
 
     func cardCaption() -> some View {

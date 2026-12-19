@@ -51,7 +51,7 @@ struct InventoryView: View {
                 }
                 .padding(.vertical, 4)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Palette.surface)
+                .listRowBackground(Palette.surface.opacity(0.86))
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(item.tossLabel, systemImage: "trash", role: .destructive) {
                         modelContext.delete(item)
@@ -71,7 +71,7 @@ struct InventoryView: View {
                 if results.isEmpty { emptyState }
             }
         }
-        .fridgeBackground()
+        .fridgeBackground(hour: 10, framing: .list)
         .onChange(of: isAdding || editing != nil) { _, opened in
             if opened { Haptics.tap() }
         }

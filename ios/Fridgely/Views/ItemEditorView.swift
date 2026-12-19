@@ -60,6 +60,7 @@ struct ItemEditorView: View {
                 } footer: {
                     if trimmedName.utf16.count > 100 { Text("Use a name of 100 characters or less.") }
                 }
+                .listRowBackground(Palette.surface.opacity(0.86))
                 Section {
                     HStack {
                         Text("Quantity")
@@ -98,6 +99,7 @@ struct ItemEditorView: View {
                         Text("This counts as \(AssistantFood.stockCount(quantity: amount, unit: unit)) in your fridge.")
                     }
                 }
+                .listRowBackground(Palette.surface.opacity(0.86))
                 Section {
                     Toggle("Expiry date", isOn: $hasExpiry)
                     ViewThatFits(in: .horizontal) {
@@ -108,11 +110,12 @@ struct ItemEditorView: View {
                         DatePicker("Expires", selection: $expiresAt, displayedComponents: .date)
                     }
                 }
+                .listRowBackground(Palette.surface.opacity(0.86))
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: category) { Haptics.tick() }
             .onChange(of: unit) { Haptics.tick() }
-            .fridgeBackground()
+            .fridgeBackground(hour: 16, framing: .list)
             .fridgeNavigationTitle(Text(item == nil ? "Add Item" : "Edit Item"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -65,7 +65,7 @@ struct ProfileView: View {
                     Text("Removes your profile and saved items from this iPhone and restarts setup.")
                 }
             }
-            .fridgeBackground()
+            .fridgeBackground(hour: profile.checkinHour)
             .fridgeNavigationTitle(Text("Profile"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

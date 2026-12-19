@@ -20,7 +20,7 @@ struct CheckinEditorView: View {
             .padding(.vertical, 12)
         }
         .foregroundStyle(Palette.ink)
-        .background { DaylightScene(hour: checkinHour) }
+        .fridgeBackground(hour: checkinHour, framing: .onboarding)
     }
 }
 

@@ -190,7 +190,7 @@ private struct GuideSheet: View {
                 position.scrollTo(edge: .top)
                 readingAnswer = true
             }
-            .fridgeBackground()
+            .fridgeBackground(hour: 9)
             .fridgeNavigationTitle(Text("Fridgely guide"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -225,7 +225,6 @@ private struct GuideSheet: View {
             .buttonStyle(PrimaryActionStyle())
             .accessibilityIdentifier("guideShortcut")
         }
-        .padding(18)
-        .softSurface()
+        .padding(.horizontal, 6)
     }
 }

@@ -55,7 +55,7 @@ struct AssistantView: View {
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            .fridgeBackground()
+            .fridgeBackground(hour: 15)
             .safeAreaInset(edge: .bottom) {
                 if signedIn && (update == nil || saved) { composer }
             }

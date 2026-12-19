@@ -41,6 +41,19 @@ struct OnboardingView: View {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    // Follow the sun through setup, then let the user's check-in set the light.
+    private var landscapeHour: Int {
+        switch step {
+        case .welcome: 7
+        case .scan: 8
+        case .track: 9
+        case .name: 10
+        case .age: 14
+        case .gender: 16
+        case .checkin, .notifications, .done: checkinHour
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if step != .welcome && step != .done { progress }
@@ -65,14 +78,7 @@ struct OnboardingView: View {
             }
         }
         .foregroundStyle(Palette.ink)
-        .font(FridgeType.body)
-        .background {
-            if step == .checkin {
-                DaylightScene(hour: checkinHour)
-            } else {
-                Palette.canvas.ignoresSafeArea()
-            }
-        }
+        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding)
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -100,7 +106,7 @@ struct OnboardingView: View {
             } else {
                 Text("\(position) / \(count)")
                     .font(FridgeType.caption.monospacedDigit())
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(Palette.ink)
                     .accessibilityHidden(true)
             }
         }

@@ -49,7 +49,7 @@ struct DashboardView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 16) {
-                    fridgeCard
+                    fridgeSummary
                     if !urgent.isEmpty { useFirstCard }
                     if !items.isEmpty { freshnessCard }
                     stats {
@@ -67,7 +67,7 @@ struct DashboardView: View {
                     .padding(.trailing, 20)
                     .padding(.vertical, 12)
             }
-            .fridgeBackground()
+            .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
             .fridgeNavigationTitle(Text("Hi, \(firstName)"))
             .onChange(of: presentingSheet) { if presentingSheet { Haptics.tap() } }
             .toolbar {
@@ -121,7 +121,7 @@ struct DashboardView: View {
         }
     }
 
-    private var fridgeCard: some View {
+    private var fridgeSummary: some View {
         let status = summary
         return VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: "all") {
@@ -141,16 +141,16 @@ struct DashboardView: View {
                         Text(status.text)
                             .font(FridgeType.detail)
                             .lineSpacing(3)
-                            .foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    FridgeMark(image: status.mascot)
-                        .frame(width: typeSize.isAccessibilitySize ? 64 : 104, height: 108)
+                    GroceryArt(mascot: status.mascot)
+                        .frame(width: typeSize.isAccessibilitySize ? 64 : 132, height: 132)
                     Image(systemName: "chevron.right")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                 }
+                .padding(.horizontal, 6)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -194,7 +194,8 @@ struct DashboardView: View {
             }
             .padding(.top, 14)
         }
-        .card(highlighted: true)
+        .foregroundStyle(Palette.ink)
+        .padding(.vertical, 6)
         .animation(.snappy, value: stockCount)
     }
 
