@@ -1,6 +1,6 @@
 export type AppEnv = {
   Bindings: Env;
-  Variables: { userId: string };
+  Variables: { userId: string; generation?: string };
 };
 
 export const notImplemented = (feature: string) =>

@@ -2,23 +2,48 @@ import SwiftData
 import SwiftUI
 
 struct OnboardingView: View {
-    enum Step: Int, CaseIterable {
+    enum Step: CaseIterable {
         case welcome, scan, track, name, age, gender, checkin, notifications, done
+
+        var progressColor: Color {
+            switch self {
+            case .scan, .name: Palette.blue
+            case .track, .gender: Palette.cherry
+            case .age, .notifications: Color(hex: 0xD87000)
+            case .welcome, .checkin, .done: .accentColor
+            }
+        }
     }
 
+    #if IPHONE_PREVIEW
+    private let steps = Step.allCases.filter { $0 != .scan }
+    #else
+    private let steps = Step.allCases
+    #endif
+    private var position: Int { steps.firstIndex(of: step) ?? 0 }
+
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let replay: Bool
     @State private var step = Step.welcome
     @State private var name = ""
     @State private var age = 25
     @State private var gender: Gender?
+    @State private var kitchen = Kitchen()
     @State private var checkinHour = 18
+    @State private var wantsReminders = false
     @State private var isRequesting = false
     @State private var showSaveError = false
+    @State private var movingBack = false
 
-    init() {}
+    init(replay: Bool = false) {
+        self.replay = replay
+    }
 
     #if DEBUG
     init(previewing step: Step) {
+        replay = false
         _step = State(initialValue: step)
         _name = State(initialValue: "Rahul Sharma")
         _gender = State(initialValue: .male)
@@ -27,53 +52,111 @@ struct OnboardingView: View {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Button("Back", systemImage: "chevron.left", action: goBack)
-                    .labelStyle(.iconOnly)
-                    .font(.headline)
-                    .opacity(canGoBack ? 1 : 0)
-                    .disabled(!canGoBack)
-                ProgressView(value: Double(step.rawValue), total: Double(Step.allCases.count - 1))
-                    .animation(.snappy, value: step)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-
-            page
-                .id(step)
-                .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)).combined(with: .opacity))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            VStack(spacing: 12) {
-                Button(action: advance) {
-                    Text(primaryTitle)
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .disabled(!canAdvance)
-                .accessibilityIdentifier("primaryButton")
-
-                Button("Not now") { go(to: .done) }
-                    .foregroundStyle(.secondary)
-                    .opacity(step == .notifications ? 1 : 0)
-                    .disabled(step != .notifications || isRequesting)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
-        }
-        .alert("Couldn't save your profile", isPresented: $showSaveError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Tap Go to Dashboard to try again.")
+    // Follow the sun through setup, then let the user's check-in set the light.
+    private var landscapeHour: Int {
+        switch step {
+        case .welcome: 7
+        case .scan: 8
+        case .track: 9
+        case .name: 10
+        case .age: 14
+        case .gender: 16
+        case .checkin, .notifications, .done: checkinHour
         }
     }
 
-    private var canGoBack: Bool { step != .welcome && step != .done }
+    var body: some View {
+        VStack(spacing: 0) {
+            if step != .welcome && step != .done {
+                progress
+            } else if replay {
+                closePreview.frame(maxWidth: .infinity, alignment: .trailing)
+            } else if step == .welcome {
+                Button("Skip tour", action: finish)
+                    .font(FridgeType.label)
+                    .frame(minHeight: 44)
+                    .padding(.trailing, 20)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            page
+                .id(step)
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .offset(x: movingBack ? -32 : 32).combined(with: .opacity),
+                    removal: .opacity
+                ))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .foregroundStyle(Palette.ink)
+        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding)
+        .alert("Couldn't save your profile", isPresented: $showSaveError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
+    }
+
+    private var closePreview: some View {
+        Button {
+            Haptics.tap()
+            dismiss()
+        } label: { FridgeIcon(.kitX) }
+        .accessibilityLabel("Close preview")
+        .setupIconButton()
+        .padding(.trailing, 20)
+        .padding(.vertical, 6)
+    }
+
+    private var progress: some View {
+        let count = steps.count - 2
+        return HStack(spacing: 16) {
+            Button(action: goBack) { FridgeIcon(.kitArrowLeft, size: 20) }
+                .accessibilityLabel("Back")
+                .setupIconButton()
+                .disabled(isRequesting)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
+                    .accessibilityHidden(true)
+                Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
+            }
+            Spacer(minLength: 0)
+            if replay { closePreview }
+            else { Color.clear.frame(width: 44, height: 44) }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, replay ? 0 : 20)
+        .padding(.vertical, replay ? 0 : 6)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 10) {
+            Button(action: advance) {
+                HStack(spacing: 10) {
+                    Text(primaryTitle)
+                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight).id(step)
+                }
+                .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(KitButtonStyle(loading: isRequesting))
+            .disabled(!canAdvance)
+            .accessibilityLabel(primaryTitle)
+            .accessibilityIdentifier("primaryButton")
+            if step == .notifications {
+                Button("Not now") { go(to: .done) }
+                    .font(FridgeType.label)
+                    .frame(minHeight: 44)
+                    .disabled(isRequesting)
+            } else if step == .welcome {
+                Label("No account needed to get started", fridgeIcon: .kitLock, size: 17)
+                    .font(FridgeType.caption)
+                    .foregroundStyle(Palette.muted)
+            }
+        }
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
 
     private var canAdvance: Bool {
         switch step {
@@ -87,42 +170,72 @@ struct OnboardingView: View {
     private var primaryTitle: String {
         switch step {
         case .welcome: "Get Started"
-        case .notifications: "Turn On Reminders"
-        case .done: "Go to Dashboard"
+        case .notifications: replay ? "Continue" : "Turn On Reminders"
+        case .done: replay ? "Finish preview" : "Go to Dashboard"
         default: "Continue"
         }
     }
 
     private func go(to next: Step) {
-        withAnimation(.snappy) { step = next }
+        movingBack = (steps.firstIndex(of: next) ?? 0) < position
+        if next == .done {
+            Haptics.notify(.success)
+        } else if movingBack {
+            Haptics.tap()
+        } else {
+            Haptics.confirm()
+        }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.32)) { step = next }
     }
 
     private func goBack() {
-        go(to: Step(rawValue: step.rawValue - 1) ?? .welcome)
+        guard position > 0 else { return }
+        go(to: steps[position - 1])
     }
 
     private func advance() {
+        guard canAdvance else { return }
         switch step {
         case .notifications:
+            if replay { go(to: .done); return }
+            Haptics.tap()
             isRequesting = true
             Task {
+                wantsReminders = true
                 await NotificationManager.shared.requestAuthorization()
                 isRequesting = false
                 go(to: .done)
             }
         case .done:
-            withAnimation {
-                let profile = UserProfile(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
-                modelContext.insert(profile)
-                do {
-                    try modelContext.save()
-                } catch {
-                    modelContext.delete(profile)
-                    showSaveError = true
-                }
-            }
+            finish()
         default:
-            go(to: Step(rawValue: step.rawValue + 1) ?? .done)
+            go(to: steps[position + 1])
+        }
+    }
+
+    private func finish() {
+        if replay { Haptics.confirm(); dismiss(); return }
+        let profile: UserProfile
+        if step == .welcome {
+            // Ignore any answers left over after navigating back to skip the tour.
+            profile = UserProfile(name: "", age: 0, gender: .undisclosed, checkinHour: 18)
+            profile.remindersEnabled = false
+            profile.kitchen.smartTiming = true
+        } else {
+            profile = UserProfile(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
+            profile.remindersEnabled = wantsReminders
+            profile.kitchen = kitchen
+        }
+        withAnimation {
+            modelContext.insert(profile)
+            do {
+                try modelContext.save()
+                Haptics.confirm()
+            } catch {
+                modelContext.delete(profile)
+                Haptics.notify(.error)
+                showSaveError = true
+            }
         }
     }
 
@@ -142,11 +255,12 @@ struct OnboardingView: View {
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .checkin:
-            OnboardingCheckinView(checkinHour: $checkinHour)
+            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time", isOnboarding: true) { EmptyView() }
         case .notifications:
-            OnboardingNotificationsView()
+            OnboardingNotificationsView(checkinHour: checkinHour)
         case .done:
-            OnboardingCompletionView(name: trimmedName, age: age, gender: gender ?? .undisclosed, checkinHour: checkinHour)
+            OnboardingCompletionView(name: trimmedName, age: age, gender: gender ?? .undisclosed,
+                                     checkinHour: checkinHour, kitchen: $kitchen)
         }
     }
 }

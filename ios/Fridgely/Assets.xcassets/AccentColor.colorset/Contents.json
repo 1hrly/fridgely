@@ -3,7 +3,7 @@
     {
       "color" : {
         "color-space" : "srgb",
-        "components" : { "alpha" : "1.000", "blue" : "0.420", "green" : "0.690", "red" : "0.130" }
+          "components" : { "alpha" : "1.000", "blue" : "0.706", "green" : "0.227", "red" : "0.420" }
       },
       "idiom" : "universal"
     }

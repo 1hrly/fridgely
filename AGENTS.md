@@ -1,5 +1,7 @@
 # Fridgely
 
+Read [instructions.md](instructions.md) before starting work. Update it in the same task whenever the owner sets a new guideline or a lasting project decision, feature rule or workflow changes.
+
 Monorepo: `backend/` (Cloudflare Worker, Hono, D1, R2, hourly cron) and `ios/` (SwiftUI, SwiftData).
 
 ## Backend (`cd backend`)

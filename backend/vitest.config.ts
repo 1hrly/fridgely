@@ -9,7 +9,7 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, JWT_SECRET: "test-secret" },
+          bindings: { TEST_MIGRATIONS: migrations, JWT_SECRET: "test-secret", MISTRAL_API_KEY: "mock-only" },
         },
       }),
     ],

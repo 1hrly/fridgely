@@ -5,24 +5,56 @@ struct OnboardingCompletionView: View {
     let age: Int
     let gender: Gender
     let checkinHour: Int
+    @Binding var kitchen: Kitchen
 
     var body: some View {
         OnboardingPage(
-            symbol: "checkmark.seal.fill",
             title: "You're all set, \(name)!",
-            message: "Your profile is ready."
+            message: "Start with one thing in your fridge. We'll help you keep track of the rest."
         ) {
-            VStack(spacing: 0) {
-                LabeledContent("Name", value: name)
-                Divider().padding(.vertical, 10)
-                LabeledContent("Age", value: "\(age)")
-                Divider().padding(.vertical, 10)
-                LabeledContent("Gender", value: gender.label)
-                Divider().padding(.vertical, 10)
-                LabeledContent("Daily check-in", value: UserProfile.label(forHour: checkinHour))
+            GroceryArt(mascot: .fridgeChampion)
+        } accessory: {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(name)
+                            .font(FridgeType.heading)
+                        Text("\(age) years old, \(gender.label)")
+                            .font(FridgeType.detail)
+                            .foregroundStyle(Palette.muted)
+                    }
+                    Spacer()
+                    FridgeIcon(.kitCheckCircle, size: 30)
+                }
+                LabeledContent {
+                    Text(UserProfile.label(forHour: checkinHour))
+                        .font(FridgeType.label)
+                        .foregroundStyle(Color.accentColor)
+                } label: {
+                    Label("Daily check-in", fridgeIcon: .kitClock)
+                        .font(FridgeType.detail)
+                }
+                Divider()
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 14) {
+                        KitchenPreferences(kitchen: $kitchen)
+                        Text("Appliances").font(FridgeType.label)
+                        KitchenAppliances(kitchen: $kitchen)
+                        Text("You can change these anytime in Profile > My kitchen.")
+                            .font(FridgeType.detail)
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .padding(.top, 14)
+                } label: {
+                    Label("Personalize my kitchen", fridgeIcon: .kitBookOpen)
+                        .font(FridgeType.label)
+                        .frame(minHeight: 44)
+                }
+                .tint(Palette.violetFill)
             }
-            .padding()
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .padding(22)
+            .foregroundStyle(Palette.ink)
+            .softSurface(fill: Palette.butter)
         }
     }
 }

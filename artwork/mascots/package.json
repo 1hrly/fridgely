@@ -1,0 +1,12 @@
+{
+  "name": "fridgely-mascots",
+  "private": true,
+  "scripts": {
+    "generate": "node sprig.cjs",
+    "test": "node sprig.cjs --check && node check.cjs"
+  },
+  "dependencies": {
+    "canvaskit-wasm": "0.42.0",
+    "svgpath": "2.6.0"
+  }
+}

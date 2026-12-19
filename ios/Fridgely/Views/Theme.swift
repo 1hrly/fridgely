@@ -1,10 +1,45 @@
 import SwiftUI
 
-enum Freshness: String, CaseIterable, Identifiable {
-    case fresh, soon, expired
+extension Color {
+    nonisolated init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
 
-    var id: Self { self }
+enum FridgeType {
+    static let hero = medium(44, relativeTo: .largeTitle)
+    static let title = medium(KitToken.headingXL, relativeTo: .title)
+    static let heading = medium(KitToken.headingMD, relativeTo: .title2)
+    static let label = medium(KitToken.textMD, relativeTo: .body)
+    static let body = Font.custom("PlusJakartaSans-Regular", size: KitToken.textMD, relativeTo: .body)
+    static let detail = Font.custom("PlusJakartaSans-Regular", size: KitToken.textSM, relativeTo: .subheadline)
+    static let caption = Font.custom("PlusJakartaSans-Regular", size: 13, relativeTo: .footnote)
 
+    static func medium(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom("PlusJakartaSans-Medium", size: size, relativeTo: style)
+    }
+}
+
+enum Palette {
+    static let ink = KitToken.gray1000
+    static let muted = KitToken.gray500
+    static let canvas = KitToken.gray50
+    static let surface = KitToken.gray0
+
+    static let cherry = KitToken.red600
+    static let blue = KitToken.blue600
+    static let amber = KitToken.orange700
+    static let blush = KitToken.red50
+    static let sky = KitToken.blue50
+    static let butter = KitToken.yellow75
+    static let lilac = KitToken.purple50
+
+    static let violetFill = KitToken.purple600
+    static let actionInk = KitToken.gray900
+    static let action = KitToken.yellow300
+}
+
+@MainActor extension Freshness {
     var label: String {
         switch self {
         case .fresh: "Fresh"
@@ -15,50 +50,53 @@ enum Freshness: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .fresh: .accentColor
-        case .soon: .orange
-        case .expired: .red
+        case .fresh: KitToken.green700
+        case .soon: Palette.amber
+        case .expired: Palette.cherry
         }
     }
-}
 
-extension Freshness {
-    var onColor: Color {
+    var marker: Color {
         switch self {
-        case .fresh: Color(hex: 0x7DF0B5)
-        case .soon: Color(hex: 0xFFD166)
-        case .expired: Color(hex: 0xFF9C9C)
+        case .fresh: Color(hex: 0x22AC64)
+        case .soon: KitToken.yellow400
+        case .expired: Color(hex: 0xF13F54)
+        }
+    }
+
+    var icon: ImageResource {
+        switch self {
+        case .fresh: .iconFresh
+        case .soon: .iconSoon
+        case .expired: .iconExpired
         }
     }
 }
 
-struct CardColor {
-    let top: Color
-    let base: Color
-    let bottom: Color
-    let core: Color
+struct FittingRow<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder let content: () -> Content
 
-    static let green = CardColor(top: Color(hex: 0xA6E8C8), base: Color(hex: 0x36956F), bottom: Color(hex: 0x58B58C), core: Color(hex: 0x061D15))
-    static let blue = CardColor(top: Color(hex: 0xB9A6FF), base: Color(hex: 0x2E43FF), bottom: Color(hex: 0x6D7DFF), core: Color(hex: 0x05082A))
-    static let copper = CardColor(top: Color(hex: 0xF6BF96), base: Color(hex: 0xC2683A), bottom: Color(hex: 0xDC8A5C), core: Color(hex: 0x1D0B05))
-    static let lime = CardColor(top: Color(hex: 0xF4FFB8), base: Color(hex: 0xA3C400), bottom: Color(hex: 0xC9E03A), core: Color(hex: 0x121700))
-    static let pink = CardColor(top: Color(hex: 0xFFB3D6), base: Color(hex: 0xFF2A85), bottom: Color(hex: 0xFF6AA8), core: Color(hex: 0x3A031C))
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing, content: content)
+            VStack(spacing: spacing, content: content)
+        }
+    }
 }
 
 extension FridgeItem {
-    var freshness: Freshness {
-        guard let expiresAt else { return .fresh }
-        if expiresAt < .now { return .expired }
-        return expiresAt <= Date.now.addingTimeInterval(2 * 86400) ? .soon : .fresh
-    }
-
     var expiryLabel: String {
-        guard let expiresAt else { return "No expiry date" }
+        guard let expiresAt = effectiveExpiry else { return "No expiry date" }
+        if self.expiresAt == nil {
+            let label = freshness == .expired ? "Past estimate" : "Estimated"
+            return "\(label): \(expiresAt.formatted(date: .abbreviated, time: .shortened))"
+        }
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: expiresAt)).day ?? 0
         switch days {
         case ..<(-1): return "Expired \(-days) days ago"
         case -1: return "Expired yesterday"
-        case 0: return expiresAt < .now ? "Expired today" : "Expires today"
+        case 0: return "Expires today"
         case 1: return "Expires tomorrow"
         default: return "Expires in \(days) days"
         }
@@ -66,71 +104,109 @@ extension FridgeItem {
 }
 
 extension View {
-    func card(_ color: CardColor) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .foregroundStyle(.white)
-            .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: color.top.opacity(0.9), location: 0),
-                        .init(color: color.base, location: 0.36),
-                        .init(color: color.base, location: 0.74),
-                        .init(color: color.bottom, location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .overlay {
-                    GeometryReader { proxy in
-                        RoundedRectangle(cornerRadius: 90, style: .continuous)
-                            .fill(color.core.opacity(0.28))
-                            .frame(width: proxy.size.width * 0.7, height: proxy.size.height * 0.6)
-                            .position(x: proxy.size.width / 2, y: proxy.size.height * 0.6)
-                            .blur(radius: min(60, proxy.size.height * 0.25))
-                    }
+    func fridgeActionBar<Actions: View>(@ViewBuilder _ actions: () -> Actions) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8, content: actions)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.regularMaterial)
+        }
+    }
+
+    func fridgeHeading(_ font: Font = FridgeType.title, color: Color = Palette.ink) -> some View {
+        self.font(font)
+            .tracking(-0.5)
+            .foregroundStyle(color)
+    }
+
+    func fridgeBackground(hour: Int, framing: DaylightScene.Framing = .header) -> some View {
+        font(FridgeType.body)
+            .toggleStyle(KitSwitchStyle())
+            .scrollContentBackground(.hidden)
+            .background { DaylightScene(hour: hour, framing: framing) }
+    }
+
+    func fridgeNavigationTitle(_ title: Text) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    title.fridgeHeading(FridgeType.medium(18, relativeTo: .headline))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .accessibilityAddTraits(.isHeader)
                 }
-            }
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.06)], startPoint: .top, endPoint: .center),
-                    lineWidth: 1
-                )
             }
     }
 
+    func softSurface(fill: Color = Palette.surface) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: KitToken.radius2XL, style: .continuous)
+                .fill(fill)
+                .shadow(color: .black.opacity(0.05), radius: 3, y: 1)
+        }
+    }
+
+    func card(fill: Color = Palette.surface) -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .foregroundStyle(Palette.ink)
+            .softSurface(fill: fill)
+    }
+
     func cardCaption() -> some View {
-        font(.caption.weight(.semibold))
-            .textCase(.uppercase)
-            .foregroundStyle(.white.opacity(0.75))
+        font(FridgeType.label)
+            .foregroundStyle(Palette.ink)
     }
 }
 
 struct ItemRow: View {
     let item: FridgeItem
-    var isOnColor = false
+    var compactIcon = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(isOnColor ? item.freshness.onColor : item.freshness.color)
-                .frame(width: 10, height: 10)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(isOnColor ? Color.white : Color.primary)
-                Text(item.expiryLabel)
-                    .font(.caption)
-                    .foregroundStyle(isOnColor ? Color.white.opacity(0.85) : item.freshness == .fresh ? Color.secondary : item.freshness.color)
+        HStack(spacing: 10) {
+            FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: compactIcon ? 32 : 44)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    details
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) { amount }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    details
+                    amount
+                }
             }
-            Spacer()
-            if let category = item.category {
-                Text(category)
-                    .font(.caption)
-                    .foregroundStyle(isOnColor ? Color.white.opacity(0.8) : Color.secondary)
-            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.name).font(FridgeType.label).foregroundStyle(Palette.ink)
+            Text(item.expiryLabel)
+                .font(FridgeType.caption)
+                .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
+            if item.frozenAt != nil { Text("Freezer").kitBadge(.info) }
+            if item.batch.zone == .pantry { Text("Pantry").kitBadge(.info) }
+            if item.reserved { Label("Saved for tonight", fridgeIcon: .kitLock, size: 16).font(FridgeType.caption) }
+            if let person = item.claimedBy { Label("Claimed by \(person)", fridgeIcon: .kitLock, size: 16).font(FridgeType.caption) }
+        }
+    }
+
+    @ViewBuilder private var amount: some View {
+        if item.quantity != nil && (item.quantity != 1 || item.unit != nil) {
+            Text(item.food.amount)
+                .font(FridgeType.detail.monospacedDigit())
+                .foregroundStyle(Palette.ink)
+                .contentTransition(.numericText())
+        }
+        if let category = item.category {
+            Text(category).font(FridgeType.caption).foregroundStyle(Palette.muted)
         }
     }
 }

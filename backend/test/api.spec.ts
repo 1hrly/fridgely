@@ -32,7 +32,7 @@ describe("api", () => {
   });
 
   it("returns 501 for unimplemented routes", async () => {
-    const res = await exports.default.fetch("http://api/v1/scans", { method: "POST", headers: await authHeader("u1") });
+    const res = await exports.default.fetch("http://api/v1/items", { method: "POST", headers: await authHeader("u1") });
     expect(res.status).toBe(501);
   });
 });

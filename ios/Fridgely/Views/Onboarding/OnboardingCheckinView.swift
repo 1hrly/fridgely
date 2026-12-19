@@ -1,20 +1,78 @@
 import SwiftUI
 
-struct OnboardingCheckinView: View {
+struct CheckinTimePicker<Settings: View>: View {
     @Binding var checkinHour: Int
+    let title: LocalizedStringKey
+    var isOnboarding = false
+    @ViewBuilder let settings: () -> Settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OnboardingPage(
-            symbol: "clock.fill",
-            title: "Pick your check-in time",
-            message: "Once a day, we'll ask about anything that's about to expire."
-        ) {
-            Picker("Check-in time", selection: $checkinHour) {
-                ForEach(0..<24, id: \.self) { Text(UserProfile.label(forHour: $0)).tag($0) }
+        GeometryReader { proxy in
+            let scene = Daylight(hour: checkinHour)
+            let size = max(0, min(proxy.size.width * 0.64, proxy.size.height * 0.32))
+            ScrollView {
+                VStack(spacing: 0) {
+                    GroceryArt(mascot: isOnboarding ? scene.onboardingMascot : scene.checkinMascot)
+                        .frame(width: size, height: size)
+                        .offset(x: (0.5 - scene.sunPosition) * size * 0.27)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
+                    VStack(spacing: 10) {
+                        Text(title)
+                            .fridgeHeading(color: .accentColor)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("When do you usually look in the fridge to plan your next meal?")
+                            .font(FridgeType.body)
+                            .foregroundStyle(Palette.muted)
+                            .lineSpacing(4)
+                            .frame(maxWidth: 330)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+                    Spacer(minLength: 8)
+                    Picker("Check-in time", selection: $checkinHour) {
+                        ForEach(0..<24, id: \.self) { hour in
+                            Text(UserProfile.label(forHour: hour)).font(FridgeType.heading).tag(hour)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(height: min(182, max(134, proxy.size.height * 0.26)))
+                    .clipped()
+                    Spacer(minLength: 12)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 2) { presets }
+                        VStack(spacing: 2) { presets }
+                    }
+                    .kitSegmentedControl()
+                    settings()
+                }
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-            .pickerStyle(.wheel)
-            .frame(height: 130)
+            .scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    @ViewBuilder private var presets: some View {
+        preset("Morning", hour: 8)
+        preset("Noon", hour: 12)
+        preset("Evening", hour: 18)
+    }
+
+    private func preset(_ label: String, hour: Int) -> some View {
+        let selected = checkinHour == hour
+        return Button {
+            Haptics.tap()
+            withAnimation(reduceMotion ? nil : .snappy) { checkinHour = hour }
+        } label: {
+            Text(label).kitSegment(selected: selected)
+        }
+        .buttonStyle(SetupPressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(UserProfile.label(forHour: hour))
     }
 }
 

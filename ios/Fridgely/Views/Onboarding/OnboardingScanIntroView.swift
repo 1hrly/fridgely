@@ -3,10 +3,16 @@ import SwiftUI
 struct OnboardingScanIntroView: View {
     var body: some View {
         OnboardingPage(
-            symbol: "camera.viewfinder",
             title: "Snap your fridge",
-            message: "Take one photo and Fridgely lists what's inside. No typing, no barcodes."
-        )
+            message: "Take one photo, review what Fridgely spots, and choose what to keep."
+        ) {
+            GroceryArt(mascot: .fridgeCamera)
+        } accessory: {
+            Label("You can also add items by hand.", fridgeIcon: .kitEdit)
+                .font(FridgeType.detail)
+                .foregroundStyle(Palette.muted)
+                .padding(.vertical, 12)
+        }
     }
 }
 

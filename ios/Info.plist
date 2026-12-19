@@ -4,6 +4,23 @@
 <dict>
 	<key>APIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Photograph fridge shelves to identify groceries and read expiry labels, or a meal to estimate nutrition. Store check reads product labels on this iPhone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Listen for hands-free step and timer commands while Cook mode is open.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Recognize English cooking commands on this iPhone. Audio is not sent to Fridgely.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>With your permission, Fridgely reads today's workouts to put protein-rich recipes first. Workout data stays on your iPhone.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>PlusJakartaSans-Regular.ttf</string>
+		<string>PlusJakartaSans-Medium.ttf</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

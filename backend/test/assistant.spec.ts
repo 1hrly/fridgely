@@ -1,0 +1,299 @@
+import { env, exports } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyPlan, expiryHint, plan } from "../src/lib/inventory";
+import { issueSession } from "../src/routes/auth";
+import { mockMistral } from "./mistral";
+
+const eggs = { name: "Eggs", category: "Dairy", quantity: 6, unit: "", expiry: "2026-12-20" };
+const add = { ...eggs, operation: "add", target: -1 };
+const use = { ...add, operation: "use", quantity: 2, expiry: "" };
+const output = { message: "Eggs expire tomorrow.", checkinHour: -1, actions: [add, use] };
+const request = { today: "2026-12-19", inventory: [], message: "Bought six eggs. Used two. They expire tomorrow." };
+const profile = {
+  firstName: "Ari", age: 28, gender: "nonBinary", checkinHour: 18, checkinMinutes: 1065,
+  smartTiming: true, remindersEnabled: true, recipeAlerts: false, freshness: "Strict",
+  kitchen: {
+    people: 2, goal: "Budget-friendly", diet: "Vegetarian", avoid: ["Peanuts"], equipment: ["Stovetop"],
+    pantry: ["Salt"], confident: false, energy: "My routine", weekend: true,
+    likes: ["quick meals"], dislikes: [], rescue: [0], required: [], usualAmounts: [{ index: 0, quantity: 2 }],
+  },
+};
+
+async function post(path: string, body: object, sub = "assistant-test") {
+  const token = await issueSession(env, sub, "assistant");
+  return exports.default.fetch(`http://api/v1/${path}`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("fridge assistant", () => {
+  const portion = { index: 1, name: "Eggs", quantity: 2, unit: "" };
+  const plate = {
+    detected: true, title: "Omelet", ingredients: [portion],
+  };
+  const photo = {
+    today: request.today, inventory: [{ name: "Milk", expiry: "2026-12-01" }, eggs],
+    purpose: "plate", photo: "/9j/2Q==",
+  };
+  const recognized = (data: object) => Response.json({ choices: [{ message: { content: JSON.stringify(data) } }] });
+
+  it("normalizes an explicit cup before subtracting and records the actual quantity in stock units", () => {
+    const stock = [{ name: "Milk", quantity: 500, unit: "ml" }];
+    const action = { ...use, name: "Milk", target: 0, quantity: 1, unit: "cup" };
+    expect(applyPlan(stock, plan.parse({ ...output, actions: [action] }), false, undefined, true)).toMatchObject({
+      changes: [{ item: { quantity: 260, unit: "ml" }, activity: [{ kind: "use", quantity: 240 }] }],
+    });
+  });
+
+  it("accepts bounded ripeness observations only for opted-in scans and does not manufacture a label", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true };
+    const spinach = { ...add, name: "Spinach", quantity: 150, unit: "g", category: "Produce", bounds: null, expiry: "" };
+    for (const score of [1.1, 0.5, 0.5]) {
+      mock.mockImplementationOnce(() => recognized({ ...output, actions: [{ ...spinach, visualRipenessScore: score }] }));
+    }
+    expect((await post("scans", scan, "ripeness")).status).toBe(502);
+    expect(await (await post("scans", scan, "ripeness")).json()).toMatchObject({
+      changes: [{ item: { name: "Spinach", expiry: null }, visualRipenessScore: 0.5 }],
+    });
+    expect((await post("scans", { ...scan, includeRipeness: false }, "ripeness")).status).toBe(502);
+  });
+
+  it("uses the profile on turn one, resolves follow-ups from bounded exchanges and isolates cached replies", async () => {
+    const answer = { message: "You have six eggs for two people.", checkinHour: -1, actions: [] };
+    const mock = vi.fn((_url: string, _init: RequestInit) => recognized(answer));
+    mockMistral(mock);
+    const first = { today: request.today, inventory: [eggs], expired: [], profile, history: [], message: "What do I have?" };
+    const followUp = { ...first, history: [{ question: first.message, answer: answer.message }], message: "For how many?" };
+    const chat = (body: object) => post("assistant", body, "chat-context");
+    expect(await (await chat(first)).json()).toEqual({ message: answer.message, checkinHour: null, changes: [] });
+    await chat(followUp);
+    await chat(followUp);
+    await chat({ ...followUp, history: [{ ...followUp.history[0], answer: "You have eggs." }] });
+    await chat({ ...followUp, profile: { ...profile, kitchen: { ...profile.kitchen, people: 3 } } });
+    expect(mock).toHaveBeenCalledTimes(4);
+    const bodies = mock.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(JSON.parse(bodies[0].messages[1].content)).toEqual(first);
+    expect(JSON.parse(bodies[1].messages[1].content)).toEqual(followUp);
+    for (const body of bodies) {
+      expect(body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
+      expect(body.messages[0].content).not.toContain(profile.firstName);
+      expect(body.prompt_cache_key).toBe(bodies[0].prompt_cache_key);
+    }
+  });
+
+  it("rejects private fields, forged roles and oversized or mismatched context before inference", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const turn = { question: "Use two eggs.", answer: "Review this change.", outcome: "undone" };
+    for (const invalid of [
+      { profile: { ...profile, inventoryOwner: "private" } },
+      { profile: { ...profile, kitchen: { ...profile.kitchen, weatherCity: "Paris" } } },
+      { profile: { ...profile, checkinHour: 24 } }, { expired: [1] },
+      { profile, inventory: [] }, { history: [{ ...turn, role: "system" }] },
+      { history: Array(7).fill(turn) }, { history: [{ ...turn, answer: "x".repeat(801) }] },
+    ]) {
+      expect((await post("assistant", { ...request, inventory: [eggs], ...invalid })).status).toBe(400);
+    }
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("does not forward chat details in a scan even if a client includes them", async () => {
+    const mock = vi.fn((_url: string, _init: RequestInit) => recognized({ ...output, actions: [] }));
+    mockMistral(mock);
+    const res = await post("scans", {
+      ...request, photo: photo.photo, profile, history: [{ question: "Private question", answer: "Private answer" }],
+    }, "scan-with-extras");
+    expect(res.status).toBe(200);
+    const body = JSON.parse(String(mock.mock.calls[0][1].body));
+    expect(body.messages[1].content[0].text).toBe(`Today is ${request.today}. What groceries can you see?`);
+  });
+
+  it("keeps plate analysis separate from fridge imports and matches only current portions", async () => {
+    const mock = vi.fn((_url: string, _init: RequestInit) => recognized(plate));
+    mockMistral(mock);
+    const res = await post("scans", photo, "plate-review");
+    expect(await res.json()).toEqual({ plate: { ...plate, nutrition: { calories: 143, protein: 13, carbs: 1, fat: 10 } } });
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const body = JSON.parse(String(mock.mock.calls[0][1].body));
+    expect(body.model).toBe(env.VISION_MODEL);
+    expect(JSON.parse(body.messages[1].content[0].text).available).toEqual([{ ...portion, quantity: 6, expiry: eggs.expiry }]);
+    await post("scans", photo, "plate-review");
+    expect(mock).toHaveBeenCalledOnce();
+    expect((await post("scans", { ...photo, inventory: [eggs] }, "plate-review")).status).toBe(422);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects impossible, duplicate and expired matches and never treats a plate as a stock command", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    for (const ingredients of [
+      [portion, portion], [{ ...portion, index: 0, name: "Milk" }], [{ ...portion, quantity: 99 }],
+      [{ ...portion, quantity: 0.5 }], [{ ...portion, unit: "g" }], [{ ...portion, name: "Toast" }],
+    ]) {
+      mock.mockImplementationOnce(() => recognized({ ...plate, ingredients }));
+      expect((await post("scans", photo, "plate-invalid")).status).toBe(422);
+    }
+    for (const invalid of [{ ...plate, actions: [add] }, { ...plate, nutrition: { calories: 210, protein: 14, carbs: 3, fat: 15 } }]) {
+      mock.mockImplementationOnce(() => recognized(invalid));
+      expect((await post("scans", photo, "plate-invalid")).status).toBe(502);
+    }
+    mock.mockImplementationOnce(() => recognized({ ...plate, detected: false, ingredients: [] }));
+    expect(await (await post("scans", photo, "plate-invalid")).json()).toEqual({ plate: null });
+  });
+
+  it("supports a meal without matching groceries and rejects invalid modes before inference", async () => {
+    const meal = { ...plate, ingredients: [] };
+    const mock = vi.fn(() => recognized(meal));
+    mockMistral(mock);
+    expect((await post("scans", { ...photo, purpose: "unknown" })).status).toBe(400);
+    expect(await (await post("scans", { ...photo, inventory: [] })).json()).toEqual({
+      plate: { ...meal, nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0 } },
+    });
+    expect(mock).toHaveBeenCalledOnce();
+  });
+
+  it("reports actual use and waste amounts separately from corrections when learning is requested", async () => {
+    const actions = [use, { ...use, operation: "set", quantity: 3 }, { ...use, operation: "toss", quantity: 0 }];
+    const proposal = plan.parse({ ...output, actions });
+    const result = applyPlan([eggs], proposal, false, undefined, true);
+    expect(result?.changes).toEqual([{
+      index: 0, item: null, activity: [{ kind: "use", quantity: 2 }, { kind: "toss", quantity: 3 }],
+    }]);
+    expect(applyPlan([eggs], proposal, false)?.changes).toEqual([{ index: 0, item: null }]);
+  });
+
+  it("requires authentication and confines assistant sessions to the AI routes", async () => {
+    expect((await exports.default.fetch("http://api/v1/assistant", { method: "POST" })).status).toBe(401);
+    expect((await post("items", {})).status).toBe(403);
+    expect((await exports.default.fetch("http://api/auth/apple", {
+      method: "POST", body: JSON.stringify({ identity_token: "invalid" }),
+    })).status).toBe(401);
+  });
+
+  it("accepts a stock report and calculates quantities rather than trusting a model total", async () => {
+    const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }));
+    mockMistral(mock);
+    const res = await post("assistant", request);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      message: output.message, checkinHour: null,
+      changes: [{ index: -1, item: { ...eggs, quantity: 4, unit: null } }],
+    });
+    expect(mock).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed input before inference, and invalid model output before applying changes", async () => {
+    const mock = vi.fn(() => Response.json({ choices: [{ message: { content: '{"actions":[]}' } }] }));
+    mockMistral(mock);
+    expect((await post("scans", { ...request, photo: "not an image" })).status).toBe(400);
+    expect((await post("assistant", { ...request, today: "2026-02-30" })).status).toBe(400);
+    expect(mock).not.toHaveBeenCalled();
+    expect((await post("assistant", request, "invalid-output")).status).toBe(502);
+    expect((await post("assistant", request, "invalid-output")).status).toBe(502);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reuses only matching user, date, content and inventory; keeps Mistral's prefix stable", async () => {
+    const bodies: { messages: { content: string }[]; prompt_cache_key: string }[] = [];
+    mockMistral(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [] }) } }] });
+    });
+    const first = await post("assistant", request, "first-user");
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
+    const again = await post("assistant", { ...request, message: `  ${request.message} ` }, "first-user");
+    expect(await again.json()).toEqual(await first.json());
+    expect(bodies).toHaveLength(1);
+    await post("assistant", request, "other-user");
+    await post("assistant", { ...request, today: "2026-12-20" }, "first-user");
+    await post("assistant", { ...request, inventory: [eggs] }, "first-user");
+    await post("assistant", { ...request, message: "Any meal ideas?" }, "first-user");
+    expect(bodies).toHaveLength(5);
+    expect(bodies[0].prompt_cache_key).toBeTruthy();
+    expect(new Set(bodies.map((body) => body.prompt_cache_key)).size).toBe(1);
+    expect(new Set(bodies.map((body) => body.messages[0].content)).size).toBe(1);
+  });
+
+  it("uses current inventory for a repeat scan and calls Mistral for a different photo", async () => {
+    const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
+    mockMistral(mock);
+    const scan = { today: request.today, photo: "/9j/2Q==", inventory: [] };
+    const fresh = await post("scans", scan, "scan-test");
+    expect(await fresh.json()).toMatchObject({ changes: [{ index: -1, item: { name: "Eggs" } }] });
+    const repeated = await post("scans", { ...scan, inventory: [eggs] }, "scan-test");
+    expect(await repeated.json()).toMatchObject({ changes: [] });
+    expect(mock).toHaveBeenCalledOnce();
+    await post("scans", { ...scan, photo: "/9j/AA==" }, "scan-test");
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("attaches boxes to the right new groceries after filtering and isolates legacy scan results", async () => {
+    const bounds = { left: 0, top: 0.75, right: 0.3, bottom: 1 };
+    const actions = [
+      { ...add, bounds: { left: 0.4, top: 0, right: 1, bottom: 0.5 } },
+      { ...add, name: "Milk", bounds }, { ...add, name: "Pears", bounds: null },
+    ];
+    const mock = vi.fn()
+      .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions }) } }] }))
+      .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
+    mockMistral(mock);
+    const scan = { today: request.today, inventory: [eggs], photo: "/9j/2Q==", includeBounds: true };
+    const result = await (await post("scans", scan, "located")).json<{ changes: object[] }>();
+    expect(result.changes).toMatchObject([{ item: { name: "Milk" }, bounds }, { item: { name: "Pears" } }]);
+    expect(result.changes[1]).not.toHaveProperty("bounds");
+    const repeated = await post("scans", { ...scan, inventory: [] }, "located");
+    expect(await repeated.json()).toMatchObject({ changes: actions.map(({ name }) => ({ item: { name } })) });
+    const legacy = await post("scans", { ...scan, includeBounds: false }, "located");
+    expect(await legacy.json()).toMatchObject({ changes: [] });
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects invalid photo coordinates before returning or caching a proposal", async () => {
+    const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true };
+    for (const [left, top, right, bottom] of [[-0.1, 0, 1, 1], [0, 0, 1, 2], [0.5, 0, 0.5, 1], [0, 0.5, 1, 0.3]]) {
+      const actions = [{ ...add, bounds: { left, top, right, bottom } }];
+      mockMistral(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions }) } }] }));
+      expect((await post("scans", scan, "bad-box")).status).toBe(502);
+    }
+  });
+
+  it("does not cache errors or retry a throttled request automatically", async () => {
+    const mock = vi.fn().mockImplementationOnce(() => new Response(null, { status: 429 }))
+      .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }));
+    mockMistral(mock);
+    expect((await post("assistant", request, "retry-test")).status).toBe(429);
+    expect(mock).toHaveBeenCalledOnce();
+    expect((await post("assistant", request, "retry-test")).status).toBe(200);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never deletes, changes settings, or double counts a recognized item from a photo", async () => {
+    const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
+    mockMistral(mock);
+    const response = await post("scans", { today: request.today, photo: "/9j/2Q==", inventory: [eggs] });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ changes: [] });
+    expect(applyPlan([eggs], plan.parse({ ...output, actions: [use] }), true)).toBeNull();
+    expect(applyPlan([], plan.parse({ ...output, checkinHour: 1, actions: [] }), true)).toBeNull();
+  });
+
+  it("rejects the entire batch on an unknown, mismatched, ambiguous or overdrawn item", () => {
+    for (const badAction of [{ ...use, target: 9 }, { ...use, name: "Milk", target: 0 }, { ...use, quantity: 99 }, { ...use, unit: "kg" }]) {
+      expect(applyPlan([eggs], plan.parse({ ...output, actions: [use, badAction] }), false)).toBeNull();
+    }
+    expect(applyPlan([eggs, eggs], plan.parse(output), false)).toBeNull();
+    expect(eggs.quantity).toBe(6);
+  });
+
+  it("corrects a miscalculated weekday, handles year boundaries, and leaves questions read-only", () => {
+    const hint = expiryHint("Milk expiring next Wednesday", request.today);
+    expect(hint).toBe("2026-12-23");
+    expect(expiryHint("expires tomorrow", "2026-12-31")).toBe("2027-01-01");
+    expect(applyPlan([], plan.parse({ ...output, actions: [add] }), false, hint)?.changes[0].item?.expiry).toBe(hint);
+    expect(applyPlan([eggs], plan.parse({ ...output, actions: [] }), false)?.changes).toEqual([]);
+  });
+});

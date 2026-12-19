@@ -5,7 +5,7 @@ export const items = new Hono<AppEnv>();
 
 items.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
-    "SELECT id, name, category, quantity, unit, expires_at, status, created_at, updated_at FROM fridge_items WHERE user_id = ? AND status = 'active' ORDER BY expires_at IS NULL, expires_at",
+    "SELECT * FROM inventory_batches WHERE user_id = ? AND status = 'active' ORDER BY expires_at IS NULL, expires_at, id",
   )
     .bind(c.get("userId"))
     .all();

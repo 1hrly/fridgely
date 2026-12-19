@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="200" viewBox="0 0 180 200">
+  <defs>
+    <linearGradient id="fruit" x2="0.4" y2="1">
+      <stop stop-color="#ff9993"/><stop offset="0.65" stop-color="#ff645b"/><stop offset="1" stop-color="#ff413d"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#143d31" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M89 48C33 29 4 60 13 109C20 146 67 191 91 191C117 191 162 146 168 109C177 59 143 29 89 48Z" fill="url(#fruit)"/>
+    <path d="M29 128Q95 221 158 118Q148 151 113 176Q91 192 71 178Q39 155 29 128Z" fill="#e63943" stroke="none"/>
+    <path d="M30 90Q31 71 48 64" fill="none" stroke="#ffcfb5" stroke-width="8"/>
+    <path d="M87 44Q69 21 85 9Q92 5 96 15L97 40Q122 15 151 28Q143 44 119 48Q134 54 138 75Q110 72 96 59Q92 77 77 85Q67 73 74 55Q51 60 36 34Q62 25 87 44Z" fill="#7ed349"/>
+    <path d="M59 99V109M122 99V109M79 111Q90 126 101 111" fill="none" stroke-width="7"/>
+    <path d="M38 120H46M134 120H142" stroke="#ffb493" stroke-width="8"/>
+    <path d="M49 140L53 145M77 136L78 142M107 136L106 142M134 140L130 145M69 157L72 162M93 157V163M115 157L112 162M42 83L44 86M148 84L146 88" stroke="#ffef9c" stroke-width="4"/>
+  </g>
+</svg>

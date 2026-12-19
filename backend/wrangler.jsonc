@@ -14,6 +14,9 @@
   "triggers": {
     "crons": ["0 * * * *"]
   },
+  "ratelimits": [
+    { "name": "INBOX_LIMIT", "namespace_id": "46021", "simple": { "limit": 10, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -29,13 +32,12 @@
     }
   ],
   "vars": {
-    "LLM_BASE_URL": "https://openrouter.ai/api/v1",
-    "VISION_MODEL": "",
-    "TEXT_MODEL": "",
+    "VISION_MODEL": "mistral-small-latest",
+    "TEXT_MODEL": "mistral-small-latest",
     "APNS_TOPIC": "com.fridgely.app",
     "EXPIRY_WINDOW_DAYS": "2"
   },
   "secrets": {
-    "required": ["JWT_SECRET"]
+    "required": ["JWT_SECRET", "MISTRAL_API_KEY"]
   }
 }

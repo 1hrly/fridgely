@@ -2,33 +2,47 @@ import SwiftUI
 
 struct OnboardingGenderView: View {
     @Binding var gender: Gender?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         OnboardingPage(
-            symbol: "figure.stand",
             title: "What's your gender?",
-            message: "This helps us personalise your profile."
+            message: "This is just for your profile. It's fine to keep it private.",
+            artHeight: 160
         ) {
+            GroceryArt(
+                mascot: gender?.onboardingMascot ?? .fridgeHug,
+                enteringFrom: gender == .female || gender == .nonBinary ? .leading : .trailing
+            )
+        } accessory: {
             VStack(spacing: 10) {
                 ForEach(Gender.allCases) { option in
+                    let selected = gender == option
                     Button {
-                        gender = option
+                        withAnimation(reduceMotion ? nil : .snappy) { gender = option }
                     } label: {
                         HStack {
                             Text(option.label)
+                                .font(selected ? FridgeType.label : FridgeType.body)
+                                .multilineTextAlignment(.leading)
                             Spacer()
-                            Image(systemName: gender == option ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(gender == option ? Color.accentColor : Color.secondary)
+                            Circle()
+                                .strokeBorder(selected ? Palette.violetFill : KitToken.gray500, lineWidth: selected ? 5 : 1)
+                                .frame(width: 18, height: 18)
+                                .accessibilityHidden(true)
                         }
-                        .padding()
-                        .background(
-                            gender == option ? Color.accentColor.opacity(0.15) : Color(.secondarySystemBackground),
-                            in: RoundedRectangle(cornerRadius: 14)
-                        )
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 56)
+                        .foregroundStyle(Palette.ink)
+                        .softSurface(fill: selected ? Palette.lilac : Palette.surface)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SetupPressStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            .onChange(of: gender) { Haptics.confirm() }
         }
     }
 }
