@@ -10,20 +10,20 @@ const greenLeaf=(x,y,r=0,scale=100)=>at("Sprout",x,y,r,scale,
     rot("Large leaf",0,0,nod(0,10,47),p("M-3 2C-3 -51 36 -74 84 -66C76 -16 47 1 -3 2Z",leaf),
         p("M-2 2C9 -12 33 -31 55 -42Q32 -17 24 -2Z",green)));
 const blink=t=>k([[0,[100,100]],[t,[100,100]],[t+4,[99,7]],[t+8,[100,100]],[168,[100,100]]]);
-function eye(x,y,dx,dy,t,action=0,lashes=false){
+function eye(x,y,dx,dy,t,action=0,lashes=false,gaze){
     return pop("Blink",x,y,blink(t),
         lashes?l(`M${x-12} ${y-10}q-13 -6 -16 -18`,ink,6):null,
         e(x,y,22,29,cream),
-        g("Glance",{pos:move(0,0,action,action?-3:0,41)},e(x+dx,y+dy,11.4,17,ink)));
+        g("Glance",{pos:gaze ?? move(0,0,action,action?-3:0,41)},e(x+dx,y+dy,11.4,17,ink)));
 }
-function face({mood="smile",look=4,up=0,peek=0,lashes=false,t=92,x=0,y=0}={}){
+function face({mood="smile",look=4,up=0,peek=0,lashes=false,gaze,t=92,x=0,y=0}={}){
     const closed=mood==="sleep";
     const happy=mood==="joy"||mood==="laugh";
     const happyEye=(x)=>l(`M${x-14} ${145+(closed?-5:1)}q13 ${closed?20:-23} 28 0`,ink,8);
     return g("Expression",{pos:[x,y]},
         e(136,168,14,8,"#FF9068"),e(239,168,14,8,"#FF9068"),
-        (happy||closed)?happyEye(161):eye(161,141,look,up,t,peek,lashes),
-        (happy||closed||mood==="wink")?happyEye(215):eye(215,141,look,up,t,peek),
+        (happy||closed)?happyEye(161):eye(161,141,look,up,t,peek,lashes,gaze),
+        (happy||closed||mood==="wink")?happyEye(215):eye(215,141,look,up,t,peek,false,gaze),
         ["laugh","grin"].includes(mood)?
         rot("Smile",188,173,-5,p("M170 169Q186 173 207 169C207 202 172 199 170 169Z",ink),p("M178 186Q189 178 201 185Q190 197 178 186Z",red)):
         mood==="oh"?e(187,178,8,10,ink):
@@ -41,7 +41,7 @@ const shell = [
 ];
 function torso(options={}) {
     const {r=0,dx=0,dy=0,back=[],front=[],head=[],leaves=greenLeaf(189,85),buttons=[],mask=[]}=options;
-    return at("Cabinet",dx,dy,0,100,g("Lean",tilt(200,263,r),back,leaves,g("Shell",{},shell),buttons,mask.length?mask:face(options),head,front));
+    return at("Cabinet",dx,dy,0,100,g("Lean",options.lean ?? tilt(200,263,r),back,leaves,g("Shell",{},shell),buttons,mask.length?mask:face(options),head,front));
 }
 const sneaker=[
     p("M-16 -8Q-18 -17 -8 -17H9Q17 -17 18 -10L24 -4C45 -3 52 5 52 14H-19Q-22 7 -16 -8Z",leaf),
@@ -393,9 +393,9 @@ function falling(name,index,x,angle,...art) {
     return g(name,{
         pos:k([[0,[200,-830]],[t-32,[200,-830],[.35,0,.7,.5]],
                [t-20,[200,-555],[.35,.22,.75,.57]],
-               [t,[x,y+10]],[t+6,[x,y-5]],[t+13,[x,y]],[168,[x,y]]]),
+               [t,[x,y+10]],[t+6,[x,y-5]],[t+13,[x,y]],[137+index*2,[x,y]],[162+index,[x,277]],[168,[x,277]]]),
         r:k([[0,angle-95],[t-32,angle-95],[t,angle+9],[t+9,angle],[168,angle]]),
-        scale:k([[0,[0,0]],[t-32,[0,0]],[t-27,[128,128]],[t-7,[118,118]],[t,[85,85]],[t+7,[96,96]],[168,[96,96]]])
+        scale:k([[0,[0,0]],[t-32,[0,0]],[t-27,[128,128]],[t-7,[118,118]],[t,[85,85]],[t+7,[96,96]],[139+index*2,[96,96]],[163+index,[66,66]],[168,[66,66]]])
     },art);
 }
 const groceries=[
@@ -416,8 +416,11 @@ const groceries=[
         p("M-20 -24L-10 -42H10L20 -24Z",blue),b(-12,-46,24,8,3,sky),
         b(-18,-11,36,28,2,blue),p("M0 -8C-23 17 23 17 0 -8Z",cream))
 ];
-const catcher=torso({look:0,up:-9,mood:"grin",t:125,
-    ...carry(g("Shopping",{},groceries,basket),[105,245,44],[293,251,-31],{pos:impact})});
-// Keep the launch axis vertical. Leaning the cabinet also rotates the distant drop origin.
-catcher.kids[0].opts.r=0;
+// Hold the launch axis vertical through the last drop. Ease the hands, body
+// and gaze back to Basket's first pose as the groceries settle behind the lip.
+const settle=(start,end)=>k([[0,end],[11,start],[133,start],[165,end],[168,end]]);
+const catcher=torso({t:145,look:0,gaze:settle([0,-9],[3,8]),
+    lean:{a:[200,263],r:settle(0,5)},
+    ...carry(g("Shopping",{},groceries,basket),[105,245,44],[293,251,-31],
+        {a:[211,277],pos:k(impact.keys.map(([t,[x,y]])=>[t,[211+x,277+y]])),r:settle(0,1)})});
 scene("Catch",at("Dashboard",140,280,0,30,step,catcher));

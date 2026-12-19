@@ -75,6 +75,7 @@ struct DaylightScene: View {
     let hour: Int?
     var framing: Framing = .onboarding
     var mascot: CGRect?
+    var intro = 5
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.scenePhase) private var phase
@@ -108,32 +109,45 @@ struct DaylightScene: View {
                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: horizon + 0.06)
             )
             skyDetails(light)
+                .opacity(intro >= 1 ? 1 : 0)
+                .offset(y: intro >= 1 ? 0 : 32)
             GeometryReader { bounds in
                 SkyMotion(hour: hour, paused: reduceMotion || phase != .active)
                     .frame(height: bounds.size.height * horizon)
             }
-            if let mascot {
-                let side = min(mascot.width, mascot.height)
-                // Match GroceryArt's shadow and the resting wheels of the skater.
-                let ground = mascot.midY + side * 0.425
-                GeometryReader { bounds in
-                    let height = max(1, bounds.size.height)
-                    Hills(horizon: (ground - side * 0.16) / height)
+            Group {
+                if let mascot {
+                    let side = min(mascot.width, mascot.height)
+                    // Match GroceryArt's shadow and the resting wheels of the skater.
+                    let ground = mascot.midY + side * (framing == .welcome ? 0.4475 : 0.425)
+                    GeometryReader { bounds in
+                        let height = max(1, bounds.size.height)
+                        Hills(horizon: (ground - side * 0.16) / height)
+                            .fill(light.ridge)
+                        Group {
+                            if framing == .welcome {
+                                SkateHill(ground: ground, side: side).fill(light.hill)
+                            } else {
+                                Meadow(ground: ground, side: side).fill(light.hill)
+                            }
+                        }
+                        .offset(y: intro >= 2 ? 0 : 48)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.53).delay(0.09), value: intro >= 2)
+                        LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
+                                       startPoint: UnitPoint(x: 0.5, y: ground / height),
+                                       endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                    }
+                    .clipped()
+                } else {
+                    Hills(horizon: horizon)
                         .fill(light.ridge)
-                    Meadow(ground: ground, side: side)
+                    Hills(horizon: horizon + 0.04)
                         .fill(light.hill)
-                    LinearGradient(colors: [.clear, Palette.canvas.opacity(0.96)],
-                                   startPoint: UnitPoint(x: 0.5, y: ground / height),
-                                   endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                        .scaleEffect(x: -1, y: 1)
                 }
-                .clipped()
-            } else {
-                Hills(horizon: horizon)
-                    .fill(light.ridge)
-                Hills(horizon: horizon + 0.04)
-                    .fill(light.hill)
-                    .scaleEffect(x: -1, y: 1)
             }
+            .offset(y: intro >= 2 ? 0 : 80)
+            .opacity(intro >= 2 ? 1 : 0)
             // Quiet the sky behind the navigation bar, and the hills behind the copy.
             LinearGradient(stops: [
                 .init(color: Palette.canvas.opacity(0.62), location: 0),
@@ -159,17 +173,18 @@ struct DaylightScene: View {
             let progress = light.sunPosition
             let level = framing.horizon
             // Keep the welcome sun above the skater rather than behind the board.
-            let sunLevel = framing == .welcome ? 0.2 : level - 0.05
+            let sunLevel = framing == .welcome ? 0.168 : level - 0.05
             let glow = Color(hex: light.night ? 0xFFF2BF : 0xFFDA3E)
             let highlight = light.night ? glow : Color.white
             let size = min(width * 0.21, height * 0.115)
+            let orbit = framing == .welcome ? min(0.70, 0.14 + progress * 0.72) : 0.14 + progress * 0.72
             Image(light.night ? .iconMoon : .iconSun)
                 .resizable()
                 .frame(width: size, height: size)
                 .foregroundStyle(glow)
                 .shadow(color: glow.opacity(0.85), radius: 24)
-                .position(x: width * (0.14 + progress * 0.72),
-                          y: height * (sunLevel - sin(progress * .pi) * 0.12))
+                .position(x: width * orbit,
+                          y: height * (sunLevel - sin(progress * .pi) * (framing == .welcome ? 0.075 : 0.12)))
             Image(light.night ? .iconStars : .iconCloud)
                 .resizable()
                 .frame(width: light.night ? 28 : 56, height: light.night ? 28 : 56)
@@ -182,6 +197,33 @@ struct DaylightScene: View {
                 .foregroundStyle(highlight)
                 .opacity(framing.hasTextOverSky ? 0.2 : 0.75)
                 .position(x: width * 0.88, y: height * level * 0.53)
+        }
+    }
+}
+
+// Flat between the resting wheels, then a quadratic slope on either side.
+struct SkateHill: Shape {
+    let ground: CGFloat
+    let side: CGFloat
+
+    nonisolated static func drop(_ x: CGFloat, side: CGFloat) -> CGFloat {
+        let distance = max(0, abs(x) - side * 0.21)
+        return min(side * 0.22, 0.42 * distance * distance / max(side, 1))
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let half = side * 0.21
+        let edge = ground + Self.drop(rect.midX, side: side)
+        return Path { path in
+            path.move(to: CGPoint(x: 0, y: edge))
+            path.addQuadCurve(to: CGPoint(x: rect.midX - half, y: ground),
+                              control: CGPoint(x: (rect.midX - half) / 2, y: ground))
+            path.addLine(to: CGPoint(x: rect.midX + half, y: ground))
+            path.addQuadCurve(to: CGPoint(x: rect.width, y: edge),
+                              control: CGPoint(x: (rect.width + rect.midX + half) / 2, y: ground))
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
         }
     }
 }

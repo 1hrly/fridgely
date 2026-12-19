@@ -71,10 +71,8 @@ struct ChatTranscript: View {
         let name = profile.name.split(whereSeparator: \.isWhitespace).first
         let kitchen = profile.kitchen
         return VStack(spacing: DS.itemSpacing) {
-            FridgeMark(image: .fridgeAssistant).frame(height: 134)
-            Text(name.map { "Hi, \($0)!" } ?? "Hi there!").fridgeHeading()
-            Text("Ask about dinner, log forgotten groceries or update your kitchen settings.")
-                .lineSpacing(4)
+            DashboardIntro(mascot: .fridgeAssistant, title: name.map { "Hi, \($0)!" } ?? "Hi there!",
+                           detail: "Ask about dinner, log forgotten groceries or update your kitchen settings.")
             FittingRow(spacing: 8) {
                 Text("Cooking for \(kitchen.people)").kitBadge(.discovery)
                 Text(kitchen.diet == .any ? kitchen.goal.rawValue : "\(kitchen.goal.rawValue) / \(kitchen.diet.rawValue)")

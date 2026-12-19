@@ -123,7 +123,7 @@ extension View {
             .foregroundStyle(color)
     }
 
-    func fridgeBackground(hour: Int? = nil, framing: DaylightScene.Framing = .header) -> some View {
+    func fridgeBackground(hour: Int? = nil, framing: DaylightScene.Framing = .header, intro: Int = 5) -> some View {
         font(FridgeType.body)
             .monospacedDigit()
             .environment(\.defaultMinListRowHeight, DS.rowHeight)
@@ -132,7 +132,7 @@ extension View {
             .backgroundPreferenceValue(MascotBounds.self) { anchor in
                 GeometryReader { proxy in
                     DaylightScene(hour: hour, framing: framing,
-                                  mascot: framing.hasTextOverSky ? nil : anchor.map { proxy[$0] })
+                                  mascot: framing.hasTextOverSky ? nil : anchor.map { proxy[$0] }, intro: intro)
                 }
                 .ignoresSafeArea(.container)
                 .allowsHitTesting(false)

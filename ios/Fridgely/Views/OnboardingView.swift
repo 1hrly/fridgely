@@ -27,6 +27,9 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let replay: Bool
     @State private var step = Step.welcome
+    @State private var intro = 0
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var stage: Int { step == .welcome && !reduceMotion && !voiceOver ? intro : 5 }
     @State private var name = ""
     @State private var age = 25
     @State private var gender: Gender?
@@ -71,22 +74,52 @@ struct OnboardingView: View {
                 closePreview.frame(maxWidth: .infinity, alignment: .trailing)
             } else if step == .welcome {
                 Button("Skip tour", action: finish)
+                    .opacity(stage == 5 ? 1 : 0)
+                    .allowsHitTesting(stage == 5)
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .frame(height: DS.headerHeight)
                     .padding(.trailing, DS.screenPadding)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            page
-                .id(step)
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .offset(x: movingBack ? -32 : 32).combined(with: .opacity),
-                    removal: .opacity
-                ))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                page
+                    .id(step)
+                    .transition(.asymmetric(
+                        insertion: .offset(x: reduceMotion ? 0 : (movingBack ? -18 : 18))
+                            .combined(with: .opacity).animation(.easeOut(duration: 0.26).delay(0.11)),
+                        removal: .opacity.animation(.easeIn(duration: 0.13))
+                    ))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            footer.opacity(stage == 5 ? 1 : 0).allowsHitTesting(stage == 5)
+        }
         .foregroundStyle(Palette.ink)
-        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding)
+        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding, intro: stage)
+        .task {
+            guard stage == 0 else { intro = 5; return }
+            let start = ContinuousClock.now
+            for (index, delay) in [40, 380, 890, 1990, 3320].enumerated() {
+                do { try await Task.sleep(until: start.advanced(by: .milliseconds(delay)), clock: .continuous) }
+                catch { return }
+                if index == 3 { intro = 4 }
+                else {
+                    let motion: Animation = index == 2
+                        ? .timingCurve(0.19, 0.53, 0.32, 1, duration: 1.08)
+                        : .easeInOut(duration: 0.55)
+                    withAnimation(motion) { intro = index + 1 }
+                }
+            }
+        }
+        #if IPHONE_PREVIEW
+        .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
+            guard ProcessInfo.processInfo.arguments.contains("-welcomeCheck"),
+                  ProcessInfo.processInfo.arguments.contains("-uiTesting"),
+                  note.object as? String == "Start", step == .welcome else { return }
+            advance()
+        }
+        #endif
         .alert("Couldn't save your profile", isPresented: $showSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -117,6 +150,7 @@ struct OnboardingView: View {
                 KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
                     .accessibilityHidden(true)
                 Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
+                    .contentTransition(.numericText())
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -134,10 +168,11 @@ struct OnboardingView: View {
         VStack(spacing: 10) {
             Button(action: advance) {
                 HStack(spacing: 10) {
-                    Text(primaryTitle)
-                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight).id(step)
+                    Text(primaryTitle).contentTransition(.identity)
+                    FridgeIcon(step == .done ? .kitCheck : .kitArrowRight)
                 }
                 .frame(maxWidth: .infinity, minHeight: 32)
+                .animation(nil, value: primaryTitle)
             }
             .buttonStyle(KitButtonStyle(loading: isRequesting))
             .disabled(!canAdvance)
@@ -147,10 +182,6 @@ struct OnboardingView: View {
                 Button("Not now") { go(to: .done) }
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .disabled(isRequesting)
-            } else if step == .welcome {
-                Label("No account needed to get started", fridgeIcon: .kitLock, size: 17)
-                    .font(FridgeType.caption)
-                    .foregroundStyle(Palette.muted)
             }
         }
         .frame(maxWidth: 480)
@@ -185,7 +216,7 @@ struct OnboardingView: View {
         } else {
             Haptics.confirm()
         }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.32)) { step = next }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.37)) { step = next }
     }
 
     private func goBack() {
@@ -244,7 +275,7 @@ struct OnboardingView: View {
     private var page: some View {
         switch step {
         case .welcome:
-            OnboardingWelcomeView()
+            OnboardingWelcomeView(stage: stage)
         case .scan:
             OnboardingScanIntroView()
         case .track:

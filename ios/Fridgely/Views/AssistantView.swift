@@ -36,6 +36,9 @@ struct AssistantView: View {
 
     let profile: UserProfile
     let mode: Mode
+    var closeChat: (() -> Void)? = nil
+    var chatActive = true
+    var pageOffset: CGFloat = 0
     var mood: Craving?
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
@@ -227,7 +230,7 @@ struct AssistantView: View {
         }
     }
 
-    var body: some View {
+    private var sheetContent: some View {
         NavigationStack {
             content
                 .scrollDismissesKeyboard(.interactively)
@@ -252,61 +255,96 @@ struct AssistantView: View {
                         Button("Done") { dismiss() }.disabled(isWorking)
                     }
                 }
-                .interactiveDismissDisabled(isWorking)
-                .onAppear { restoreChats() }
-                .onDisappear { persistChats() }
-                .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
-                .task(id: message) {
-                    guard mode == .ask, restored, pendingQuestion == nil else { return }
-                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-                    persistChats()
-                }
-                #if IPHONE_PREVIEW
-                .task {
-                    if archiveCheck { await verifySavedChats(); return }
-                    let args = ProcessInfo.processInfo.arguments
-                    if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
-                        await captureBubbleMotion()
-                        return
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let closeChat {
+                VStack(spacing: 0) {
+                    AppScreenHeader(title: "Ask") {
+                        if !requestingChatAccess {
+                            Button { searchingStock = true } label: {
+                                FridgeIcon(.kitSearch).frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("Search fridge")
+                            .accessibilityIdentifier("chatSearch")
+                        }
+                    } trailing: {
+                        HStack(spacing: DS.inset) {
+                            if !requestingChatAccess { conversations.frame(width: 44, height: 44) }
+                            Button("Done", action: closeChat)
+                                .frame(minHeight: 44)
+                                #if IPHONE_PREVIEW
+                                .interactionCheck("Done")
+                                #endif
+                        }
                     }
-                    guard let chatCheck else { return }
-                    restoreChats()
-                    history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
-                    message = "What about tomatoes?"
-                    openChat(Conversation())
-                    guard history.isEmpty, message.isEmpty, let first = otherChats.first else { chatCheck(false); return }
-                    message = "Second draft"
-                    openChat(first)
-                    guard history.first?.answer == "6 eggs.",
-                          message == "What about tomatoes?" else { chatCheck(false); return }
-                    openChat(Conversation(), discardCurrent: true)
-                    try? await Task.sleep(for: .milliseconds(650))
-                    chatCheck(history.isEmpty && message.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Second draft")
+                    content.scrollDismissesKeyboard(.interactively)
+                        .offset(x: pageOffset)
                 }
-                #endif
-                .sheet(isPresented: $searchingStock) {
-                    ChatStockSearch(items: chatStock)
+                .toolbar(.hidden, for: .navigationBar)
+                .onChange(of: chatActive) {
+                    if !chatActive { typing = false; persistChats() }
                 }
-                .sheet(isPresented: $adding) { ItemEditorView() }
-                .sheet(isPresented: $photoOptions, onDismiss: { signedIn = APIClient.hasAssistantSession }) {
-                    AssistantView(profile: profile, mode: .scan)
-                }
-                .task(id: canUseAssistant) {
-                    guard canUseAssistant else { return }
-                    if requestingChatAccess {
-                        requestingChatAccess = false
-                        await ask()
-                        return
-                    }
-                    if mode == .recipes, recipes == nil { await loadRecipes() }
-                    #if DEBUG
-                    if mode == .scan, APIClient.scanFixture != nil, update == nil,
-                       let image = ImageCompressor.jpeg(from: UIImage(resource: .demoFridge)) {
-                        await ask(photo: image)
-                    }
-                    if mode == .plate, APIClient.plateFixture != nil { await analyzePlate(Data()) }
-                    #endif
-                }
+            } else {
+                sheetContent
+            }
+        }
+        .interactiveDismissDisabled(isWorking)
+        .onAppear { restoreChats() }
+        .onDisappear { persistChats() }
+        .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
+        .task(id: message) {
+            guard mode == .ask, restored, pendingQuestion == nil else { return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            persistChats()
+        }
+        #if IPHONE_PREVIEW
+        .task {
+            if archiveCheck { await verifySavedChats(); return }
+            let args = ProcessInfo.processInfo.arguments
+            if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
+                await captureBubbleMotion()
+                return
+            }
+            guard let chatCheck else { return }
+            restoreChats()
+            history = [ChatTurn(question: "How many eggs?", answer: "6 eggs.")]
+            message = "What about tomatoes?"
+            openChat(Conversation())
+            guard history.isEmpty, message.isEmpty, let first = otherChats.first else { chatCheck(false); return }
+            message = "Second draft"
+            openChat(first)
+            guard history.first?.answer == "6 eggs.",
+                  message == "What about tomatoes?" else { chatCheck(false); return }
+            openChat(Conversation(), discardCurrent: true)
+            try? await Task.sleep(for: .milliseconds(650))
+            chatCheck(history.isEmpty && message.isEmpty && otherChats.count == 1 && otherChats.first?.draft == "Second draft")
+        }
+        #endif
+        .sheet(isPresented: $searchingStock) {
+            ChatStockSearch(items: chatStock)
+        }
+        .sheet(isPresented: $adding) { ItemEditorView() }
+        .sheet(isPresented: $photoOptions, onDismiss: { signedIn = APIClient.hasAssistantSession }) {
+            AssistantView(profile: profile, mode: .scan)
+        }
+        .task(id: canUseAssistant) {
+            guard canUseAssistant else { return }
+            if requestingChatAccess {
+                requestingChatAccess = false
+                await ask()
+                return
+            }
+            if mode == .recipes, recipes == nil { await loadRecipes() }
+            #if DEBUG
+            if mode == .scan, APIClient.scanFixture != nil, update == nil,
+               let image = ImageCompressor.jpeg(from: UIImage(resource: .demoFridge)) {
+                await ask(photo: image)
+            }
+            if mode == .plate, APIClient.plateFixture != nil { await analyzePlate(Data()) }
+            #endif
         }
     }
 
@@ -559,7 +597,9 @@ struct AssistantView: View {
                 }
                 if let errorMessage { KitAlert(message: errorMessage) }
             }
-            .padding(DS.cardPadding)
+            .padding(.horizontal, DS.screenPadding)
+            .padding(.top, DS.inset)
+            .padding(.bottom, DS.cardPadding)
         }
         .id(conversationID)
         .scrollPosition($chatPosition)

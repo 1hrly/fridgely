@@ -126,6 +126,12 @@ struct GroceryListView: View {
         let insights = KitchenInsights(kitchen: kitchen, memory: memory, stock: items.filter { $0.frozenAt == nil }.map(\.food),
                                        rates: KitchenStore.shared.snapshot.rates)
         List {
+            if groceries.isEmpty {
+                DashboardIntro(mascot: .fridgeList, title: "Your list is empty",
+                               detail: "Type a grocery and tap Add, or choose a suggestion.")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
             Section {
                 NavigationLink { StoreCheckView(profile: profile) } label: {
                     Label("Store check", fridgeIcon: .kitSearch)
@@ -140,9 +146,6 @@ struct GroceryListView: View {
                 #endif
             }
             Section {
-                if groceries.isEmpty {
-                    KitEmptyMessage(title: "Your list is empty", detail: "Type a grocery and tap Add, or choose a suggestion.", mascot: .fridgeList)
-                }
                 HStack {
                     TextField("Add to grocery list", text: $input).onSubmit { addEntry() }.kitInput()
                     Button { addEntry() } label: { FridgeIcon(.kitPlus) }
@@ -193,8 +196,10 @@ struct GroceryListView: View {
                 Text("Estimated from names and portions of eligible groceries, not a nutrition assessment. Weekly nudges reflect only what you log. Check labels for allergens.")
             }
         }
-        .fridgeNavigationTitle(Text("Grocery list"))
-        .fridgeBackground(framing: .list)
+        .contentMargins(.top, DS.inset, for: .scrollContent)
+        .contentMargins(.horizontal, DS.screenPadding, for: .scrollContent)
+        .listSectionSpacing(DS.sectionSpacing)
+        .scrollContentBackground(.hidden)
     }
 
     private func addEntry() {
