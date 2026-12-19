@@ -42,6 +42,9 @@ struct FridgelyApp: App {
             if let container {
                 #if IPHONE_PREVIEW
                 if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
+                    ProcessInfo.processInfo.arguments.contains("-liveMistralCheck") {
+                    LiveMistralCheck().modelContainer(container)
+                } else if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
                     ProcessInfo.processInfo.arguments.contains("-screenCheck") {
                     PreviewScreenCheck().modelContainer(container)
                 } else {
