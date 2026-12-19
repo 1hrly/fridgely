@@ -8,6 +8,7 @@ struct ProfileView: View {
     @AppStorage(Haptics.preferenceKey) private var hapticsEnabled = true
     @State private var isConfirmingReset = false
     @State private var saveFailed = false
+    @State private var choosingAvatar = false
     #if IPHONE_PREVIEW || DEBUG
     @State private var replaying = false
     #endif
@@ -20,7 +21,20 @@ struct ProfileView: View {
                         FridgeMark(image: profile.gender.profileMascot)
                             .frame(width: 134, height: 134)
                             .overlay(alignment: .bottomTrailing) {
-                                KitAvatar(initials: profile.initials, size: 40)
+                                Button { choosingAvatar = true } label: {
+                                    ProfileAvatar(profile: profile, size: 48)
+                                        .padding(3)
+                                        .background(Palette.surface, in: Circle())
+                                        .overlay(alignment: .topTrailing) {
+                                            FridgeIcon(.kitEdit, size: 14)
+                                                .foregroundStyle(.white)
+                                                .padding(4)
+                                                .background(Palette.violetFill, in: Circle())
+                                        }
+                                }
+                                .buttonStyle(KitPressStyle())
+                                .frame(minWidth: 44, minHeight: 44)
+                                .accessibilityLabel("Change profile picture")
                             }
                         Text(profile.name.isEmpty ? "My profile" : profile.name)
                             .fridgeHeading(FridgeType.heading)
@@ -29,6 +43,17 @@ struct ProfileView: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
+                    Button { choosingAvatar = true } label: {
+                        LabeledContent {
+                            ProfileAvatar(profile: profile, size: 28)
+                        } label: {
+                            Label {
+                                Text("Profile picture").foregroundStyle(Palette.ink)
+                            } icon: {
+                                FridgeIcon(.kitUser)
+                            }
+                        }
+                    }
                     NavigationLink {
                         KitchenSettingsView(profile: profile)
                     } label: {
@@ -112,6 +137,9 @@ struct ProfileView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $choosingAvatar) {
+                AvatarPicker(profile: profile)
             }
             .confirmationDialog("Delete your profile?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
                 Button("Delete Profile", role: .destructive) {
