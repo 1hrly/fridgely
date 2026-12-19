@@ -9,6 +9,7 @@ struct PreviewScreenCheck: View {
     @State private var profile = UserProfile(name: "Taylor", age: 30, gender: .undisclosed, checkinHour: 18)
     @State private var item = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 6,
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var motionHour = 8
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
                            "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
@@ -25,6 +26,9 @@ struct PreviewScreenCheck: View {
             OnboardingView(previewing: step)
         } else {
             switch current {
+            case "Motion":
+                CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
+                                  smartTiming: .constant(false), learnedTime: "6 PM")
             case "Dashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
                 CheckinEditorView(checkinHour: .constant(["Morning": 8, "Noon": 12, "Evening": 17, "Night": 22][current] ?? 12),
@@ -71,6 +75,34 @@ struct PreviewScreenCheck: View {
         }
     }
 
+    // Sample full 2.8 second loops, including swaps in the same mounted picker.
+    private func captureMotion(in folder: URL) async throws {
+        let clock = ContinuousClock()
+        for name in ["welcome", "age", "track", "gender", "done", "Motion"] {
+            current = name
+            try await Task.sleep(for: .milliseconds(450))
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive })?.keyWindow else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            for hour in name == "Motion" ? [8, 12, 18, 22] : [0] {
+                motionHour = hour
+                let start = clock.now
+                for frame in 0..<40 {
+                    try await clock.sleep(until: start.advanced(by: .milliseconds(85 * frame)))
+                    let image = renderer.image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    let file = "\(name)-\(hour)-\(String(format: "%02d", frame)).png"
+                    try image.pngData()?.write(to: folder.appending(path: file))
+                }
+            }
+        }
+    }
+
     private func run() async {
         guard current == "Preparing" else { return }
         context.insert(profile)
@@ -80,6 +112,11 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-motionCheck") {
+                try await captureMotion(in: folder)
+                current = "Motion check complete"
+                return
+            }
             let tour = OnboardingView.Step.allCases.filter { $0 != .scan }.map { String(describing: $0) }
             for name in tour + screens {
                 current = name
