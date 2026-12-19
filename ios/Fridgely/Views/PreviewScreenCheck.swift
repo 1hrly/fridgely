@@ -253,7 +253,7 @@ struct PreviewScreenCheck: View {
                 }
                 let delays: [Int]
                 if welcomeOnly {
-                    delays = [260, 430, 330, 180, 420, 480, 310, 400, 890, 78, 690, 180, 480, 65, 125, 260]
+                    delays = [260, 430, 330, 180, 420, 480, 310, 400, 890, 78, 690, 180, 920, 90, 1050, 85, 345, 400, 80, 425, 620, 65, 125, 260]
                 } else if name == "welcome" {
                     delays = [3900]
                 } else if name.hasSuffix("Catch") {
@@ -262,7 +262,7 @@ struct PreviewScreenCheck: View {
                     delays = [name == "Demo" ? 3000 : 850]
                 }
                 for (index, delay) in delays.enumerated() {
-                    if welcomeOnly, let action = [9: "Left", 10: "Right", 11: "Release", 13: "Start"][index] {
+                    if welcomeOnly, let action = [9: "Left", 10: "Right", 11: "Release", 13: "Gentle", 15: "Flick", 18: "LongDrag", 21: "Start"][index] {
                         NotificationCenter.default.post(name: InteractionCheck.press, object: action, userInfo: ["folder": folder])
                     }
                     try await Task.sleep(for: .milliseconds(delay))
