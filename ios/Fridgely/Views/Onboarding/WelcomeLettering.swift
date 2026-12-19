@@ -1,14 +1,15 @@
 import SwiftUI
 import UIKit
+import CoreText
 
-// Original single-line lettering. Each glyph follows the pen, including the crossbars.
+// Trace each Alex Brush outline with a separate pen path in 100-point font coordinates.
 struct WelcomeLettering: View {
     let writing: Bool
 
     var body: some View {
         VStack(spacing: DS.small) {
-            line("Eat fresh.", colors: [0xC82689, 0x7934DB, 0x3451DE, 0x00859D, 0x008258], delay: 0)
-            line("Waste less.", colors: [0x006EA9, 0x4651E3, 0x9231CD, 0xD51E79, 0xD9441B], delay: 0.68)
+            line("Eat fresh.", colors: [0x154169, 0x006F80, 0x007963], delay: 0)
+            line("Waste less.", colors: [0x822654, 0xC32053, 0xC34017], delay: 1.31)
         }
         .frame(maxWidth: 330)
         .accessibilityElement(children: .ignore)
@@ -29,29 +30,34 @@ struct WelcomeLettering: View {
                     ZStack(alignment: .topLeading) {
                         ForEach(letters.indices, id: \.self) { i in
                             let offset = letters.prefix(i).reduce(CGFloat(4)) { $0 + $1.advance }
-                            letters[i].path
-                                .applying(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offset * scale, ty: 0))
-                                .trim(from: 0, to: writing ? 1 : 0)
-                                .stroke(style: StrokeStyle(lineWidth: 5.9 * scale, lineCap: .round, lineJoin: .round))
-                                .animation(.linear(duration: 0.105).delay(delay + Double(i) * 0.068), value: writing)
+                            let transform = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offset * scale, ty: 0)
+                            letters[i].outline.applying(transform)
+                                .fill(.white)
+                                .overlay { letters[i].outline.applying(transform).stroke(.white, lineWidth: 0.8 * scale) }
+                                .mask {
+                                    letters[i].pen.applying(transform)
+                                        .trim(from: 0, to: writing ? 1 : 0)
+                                        .stroke(style: StrokeStyle(lineWidth: 15 * scale, lineCap: .round, lineJoin: .round))
+                                        .animation(.easeInOut(duration: 0.19).delay(delay + Double(i) * 0.122), value: writing)
+                                }
                         }
                     }
                 }
             let w = proxy.size.width
             let h = proxy.size.height
             if delay == 0 {
-                sparkle(16, 0xFFAE16, delay + 0.06).position(x: w * 0.16, y: h * 0.14)
-                sparkle(10, 0xB042DB, delay + 0.26).position(x: w * 0.36, y: h * 0.82)
-                sparkle(18, 0xFFAC12, delay + 0.48).position(x: w * 0.73, y: h * 0.12)
-                sparkle(8, 0x08AF92, delay + 0.54).position(x: w * 0.77, y: 0)
+                sparkle(16, 0xFFAE16, delay + 0.11).position(x: w * 0.29, y: h * 0.19)
+                sparkle(10, 0xB042DB, delay + 0.49).position(x: w * 0.33, y: h * 0.83)
+                sparkle(18, 0xFFAC12, delay + 0.91).position(x: w * 0.73, y: h * 0.12)
+                sparkle(8, 0x08AF92, delay + 1.03).position(x: w * 0.77, y: 0)
             } else {
-                sparkle(12, 0x19A6CF, delay + 0.08).position(x: w * 0.07, y: h * 0.91)
-                sparkle(14, 0xFFAA11, delay + 0.30).position(x: w * 0.48, y: h * 0.08)
-                sparkle(17, 0xEF4179, delay + 0.64).position(x: w * 0.97, y: h * 0.18)
-                sparkle(9, 0xFFA216, delay + 0.69).position(x: w * 0.93, y: h * 0.06)
+                sparkle(12, 0x19A6CF, delay + 0.15).position(x: w * 0.07, y: h * 0.91)
+                sparkle(14, 0xFFAA11, delay + 0.57).position(x: w * 0.47, y: h * 0.16)
+                sparkle(17, 0xEF4179, delay + 1.22).position(x: w * 0.97, y: h * 0.18)
+                sparkle(9, 0xFFA216, delay + 1.31).position(x: w * 0.93, y: h * 0.06)
             }
         }
-        .aspectRatio(width / 65, contentMode: .fit)
+        .aspectRatio(width / 94, contentMode: .fit)
     }
 
     private func sparkle(_ size: CGFloat, _ tint: UInt32, _ delay: Double) -> some View {
@@ -90,63 +96,48 @@ struct WelcomeLettering: View {
         }
     }()
 
-    private static func glyph(_ letter: Character) -> (advance: CGFloat, path: Path)? {
-        var path = Path()
-        func move(_ x: CGFloat, _ y: CGFloat) { path.move(to: CGPoint(x: x, y: y)) }
-        func curve(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat, _ x: CGFloat, _ y: CGFloat) {
-            path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: a, y: b), control2: CGPoint(x: c, y: d))
+    private static let brush = CTFontCreateWithName("AlexBrush-Regular" as CFString, 100, nil)
+
+    private static func glyph(_ letter: Character) -> (advance: CGFloat, outline: Path, pen: Path)? {
+        var code = String(letter).utf16.first!
+        var id: CGGlyph = 0
+        guard CTFontGetGlyphsForCharacters(brush, &code, &id, 1) else { return nil }
+        let advance = CTFontGetAdvancesForGlyphs(brush, .horizontal, &id, nil, 1)
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 70)
+        let outline = CTFontCreatePathForGlyph(brush, id, &flip).map { Path($0) } ?? Path()
+        var pen = Path()
+        func stroke(_ points: (CGFloat, CGFloat)...) {
+            for (i, point) in points.enumerated() {
+                let p = CGPoint(x: point.0, y: point.1)
+                if i == 0 { pen.move(to: p) } else { pen.addLine(to: p) }
+            }
         }
-        let advance: CGFloat
         switch letter {
         case "E":
-            advance = 36
-            move(33, 15); curve(36, -1, 2, 9, 11, 23); curve(14, 28, 20, 26, 22, 25)
-            curve(-9, 26, -3, 63, 35, 39)
+            stroke((67, 17), (75, 14), (75, 6), (63, 3), (42, 9), (33, 22), (39, 33), (54, 35),
+                   (59, 31), (50, 28), (30, 33), (9, 47), (3, 64), (12, 74), (35, 76), (55, 69),
+                   (65, 55), (63, 44), (55, 42), (41, 48), (34, 59), (39, 65))
         case "W":
-            advance = 50
-            move(5, 11); curve(0, 55, 8, 61, 25, 17)
-            curve(19, 71, 44, 41, 51, 7)
+            stroke((31, 46), (18, 55), (5, 53), (6, 40), (20, 24), (43, 10), (60, 9), (59, 20),
+                   (22, 80), (56, 42), (84, 21), (67, 50), (62, 68), (68, 76), (88, 71),
+                   (106, 55), (116, 34), (117, 19), (111, 13), (124, 16))
         case "a":
-            advance = 28
-            move(20, 28); curve(11, 15, -6, 43, 5, 47); curve(11, 50, 19, 34, 22, 25)
-            curve(17, 42, 17, 55, 30, 38)
+            stroke((33, 41), (26, 37), (10, 47), (1, 63), (6, 70), (17, 64), (35, 42))
+            stroke((35, 42), (24, 61), (26, 69), (35, 66), (47, 51))
         case "t":
-            advance = 21
-            move(17, 11); curve(13, 19, -4, 66, 23, 38)
-            move(2, 24); curve(8, 23, 16, 22, 25, 22)
+            stroke((22, 30), (5, 54), (1, 66), (8, 70), (23, 64), (34, 53))
+            stroke((4, 40), (40, 38))
         case "f":
-            advance = 22
-            move(0, 37); curve(45, 14, 21, -14, 11, 29)
-            curve(9, 40, 0, 65, 7, 60); curve(14, 55, 17, 43, 11, 37)
-            curve(14, 40, 20, 40, 23, 36)
-        case "r":
-            advance = 22
-            move(0, 37); curve(7, 31, 12, 19, 7, 23); curve(2, 29, 14, 30, 18, 28)
-            curve(12, 41, 10, 56, 25, 37)
-        case "e":
-            advance = 24
-            move(0, 39); curve(28, 34, 19, 14, 7, 27)
-            curve(-4, 39, 4, 60, 26, 37)
-        case "s":
-            advance = 21
-            move(0, 39); curve(9, 29, 15, 19, 15, 24)
-            curve(8, 33, 27, 44, 10, 48); curve(3, 49, 1, 43, 8, 45)
-            curve(13, 47, 19, 43, 23, 38)
-        case "h":
-            advance = 28
-            move(0, 38); curve(32, 11, 15, -12, 7, 24)
-            curve(5, 33, 4, 41, 2, 47); curve(15, 18, 27, 20, 20, 38)
-            curve(17, 47, 21, 52, 29, 40)
-        case "l":
-            advance = 17
-            move(0, 39); curve(30, 7, 13, -7, 6, 22)
-            curve(0, 45, 5, 57, 19, 38)
-        case ".":
-            advance = 13
-            move(7, 45); curve(7, 45, 7, 46, 7, 47)
-        case " ": advance = 18
-        default: return nil
+            stroke((39, 22), (33, 19), (25, 25), (4, 68), (-9, 87), (-20, 90), (-24, 82))
+            stroke((5, 40), (38, 38))
+        case "r": stroke((0, 58), (13, 42), (19, 31), (16, 40), (21, 44), (28, 41), (15, 60), (17, 69), (28, 68), (43, 54))
+        case "e": stroke((1, 56), (14, 54), (25, 44), (23, 39), (14, 42), (0, 58), (-1, 67), (9, 70), (31, 51))
+        case "s": stroke((-2, 59), (29, 31), (21, 57), (17, 66), (7, 69), (2, 59), (9, 66), (29, 64), (41, 53))
+        case "h": stroke((27, 21), (-4, 69), (8, 54), (31, 40), (20, 61), (22, 69), (30, 67), (41, 55))
+        case "l": stroke((28, 22), (4, 54), (2, 67), (10, 69), (27, 55))
+        case ".": stroke((12, 66), (13, 69))
+        default: break
         }
-        return (advance, path)
+        return (CGFloat(advance), outline, pen)
     }
 }

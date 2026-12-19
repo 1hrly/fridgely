@@ -19,6 +19,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>PlusJakartaSans-Regular.ttf</string>
+		<string>AlexBrush-Regular.ttf</string>
 		<string>PlusJakartaSans-Medium.ttf</string>
 	</array>
 	<key>NSAppTransportSecurity</key>

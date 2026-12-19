@@ -76,7 +76,7 @@ struct DashboardView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 ZStack {
-                    AppScreenShell(title: screenTitle, hideTitle: catchVisible, ownsScrollView: section == .list,
+                    AppScreenShell(title: screenTitle, hideTitle: catchVisible, overFridgeSky: section == .fridge && !asking, ownsScrollView: section == .list,
                                    pageOffset: pageOffset) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
@@ -379,7 +379,7 @@ struct DashboardView: View {
         let countLabel = stockCount == 1 ? "1 item" : "\(stockCount) items"
         return VStack(alignment: .leading, spacing: DS.small) {
             Text(countLabel)
-                .fridgeHeading(FridgeType.heading)
+                .fridgeHeading(FridgeType.heading, color: Palette.midnight)
                 .contentTransition(.numericText())
             Text(summary)
                 .font(FridgeType.detail)
@@ -411,7 +411,7 @@ struct DashboardView: View {
                 .padding(.bottom, DS.itemSpacing)
             if items.isEmpty {
                 VStack(spacing: DS.itemSpacing) {
-                    Text("Add your first grocery").fridgeHeading(FridgeType.title)
+                    Text("Add your first grocery").fridgeHeading(FridgeType.brush, color: Palette.midnight)
                         .accessibilityAddTraits(.isHeader)
                     Text("Start with milk, eggs or anything you have. Add a date to track when it expires.")
                         .font(FridgeType.body).foregroundStyle(Palette.muted)
@@ -612,7 +612,7 @@ struct DashboardView: View {
             }
         }
         .padding(DS.cardPadding)
-        .softSurface(fill: soon.isEmpty ? Palette.blush : KitToken.orange50)
+        .softSurface(fill: soon.isEmpty ? Palette.blush : Palette.watermelon.opacity(0.13))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expiryStatus")
     }
@@ -629,7 +629,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: DS.small) {
                 Text(title).cardCaption().lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 Text(detail).font(FridgeType.detail).liveValue()
-                    .foregroundStyle(item == nil ? Palette.cherry : Palette.amber)
+                    .foregroundStyle(item == nil ? Palette.cherry : Palette.berry)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .minimumScaleFactor(0.8)
             }
