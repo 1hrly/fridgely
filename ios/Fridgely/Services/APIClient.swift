@@ -10,7 +10,7 @@ nonisolated enum APIError: Error, LocalizedError {
         case .permissionRequired: "Allow AI processing before using the assistant."
         case .http(403): "This request was blocked. Check the content or sign in again."
         #if IPHONE_PREVIEW
-        case .unauthorized: "Check your tester code and pair this iPhone again."
+        case .unauthorized: "Reconnect Wherearound AI from the paired Mac."
         case .http(404): "Tester access isn't configured on the server."
         #else
         case .unauthorized: "Your session has expired. Please sign in again."
@@ -79,12 +79,6 @@ nonisolated struct APIClient: Sendable {
         let response: Response = try await send("POST", "auth/preview", body: JSONEncoder().encode(["code": code]),
                                                 contentType: "application/json")
         return response.token
-    }
-
-    func pair(code: String) async throws {
-        let token = try await previewSession(code: code)
-        try Task.checkCancellation()
-        try Self.savePairing(code: code, token: token)
     }
 
     private static func savePairing(code: String, token: String) throws {

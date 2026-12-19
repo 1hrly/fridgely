@@ -51,9 +51,6 @@ struct AssistantView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \FridgeItem.expiresAt) private var items: [FridgeItem]
-    #if IPHONE_PREVIEW
-    @State private var pairingCode = ""
-    #endif
     @State private var signedIn = APIClient.hasAssistantSession
     @State private var photoOptions = false
     @State private var adding = false
@@ -482,14 +479,8 @@ struct AssistantView: View {
                 Text("Take a photo or choose one from your library. Review the groceries before adding them.")
             }
             #if IPHONE_PREVIEW
-            Text("Pair this iPhone once to use Wherearound AI. Enter your private tester code.")
-            SecureField("Tester code", text: $pairingCode)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().kitInput()
-            Button("Pair this iPhone") {
-                Task { await connect(pairingCode.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            }
-            .buttonStyle(KitButtonStyle())
-            .disabled(isWorking || pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count != 64)
+            Text("To use Wherearound AI, finish setting up this preview from the paired Mac.")
+                .font(FridgeType.detail).foregroundStyle(Palette.muted)
             #else
             Text("Continue with Apple to use the assistant. Wherearound AI processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
@@ -739,24 +730,21 @@ struct AssistantView: View {
         return change + (date.map { " - \(prefix) \($0)" } ?? " - No expiry date")
     }
 
+    #if !IPHONE_PREVIEW
     private func connect(_ identity: String) async {
         activity = .signIn
         defer { activity = nil }
         do {
-            #if IPHONE_PREVIEW
-            try await APIClient.shared.pair(code: identity)
-            pairingCode = ""
-            #else
             let token = try await APIClient.shared.signIn(identityToken: identity)
             KeychainStore.set(token, for: APIClient.assistantKey)
             guard KeychainStore.get(APIClient.assistantKey) != nil else { throw APIError.unauthorized }
-            #endif
             signedIn = true
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
     }
+    #endif
 
     private var chatStock: [FridgeItem] {
         items.filter { $0.frozenAt == nil && !$0.reserved && $0.claimedBy == nil }
