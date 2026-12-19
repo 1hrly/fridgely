@@ -432,7 +432,7 @@ struct AssistantView: View {
                     } else if let activity {
                         if mode == .recipes {
                             remixControls.disabled(true)
-                            generation(activity).deckSlot().softSurface(fill: Palette.butter)
+                            generation(activity).deckSlot().softSurface()
                         } else {
                             generation(activity)
                         }

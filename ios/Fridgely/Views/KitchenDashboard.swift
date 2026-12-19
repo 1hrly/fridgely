@@ -39,7 +39,7 @@ struct KitchenDashboard: View {
                         Button("Find use-it-up recipes") { remix(nil) }.buttonStyle(KitButtonStyle())
                     }
                 }
-            }.card(fill: Palette.butter)
+            }.card()
         }
         if items.contains(where: { $0.available }) {
             VStack(alignment: .leading, spacing: 10) {
@@ -170,7 +170,7 @@ private struct KitchenTotals: View {
                 Label("Rescue recipe: \(recipe.title)", fridgeIcon: .kitBookOpen)
             }
             SourcesButton()
-        }.font(FridgeType.detail).card(fill: Palette.butter)
+        }.font(FridgeType.detail).card()
     }
 }
 

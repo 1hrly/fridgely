@@ -153,7 +153,7 @@ struct StoreCheckView: View {
                 profile.memory.groceries.append(.init(name: name, reason: "Store check"))
                 Haptics.confirm()
             }.buttonStyle(KitButtonStyle()).disabled(listed || name.foodKey.isEmpty)
-        }.card(fill: matches.isEmpty ? Palette.surface : Palette.butter)
+        }.card()
     }
 
     private func choose(_ label: String) {
