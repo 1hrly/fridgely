@@ -206,6 +206,19 @@ struct ScanGrid: View {
                     countButton(1, value: Int(value), edit: edit)
                 }
                 .disabled(!selected)
+                if let alternative = edit.alternateCount, selected {
+                    Button {
+                        setCount(edit.id, alternative)
+                    } label: {
+                        Text("Count unclear · Use \(alternative)?")
+                            .font(FridgeType.caption).foregroundStyle(Palette.amber)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
+                            .background(KitToken.orange25, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .accessibilityLabel("Uncertain count. Use \(alternative) for \(food.name)")
+                    .padding(.bottom, 4)
+                }
             } else {
                 Text(amount).font(FridgeType.label.monospacedDigit()).foregroundStyle(Palette.violetFill).frame(minHeight: 44)
             }

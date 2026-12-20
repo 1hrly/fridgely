@@ -371,7 +371,7 @@ struct AssistantView: View {
                 let y: CGFloat = i < 3 ? 0.2 : 0.65
                 let box = ScanBounds(left: x, top: y, right: x + 0.2, bottom: y + 0.2)
                 let food = AssistantFood(name: entry.0, category: nil, quantity: entry.1, unit: entry.2, expiry: nil)
-                return AssistantPlan.Change(index: -1, item: food, bounds: i == 5 ? nil : box)
+                return AssistantPlan.Change(index: -1, item: food, bounds: i == 5 ? nil : box, alternateCount: i == 3 ? 5 : nil)
             }
             let plan = AssistantPlan(message: "Review", changes: changes, checkinHour: nil)
             let batch = try AssistantUpdate(plan, original: [], hour: profile.checkinHour, source: .scanIn)
@@ -441,7 +441,8 @@ struct AssistantView: View {
             try await Task.sleep(for: .seconds(4))
             try LiveMistralCheck.capture(name + "Review")
             let names = update.edits.compactMap { edit in
-                edit.after.map { "\($0.food.name) × \($0.food.amount)" }
+                let alternative = edit.alternateCount.map { " (or \($0))" } ?? ""
+                return edit.after.map { "\($0.food.name) × \($0.food.amount)" + alternative }
             }
             record("PASS " + names.joined(separator: ", ") + " • stock unchanged • \(duration)")
         } catch { record("FAIL " + error.localizedDescription) }

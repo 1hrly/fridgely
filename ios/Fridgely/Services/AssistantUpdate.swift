@@ -35,6 +35,7 @@ struct AssistantUpdate {
         let after: Snapshot?
         let activity: [StockActivity]
         let bounds: ScanBounds?
+        var alternateCount: Int? = nil
     }
 
     let batch = UUID()
@@ -126,7 +127,9 @@ struct AssistantUpdate {
             }
             if let check { after?.shelf.checkedAt = check }
             guard let id = before?.id ?? after?.id else { throw APIError.http(422) }
-            return Edit(id: id, before: before, after: after, activity: change.activity ?? [], bounds: change.bounds)
+            let alternative = change.alternateCount.flatMap { (1...1_000_000).contains($0) ? $0 : nil }
+            return Edit(id: id, before: before, after: after, activity: change.activity ?? [], bounds: change.bounds,
+                        alternateCount: source == .scanIn ? alternative : nil)
         }
     }
 

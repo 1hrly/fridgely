@@ -48,6 +48,7 @@ nonisolated struct AssistantPlan: Decodable, Sendable {
         var activity: [StockActivity]? = nil
         var bounds: ScanBounds? = nil
         var visualRipenessScore: Double? = nil
+        var alternateCount: Int? = nil
     }
 
     let message: String
