@@ -78,10 +78,10 @@ private struct Greeting: Identifiable {
     // Above the first line, beside the second and under the third, so every
     // bubble peeks out from behind the headline without covering its words.
     static let all = [
-        Greeting(word: "Welcome!", tone: .violet, x: 0.15, y: -0.08, scale: 0.3, tilt: -6, trailingTail: false, delay: 0),
-        Greeting(word: "Hi!", tone: .cherry, x: 1.01, y: 0.43, scale: 0.28, tilt: 8, trailingTail: true, delay: 0.15),
-        Greeting(word: "Hola", tone: .blue, x: 0.06, y: 1.08, scale: 0.28, tilt: 5, trailingTail: false, delay: 0.3),
-        Greeting(word: "Namaste", tone: .white, x: 0.7, y: 1.1, scale: 0.28, tilt: -5, trailingTail: true, delay: 0.45),
+        Greeting(word: "Welcome!", tone: .violet, x: 0.15, y: -0.08, scale: 0.27, tilt: -6, trailingTail: false, delay: 0),
+        Greeting(word: "Hi!", tone: .cherry, x: 1.01, y: 0.43, scale: 0.25, tilt: 8, trailingTail: true, delay: 0.15),
+        Greeting(word: "Hola", tone: .blue, x: 0.06, y: 1.08, scale: 0.25, tilt: 5, trailingTail: false, delay: 0.3),
+        Greeting(word: "Namaste", tone: .white, x: 0.7, y: 1.1, scale: 0.25, tilt: -5, trailingTail: true, delay: 0.45),
     ]
 }
 
@@ -91,10 +91,11 @@ private struct BubbleTone {
     let side: Color  // extruded edge and tinted shadow
     let ink: Color
 
-    static let violet = BubbleTone(top: Color(hex: 0xF8F3FF), face: Color(hex: 0xE2D4FF), side: Color(hex: 0xB49AF2), ink: KitToken.purple600)
-    static let cherry = BubbleTone(top: Color(hex: 0xFFF4F4), face: Color(hex: 0xFFD4D8), side: Color(hex: 0xEE95A0), ink: KitToken.red600)
-    static let blue = BubbleTone(top: Color(hex: 0xF3F9FF), face: Color(hex: 0xD0E5FF), side: Color(hex: 0x8DB6F0), ink: KitToken.blue600)
-    static let white = BubbleTone(top: .white, face: Color(hex: 0xFBF8F3), side: Color(hex: 0xE0D2BC), ink: Color(hex: 0x053D38))
+    // Pale faces and soft inks keep the bubbles quieter than the headline.
+    static let violet = BubbleTone(top: Color(hex: 0xFCFAFF), face: Color(hex: 0xEFE8FF), side: Color(hex: 0xD6C8F6), ink: Color(hex: 0x8B6CC8))
+    static let cherry = BubbleTone(top: Color(hex: 0xFFFAFA), face: Color(hex: 0xFFE8EA), side: Color(hex: 0xF3C3C9), ink: Color(hex: 0xC4545F))
+    static let blue = BubbleTone(top: Color(hex: 0xF9FCFF), face: Color(hex: 0xE6F1FF), side: Color(hex: 0xBCD4F3), ink: Color(hex: 0x4F7EBB))
+    static let white = BubbleTone(top: .white, face: Color(hex: 0xFDFBF7), side: Color(hex: 0xEDE3D3), ink: Color(hex: 0x5E7A75))
 }
 
 /// One chat bubble with thickness, a lit face, a glossy highlight and a soft
@@ -121,7 +122,7 @@ private struct GreetingBubble: View {
             .background {
                 // Depth comes from layers, not a perspective transform, which
                 // stalled app-window captures on the iPhone.
-                BubbleBody(tone: greeting.tone, tail: tail, trailing: greeting.trailingTail, depth: font * 0.26)
+                BubbleBody(tone: greeting.tone, tail: tail, trailing: greeting.trailingTail, depth: font * 0.2)
             }
             .rotationEffect(.degrees(greeting.tilt + (lifted ? 1.5 : -1.5)))
             .offset(y: lifted ? -font * 0.2 : font * 0.2)
@@ -164,7 +165,7 @@ private struct BubbleBody: View {
                 shape.stroke(LinearGradient(colors: [.white, .white.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: 1)
             }
             .compositingGroup()
-            .shadow(color: tone.side.opacity(0.55), radius: depth * 2.4, y: depth * 1.8)
+            .shadow(color: tone.side.opacity(0.3), radius: depth * 1.5, y: depth * 1.1)
         }
     }
 }
