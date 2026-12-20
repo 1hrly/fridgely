@@ -141,7 +141,7 @@ final class KitchenStore {
             context.insert(try LedgerRecord(event, sequence: history.count + appended.count, uploaded: remote, removed: removed))
             appended.append(event)
             var shelf = shelf
-            if let old = current[batch.id], old.name != batch.name || old.category != batch.category {
+            if event.kind != .undo, let old = current[batch.id], (old.name, old.category) != (batch.name, batch.category) {
                 shelf.produceConcern = nil
             }
             edited = write(batch, shelf: shelf, over: current[batch.id], at: now, in: context)
