@@ -273,7 +273,8 @@ struct PreviewScreenCheck: View {
                 let yogurt = FridgeItem(id: UUID().uuidString, name: "Greek yogurt with honey", quantity: 500, unit: "g")
                 context.insert(yogurt)
                 context.insert(FridgeItem(id: UUID().uuidString, name: "Milk", quantity: 1, unit: "L"))
-                context.insert(FridgeItem(id: UUID().uuidString, name: "Strawberries", category: "Produce", quantity: 250, unit: "g"))
+                context.insert(FridgeItem(id: UUID().uuidString, name: "Strawberries", category: "Produce",
+                                           quantity: 250, unit: "g", expiresAt: Date.now.addingTimeInterval(-86400)))
                 try context.save()
                 KitchenStore.shared.perform(.reserve(yogurt), in: context)
             }

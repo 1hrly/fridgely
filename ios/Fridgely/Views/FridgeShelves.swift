@@ -70,7 +70,9 @@ struct ShelfArt: View {
                         .scaleEffect(pulse && !reduceMotion ? 1.18 : 0.95)
                 }
             }
-            .overlay(alignment: .topTrailing) { FridgeIcon(status.icon, size: 17) }
+            .overlay(alignment: .topTrailing) {
+                if status != .fresh { FridgeIcon(status.icon, size: 17) }
+            }
             .overlay(alignment: .bottomLeading) {
                 if item.reserved || item.claimedBy != nil { FridgeIcon(.kitLock, size: 20) }
             }
