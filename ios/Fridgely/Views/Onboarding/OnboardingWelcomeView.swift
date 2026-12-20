@@ -32,10 +32,15 @@ struct OnboardingWelcomeView: View {
                                 .allowsHitTesting(stage >= 4)
                             }
                         }
+                        // The rider stays in front of the greeting bubbles.
+                        .zIndex(1)
+                    // Sit the headline just below the hill's crest and keep room
+                    // under the last line for the greeting bubbles.
                     WelcomeLettering(visible: stage >= 4)
                         .padding(.horizontal, DS.sectionSpacing)
-                        .padding(.top, DS.sectionSpacing)
-                        .frame(maxWidth: .infinity, minHeight: proxy.size.height * 0.4)
+                        .padding(.top, DS.inset)
+                        .padding(.bottom, 44)
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height * 0.4, alignment: .top)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
