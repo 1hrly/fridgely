@@ -134,8 +134,8 @@ struct DaylightScene: View {
                             .fill(illustrated ? (light.night ? Palette.berry : Palette.watermelon) : light.ridge)
                         Group {
                             if framing == .welcome {
-                                // Pale cream so the headline and mascot lead, not the hill.
-                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF7DE))
+                                // Warm cream so the headline and mascot lead, not the hill.
+                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF0D4))
                             } else {
                                 Meadow(ground: ground, side: side).fill(illustrated ? Palette.honey : light.hill)
                             }
