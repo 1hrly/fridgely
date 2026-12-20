@@ -84,7 +84,7 @@ struct FridgelyApp: App {
                 RootView().modelContainer(container)
                 #endif
             } else {
-                KitEmptyMessage(title: "Couldn't open your fridge", detail: "Close Fridgely and try again.", mascot: .fridgeScout)
+                KitEmptyMessage(title: "Couldn't open your fridge", detail: "Close Fridgely and try again.", mascot: .fridgeRepair)
                     .frame(maxHeight: .infinity)
                     .fridgeBackground(hour: Calendar.current.component(.hour, from: .now))
             }

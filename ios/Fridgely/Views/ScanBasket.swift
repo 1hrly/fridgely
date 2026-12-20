@@ -138,7 +138,7 @@ struct ScanGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                FridgeMark(image: showPhoto ? .fridgeScout : skipped.isEmpty ? .fridgeScanMatch : .fridgeTally,
+                FridgeMark(image: showPhoto ? .fridgeEnlarge : skipped.isEmpty ? .fridgeGather : .fridgeTally,
                            grounded: true)
                     .frame(width: 56, height: 60)
                 VStack(alignment: .leading, spacing: 4) {

@@ -131,19 +131,27 @@ struct InventoryView: View {
         search = ""
     }
 
+    private func emptyMascot(for filter: Freshness) -> ImageResource {
+        switch filter {
+        case .fresh: .fridgeSeedling
+        case .soon: .fridgeNoRush
+        case .expired: .fridgeAllClear
+        }
+    }
+
     private var emptyState: some View {
         ScrollView {
             VStack(spacing: 16) {
                 if !query.isEmpty {
-                    KitEmptyMessage(title: "No results for \"\(query)\"", detail: "Try another name or category.", mascot: .fridgeScout)
+                    KitEmptyMessage(title: "No results for \"\(query)\"", detail: "Try another name or category.", mascot: .fridgeFind)
                     Button("Clear search") { search = "" }.buttonStyle(KitButtonStyle(variant: .soft))
                 } else if let filter, !items.isEmpty {
                     KitEmptyMessage(title: "No \(filter.label.lowercased()) items",
-                                    mascot: filter == .fresh ? .fridgeBasket : .fridgeFresh)
+                                    mascot: emptyMascot(for: filter))
                     Button("Show all items") { self.filter = nil }.buttonStyle(KitButtonStyle(variant: .soft))
                 } else {
                     KitEmptyMessage(title: "Nothing here yet", detail: "Add a grocery to start tracking it on this iPhone.",
-                                    mascot: .fridgeBasket)
+                                    mascot: .fridgeFirstItem)
                     Button { isAdding = true } label: {
                         Label("Add item", fridgeIcon: .kitPlus)
                     }

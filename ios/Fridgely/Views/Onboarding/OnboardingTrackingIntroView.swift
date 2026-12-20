@@ -9,7 +9,7 @@ struct OnboardingTrackingIntroView: View {
             title: "Waste less food",
             message: "See what needs eating first. Try marking the berries as used."
         ) {
-            GroceryArt(mascot: used ? .fridgePancakes : .fridgeChef)
+            GroceryArt(mascot: used ? .fridgePancakes : .fridgeBerries)
         } accessory: {
             VStack(spacing: 20) {
                 HStack(spacing: DS.itemSpacing) {

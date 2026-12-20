@@ -91,7 +91,7 @@ struct GuideSheet: View {
                   message: "Tap Scan fridge and connect to the assistant. Take a clear photo of a shelf, then review the suggestions and uncheck anything you don't want before tapping Apply changes.",
                   action: "Scan fridge", shortcut: .assistant(.scan))
         case .ask:
-            Reply(mascot: .fridgeAssistant,
+            Reply(mascot: .fridgeExample,
                   message: "Say \"I bought six eggs and used two.\" You can undo updates in Ask Fridgely. For meal ideas, open Dinner Deck. In Meals, use Snap plate to review a meal and log its estimated nutrition.",
                   action: "Ask Fridgely", shortcut: .assistant(.ask))
         case .profile:

@@ -22,7 +22,7 @@ struct ScanView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.itemSpacing) {
-            FridgeMark(image: plate ? .fridgePlate : .fridgeAim, looping: !plate).frame(height: 110).frame(maxWidth: .infinity)
+            FridgeMark(image: plate ? .fridgePlate : .fridgeFrame, looping: !plate).frame(height: 110).frame(maxWidth: .infinity)
             if !available || authorization == .denied || authorization == .restricted {
                 KitAlert(message: "Choose a single photo instead or add groceries by hand.", tone: .info,
                          title: authorization == .denied ? "Camera is off" : "Camera unavailable")

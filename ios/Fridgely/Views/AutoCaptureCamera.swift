@@ -85,7 +85,7 @@ struct AutoCaptureCamera: View {
         case .starting, .aim: .fridgeAim
         case .hold, .capturing: .fridgeSteady
         case .dark: .fridgeBrighten
-        case .failed: .fridgeScanMiss
+        case .failed: .fridgeRetry
         }
     }
 

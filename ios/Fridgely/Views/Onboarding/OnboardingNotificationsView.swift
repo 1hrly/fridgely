@@ -7,10 +7,11 @@ struct OnboardingNotificationsView: View {
 
     private var mascot: ImageResource {
         switch reply {
-        case .half, .one: .fridgeSolo
-        case .finished: .fridgeChampion
-        case .still: .fridgeCarrotHug
-        case .tossed: .fridgeHug
+        case .half: .fridgeHalf
+        case .one: .fridgeOne
+        case .finished: .fridgeFinished
+        case .still: .fridgeKeep
+        case .tossed: .fridgeCompost
         case nil: .fridgeBell
         }
     }
