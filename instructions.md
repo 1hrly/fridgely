@@ -17,7 +17,7 @@ Read this file and [AGENTS.md](AGENTS.md) before starting work. Use [README.md](
 
 ## iPhone development
 
-- Use the owner's physical iPhone 15 Pro only. **Never launch a simulator.** **Never require local Xcode for testing or ask the owner to install it.** Test directly on the paired phone in real time using the cloud-built preview, devicectl, in-app diagnostics and app-window captures. Extend the on-device checks when coverage is missing. Named XCTest cases describe scenarios to verify. GitHub Actions builds the native SwiftUI app and compiles the UI tests; compilation is not a test run.
+- Use the owner's physical iPhone 15 Pro only. **Never launch a simulator.** **Never require local Xcode for testing or ask the owner to install it.** Test directly on the paired phone in real time using the cloud-built preview, devicectl, in-app diagnostics and app-window captures. Extend the on-device checks when coverage is missing. Named XCTest cases describe scenarios to verify. GitHub Actions builds the native SwiftUI app and compiles the UI tests; compilation is not a test run. macOS Actions minutes bill at 10x, so pushes build iOS only on `iphone-preview` and cancel superseded runs; build `main` or TestFlight by hand with workflow_dispatch.
 - Prefer Wi-Fi for updates. Keep the paired phone unlocked on the same network as the Mac. USB is a fallback for initial pairing or connection trouble, not a prerequisite for everyday work.
 - Run these commands from the repository root. Use the existing helper rather than searching Finder for an IPA or asking the owner to sign in for every edit.
 
