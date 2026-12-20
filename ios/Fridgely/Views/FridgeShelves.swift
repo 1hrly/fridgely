@@ -388,6 +388,14 @@ struct ShelfInspector: View {
                     .padding(DS.cardPadding)
                     .softSurface()
                     stockActions
+                    if let fruit = item.batch.wholeFruit {
+                        DisclosureGroup("Whole fruit storage") {
+                            VStack(alignment: .leading, spacing: DS.small) {
+                                Text(fruit.guidance)
+                                Text("Quality estimates count from when you added this fruit. Check sooner if it was already ripe or stored warm.")
+                            }.font(FridgeType.detail).frame(maxWidth: .infinity, alignment: .leading)
+                        }.font(FridgeType.label)
+                    }
                     if !Household.shared.message.isEmpty { KitAlert(message: Household.shared.message, tone: .info) }
                     ClaimControl(item: item)
                     FreshnessNotice()

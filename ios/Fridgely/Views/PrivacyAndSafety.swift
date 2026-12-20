@@ -82,6 +82,9 @@ struct FoodSourcesView: View {
             List {
                 Section("Estimated Freshness") {
                     Text("Entered or scanned labels take priority. For some undated groceries we estimate a date from storage time, zone, opening and visible ripeness. Soon means today through the next two days outside the freezer. Fresh includes undated items. Neither is a safety rating.")
+                    Text("Whole fruit uses USDA FoodKeeper v128 ranges from the day added. We use the earliest day as a reminder. Ripeness cues can prompt an earlier check. The camera cannot measure temperature, prior storage or spoilage.")
+                    Link("Banana pantry times · Texas HHS", destination: URL(string: "https://www.hhs.texas.gov/sites/default/files/documents/food-safety-tips.pdf")!).kitTextLink()
+                    Link("Banana chilling · UC Davis", destination: URL(string: "https://postharvest.ucdavis.edu/produce-facts-sheets/banana")!).kitTextLink()
                     Text("Check the label, storage time and temperature. Harmful germs may have no smell or visible signs. Never taste food to test it. When in doubt, throw it out.")
                     Link("USDA FoodKeeper", destination: URL(string: "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app")!).kitTextLink()
                     Link("Safe cooking temperatures", destination: URL(string: "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures")!).kitTextLink()

@@ -97,6 +97,7 @@ struct FittingRow<Content: View>: View {
 
 @MainActor extension FridgeItem {
     var expiryLabel: String {
+        if self.expiresAt == nil, batch.visualRipenessScore >= 0.8, let check = batch.fruitCheck { return check }
         guard let expiresAt = effectiveExpiry else { return "No expiry date" }
         if self.expiresAt == nil {
             let label = freshness == .expired ? "Past estimate" : "Estimated"

@@ -112,6 +112,7 @@ describe("fridge assistant", () => {
       ] });
       const first = calls.find(call => call.url.startsWith("https://api.x.ai/"))!;
       expect(first.body).toMatchObject({ model: xaiEnv.XAI_VISION_MODEL, messages: [{}, { content: [{}, { image_url: { url: "data:image/jpeg;base64,/9j/2Q==" } }] }] });
+      expect(first.body.messages[0].content).toContain("Never infer age, temperature, rot, safety or an expiry date");
       expect(first.body).not.toHaveProperty("guardrails");
       expect(first.body).not.toHaveProperty("reasoning_effort");
       expect(calls.filter(call => call.url.startsWith("https://api.mistral.ai/v1/chat")).map(call => call.body.model)).toEqual([env.COUNT_MODEL]);

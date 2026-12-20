@@ -218,7 +218,10 @@ nonisolated struct KitchenCalculationEngine: Sendable {
 
     private func life(_ batch: InventoryBatch, now: Date, soonUntil: Date) -> KitchenSnapshot.Life {
         var date = batch.labelExpiryDate
-        if date == nil, let entry = catalog.ingredients[batch.catalogId] {
+        let fruit = date == nil ? FruitStorage.match(batch.name) : nil
+        if let fruit {
+            date = fruit.estimate(batch)
+        } else if date == nil, let entry = catalog.ingredients[batch.catalogId] {
             let base = switch batch.zone {
             case .fridge: entry.fridgeHours
             case .freezer: entry.freezerHours

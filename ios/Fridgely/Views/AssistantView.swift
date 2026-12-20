@@ -860,6 +860,9 @@ struct AssistantView: View {
         guard let after = edit.after else { return nil }
         let date = after.expiresAt?.formatted(date: .abbreviated, time: .omitted)
         let prefix = after.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
+        if after.batch.labelExpiryDate == nil, let date, let check = after.batch.fruitCheck {
+            return "\(check)\nEstimated \(date)"
+        }
         return date.map { "\(prefix) \($0)" } ?? "No expiry date"
     }
 

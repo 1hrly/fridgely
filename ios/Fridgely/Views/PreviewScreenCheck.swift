@@ -210,6 +210,23 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-fruitCheck") {
+                let now = Date.now
+                let engine = KitchenCalculationEngine(catalog: .standard)
+                let rows = ["Bananas", "Strawberries", "Green grapes", "Dried bananas"].map { name in
+                    let food = AssistantFood(name: name, category: "Produce", quantity: 1, unit: nil, expiry: nil)
+                    var batch = InventoryBatch.make(id: name, food: food, label: nil, previous: nil, now: now)
+                    let hours = [InventoryBatch.Zone.fridge, .pantry].map { zone in
+                        batch.zone = zone
+                        let remaining = engine.life(batch, now: now, calendar: .current).remainingHours
+                        return remaining.map { String(Int($0)) } ?? "unknown"
+                    }
+                    return ([name] + hours).joined(separator: ",")
+                }
+                try rows.joined(separator: "\n").write(to: folder.appending(path: "Fruit.csv"), atomically: true, encoding: .utf8)
+                current = "Fruit check complete"
+                return
+            }
             if let check = APIClient.guestCheck {
                 profile.aiConsentVersion = AIConsent.version
                 current = check

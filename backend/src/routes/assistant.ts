@@ -112,7 +112,11 @@ const locatedInstructions = `${scanInstructions}
 For each grocery give a tight bounding rectangle in the full, upright photo. Use fractions from 0 to 1:
 left < right measured from the left edge, top < bottom measured from the top. Never use pixels.
 Use null for bounds if uncertain or if separate packages cannot be located together.`;
+const produceInstructions = `Use the simplest specific fruit name you can identify. Keep cut, dried, canned or frozen forms explicit.
+Judge visible ripeness from color, texture and shriveling for that fruit. Reserve the top fifth for clear signs of overripeness.
+Use null for mixed stages, poor visibility or uncertainty. Never infer age, temperature, rot, safety or an expiry date.`;
 const scoredInstructions = `${locatedInstructions}
+${produceInstructions}
 For visible produce only, report visualRipenessScore from 0 (fresh-looking) to 1 (overripe-looking).
 Use null when uncertain or for other groceries. This is not a safety assessment. Never calculate a date.`;
 
@@ -185,6 +189,7 @@ Return each food once. Count visible pieces by row and report their sum. Count i
 including partial rows. Never assume a standard pack size or count a tray as one egg. Do not count reflections or packaging twice. Count bunches for loose herbs and packages
 for sealed products. Never infer weight. Only copy readable YYYY-MM-DD expiry, otherwise "".
 box = [left,top,right,bottom] around the whole group in 0..1000 coordinates from top left, or null.
+${produceInstructions}
 ripe = 0 (fresh-looking) to 100 (overripe-looking) for produce only, otherwise or if unsure null.`;
 
 const answerOnly = plan.pick({ message: true });
@@ -297,7 +302,7 @@ assistant.on("POST", ["/assistant", "/scans"], bodyLimit({
     const check = score && data.checkFridge === true;
     const body = {
       model: check ? c.env.FRIDGE_MODEL : model,
-      prompt_cache_key: check ? "fridgely-fridge-v7" : score ? "fridgely-produce-v2" : locate ? "fridgely-located-v1" : "fridgely-scan-v1",
+      prompt_cache_key: check ? "fridgely-fridge-v8" : score ? "fridgely-produce-v3" : locate ? "fridgely-located-v1" : "fridgely-scan-v1",
       messages: [
         { role: "system", content: check ? fridgeInstructions : score ? scoredInstructions : locate ? locatedInstructions : scanInstructions },
         { role: "user", content: [

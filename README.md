@@ -85,10 +85,16 @@ Set optional daily goals and choose staples under **Profile > My kitchen**. A st
 
 **Profile > Account > Inventory sync** is optional and separate from AI and Shared kitchen. It uploads the local stock history, not photos, recipes, targets or reservations. The device keeps unacknowledged events across restarts and refuses a different cloud owner. A simultaneous edit to the same batch stops sync with a conflict instead of overwriting either copy. There is no automatic conflict resolution. Local notifications and WidgetKit refresh after commit, independently of D1. The server cron checks dated stock and consumption pace, but message delivery is not implemented.
 
+### Whole fruit quality estimates
+
+Open a fruit’s amount sheet and expand **Whole fruit storage**. The app assumes a 4 °C fridge or a room-temperature pantry. It cannot measure temperature or know when you bought the fruit. It counts from addition, including after a shelf move. A label overrides this estimate. For fruit that needs to ripen first, the fridge time assumes ripe fruit. The visible ripeness score can prompt a check at 0.8 or above. This is a UI threshold, not a measured spoilage rate.
+
+`FruitStorage.swift` contains reviewed day and week ranges from the [USDA FSIS FoodKeeper dataset](https://catalog.data.gov/dataset/fsis-foodkeeper-data), [archived v128 export](https://github.com/Shashank1775/FoodSec/blob/d9c16e9255e1d5ba1d87241cae8c70219d45df5d/FoodSecApp/assets/data/foodkeeper.json) (2018). To refresh, compare the Product IDs against the new English export, including DOP fields, ripe-only tips and preparation. Prefer specific rows over group keywords. Exclude ambiguous, processed and month-only rows from this guide. Rows 266–268 use the after-ripening pantry tips. The 2–3 day banana pantry range comes from [Texas HHS, page 2](https://www.hhs.texas.gov/sites/default/files/documents/food-safety-tips.pdf). [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/banana) describes chilling below 13 °C. Chilling and ripening do not establish a date of rot.
+
 From `ios/`, run the standalone checks on a Swift 6 toolchain:
 
 ```sh
-swiftc -swift-version 6 -O Fridgely/Models/KitchenCalculationEngine.swift KitchenEngineChecks.swift -o "$TMPDIR/KitchenEngineChecks"
+swiftc -swift-version 6 -O Fridgely/Models/KitchenCalculationEngine.swift Fridgely/Models/FruitStorage.swift KitchenEngineChecks.swift -o "$TMPDIR/KitchenEngineChecks"
 "$TMPDIR/KitchenEngineChecks"
 ```
 

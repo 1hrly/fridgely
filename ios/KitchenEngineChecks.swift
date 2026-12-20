@@ -20,6 +20,21 @@ struct KitchenEngineChecks {
                                   visualRipenessScore: ripe, labelExpiryDate: label)
         }
         func life(_ batch: InventoryBatch) -> KitchenSnapshot.Life { engine.life(batch, now: now, calendar: calendar) }
+        var bananas = stock("b", "Bananas", 3, "pcs", ripe: 0.9)
+        precondition(life(bananas).remainingHours == 72 && bananas.fruitCheck?.contains("Check now") == true)
+        bananas.zone = .pantry
+        bananas.zoneEnteredAt = now.addingTimeInterval(3600)
+        precondition(life(bananas).remainingHours == 48)
+        precondition(life(stock("b", "Banana", 1, "pcs", label: now)).spoilDate == now)
+        precondition(life(stock("b", "Banana", 1, "pcs", opened: true)).spoilDate == nil)
+        precondition(life(stock("b", "Dried bananas", 1, "pcs")).spoilDate == nil)
+        precondition(life(stock("b", "Green grapes", 1, "pcs")).remainingHours == 168)
+        precondition(life(stock("s", "Strawberries", 1, "pcs", age: 24)).remainingHours == 24)
+        precondition(life(stock("s", "Strawberry", 1, "pcs", zone: .pantry)).spoilDate == nil)
+        precondition(life(stock("c", "Cherries", 1, "pcs")).remainingHours == 48)
+        precondition(life(stock("p", "Peaches", 1, "pcs")).remainingHours == 72)
+        precondition(FruitStorage.match("avocados")?.fridge == 3...4)
+        precondition(FruitStorage.match("Orange juice") == nil)
         var milk = stock("m", "Milk", 500, "ml", opened: true)
         let deduction = engine.deduction(from: milk, name: "Whole milk", quantity: 1, unit: "cup")
         precondition(deduction?.used == 240 && deduction?.left == 260)
