@@ -37,14 +37,15 @@ struct WelcomeLettering: View {
             }
             HStack(spacing: gap) {
                 Text("goes bad.")
-                    .foregroundStyle(LinearGradient(colors: [Palette.berry, Color(hex: 0xC34017)],
+                    .foregroundStyle(LinearGradient(colors: [Palette.watermelon, Color(hex: 0xF58A1F)],
                                                     startPoint: .leading, endPoint: .trailing))
                 CyclingGrocery(foods: CyclingGrocery.fruit, side: chip, delay: 1.6, running: running)
             }
         }
-        .font(.system(size: size, weight: .bold))
-        .tracking(-size * 0.02)
-        .foregroundStyle(Palette.ink)
+        .font(.system(size: size, weight: .heavy, design: .rounded))
+        .tracking(-size * 0.01)
+        .foregroundStyle(LinearGradient(colors: [Color(hex: 0x3A1D5C), Color(hex: 0x6B2E86)],
+                                        startPoint: .leading, endPoint: .trailing))
         .lineLimit(1)
         .fixedSize()
     }
