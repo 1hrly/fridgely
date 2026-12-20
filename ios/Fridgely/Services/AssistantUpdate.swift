@@ -39,6 +39,8 @@ struct AssistantUpdate {
         let activity: [StockActivity]
         let bounds: ScanBounds?
         var alternateCount: Int? = nil
+        // The stocked grocery this new scan item may duplicate. Such items start unselected.
+        var possibleMatch: String? = nil
     }
 
     let batch = UUID()
@@ -47,6 +49,8 @@ struct AssistantUpdate {
     private(set) var thumbnail: Data?
     private(set) var source: StockLedgerEvent.Kind
     private(set) var edits: [Edit]
+    // Names of stocked groceries a scan recognized and deliberately left unchanged.
+    private(set) var alreadyStocked: [String] = []
 
     // Adjust the pending observation, keeping the snapshot and ledger in agreement.
     mutating func setScanCount(_ count: Int, for id: String) {
@@ -57,7 +61,8 @@ struct AssistantUpdate {
         after.batch.initialQtyBase = amount
         after.batch.remainingQtyBase = amount
         edits[index] = Edit(id: id, before: nil, after: after,
-                            activity: [.init(kind: .add, quantity: Double(count))], bounds: edits[index].bounds)
+                            activity: [.init(kind: .add, quantity: Double(count))], bounds: edits[index].bounds,
+                            possibleMatch: edits[index].possibleMatch)
     }
 
     let oldHour: Int
@@ -146,8 +151,19 @@ struct AssistantUpdate {
             }
             guard let id = before?.id ?? after?.id else { throw APIError.http(422) }
             let alternative = change.alternateCount.flatMap { (1...1_000_000).contains($0) ? $0 : nil }
+            let twin = source == .scanIn && before == nil
+                ? change.possibleMatch.flatMap { original.indices.contains($0) ? original[$0].food.name : nil } : nil
             return Edit(id: id, before: before, after: after, activity: change.activity ?? [], bounds: change.bounds,
-                        alternateCount: source == .scanIn ? alternative : nil)
+                        alternateCount: source == .scanIn ? alternative : nil, possibleMatch: twin)
+        }
+        if source == .scanIn {
+            let changed = Set(plan.changes.map(\.index))
+            var seen = Set<Int>()
+            alreadyStocked = (plan.alreadyStocked ?? []).compactMap { entry in
+                guard original.indices.contains(entry.index), !changed.contains(entry.index),
+                      seen.insert(entry.index).inserted else { return nil }
+                return original[entry.index].food.name
+            }
         }
     }
 

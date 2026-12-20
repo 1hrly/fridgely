@@ -385,7 +385,9 @@ assistant.on("POST", ["/assistant", "/scans"], bodyLimit({
         if (item.category && item.category !== "Produce") continue;
         changes.push({ index, item, produceConcern, alternateCount: undefined });
       }
-      return c.json({ ...result, changes, fridgeDetected: true,
+      // A produce check already lists that grocery; don't repeat it as untouched stock.
+      const stocked = result.alreadyStocked?.filter(({ index }) => !changes.some(change => change.index === index));
+      return c.json({ ...result, changes, fridgeDetected: true, alreadyStocked: stocked?.length ? stocked : undefined,
         message: changes.length ? "Review the groceries found in your photo." : result.message });
     }
     return structuredResponse(c, body, score ? scoredScan : locate ? locatedScan : plan,

@@ -63,6 +63,13 @@ nonisolated struct AssistantPlan: Decodable, Sendable {
         var produceConcern: ProduceConcern? = nil
         var visualRipenessScore: Double? = nil
         var alternateCount: Int? = nil
+        // A new scan name that may be this inventory index under another name ("mint" for parsley).
+        var possibleMatch: Int? = nil
+    }
+
+    // Groceries the scan recognized but skipped because they are already in stock.
+    struct Seen: Decodable, Sendable {
+        let index: Int
     }
 
     let message: String
@@ -70,6 +77,7 @@ nonisolated struct AssistantPlan: Decodable, Sendable {
     let checkinHour: Int?
     var fridgeDetected: Bool? = nil
     var kitchenEdits: KitchenEdits? = nil
+    var alreadyStocked: [Seen]? = nil
 
     nonisolated struct KitchenEdits: Decodable, Sendable {
         let people: Int?

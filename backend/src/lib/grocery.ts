@@ -20,6 +20,40 @@ export function groceryKey(name: string) {
   return aliases.get(key) ?? key;
 }
 
+// Vision models name the same bunch of herbs or greens differently from scan to scan
+// ("parsley" today, "mint" tomorrow). Such a name is only a possible repeat, never a match:
+// the person decides. Generic names ("herbs", "greens") belong to both groups.
+const lookalikeGroups = new Map<string, string[]>();
+for (const [group, names] of [
+  ["herb", "mint|parsley|flat leaf parsley|curly parsley|coriander (cilantro) leaves|basil|dill|chives|oregano|thyme|rosemary|sage|tarragon|chervil|lemongrass|curry leaves"],
+  ["greens", "spinach|baby spinach|kale|chard|swiss chard|collard greens|watercress|bok choy|pak choi|arugula|microgreens"],
+  ["heads", "lettuce|romaine|romaine lettuce|iceberg lettuce|cabbage|green cabbage|napa cabbage|salad|mixed salad|salad leaves"],
+  ["herb|greens|heads", "herbs|fresh herbs|mixed herbs|leafy herbs|greens|leafy greens|salad greens|mixed greens|leaves|green leaves"],
+] as const) {
+  for (const name of names.split("|")) lookalikeGroups.set(name, group.split("|"));
+}
+
+function lookalikeGroup(name: string) {
+  const key = groceryKey(name).replace(/^(?:fresh|bunch of|a bunch of) /, "");
+  return lookalikeGroups.get(groceryKey(key)) ?? lookalikeGroups.get(key.replace(/(?<=[^s])s$/, ""));
+}
+
+// True when two differently named groceries could be the same thing on the shelf.
+// For produce a qualified name also resembles the plain one ("baby cucumbers", "cucumber").
+// Elsewhere it does not: "almond milk" is not "milk".
+export function lookalike(a: string, b: string, produce = false) {
+  if (groceryKey(a) === groceryKey(b)) return false;
+  const left = lookalikeGroup(a), right = lookalikeGroup(b);
+  if (left && right && left.some(group => right.includes(group))) return true;
+  if (!produce) return false;
+  const words = (name: string) => groceryKey(name).split(" ");
+  const plain = (long: string, short: string) => {
+    const parts = words(long);
+    return parts.length > 1 && parts.length <= 3 && !short.includes(" ") && groceryKey(parts.at(-1)!) === groceryKey(short);
+  };
+  return plain(a, b) || plain(b, a);
+}
+
 // A package alone is not an identifiable food. Keep named contents like
 // "milk bottle" or "jar of olives", even when the container is visible.
 const packaging = /^(?:(?:food|contents|leftovers) in (?:a )?)?(?:(?:small|large|plastic|sealed|opaque|clear|dark|glass|metal|green|blue|red|white|unknown|unidentified|food) )*(?:containers?|bottles?|cans?|jars?|boxes|box|cartons?|packages?)$/i;

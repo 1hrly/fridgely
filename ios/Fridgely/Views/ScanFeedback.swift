@@ -3,12 +3,14 @@ import SwiftUI
 struct ScanFeedback: View {
     enum Stage: Equatable {
         case scanning, missed, matched(Int), unconfirmed
+        // Every recognized grocery is already in stock, so there is nothing to add.
+        case stocked([String])
 
         var tone: KitTone {
             switch self {
             case .scanning: .discovery
             case .missed, .unconfirmed: .danger
-            case .matched: .success
+            case .matched, .stocked: .success
             }
         }
 
@@ -16,7 +18,7 @@ struct ScanFeedback: View {
             switch self {
             case .scanning: .fridgeShelfScan
             case .missed, .unconfirmed: .fridgeScanMiss
-            case .matched: .fridgeScanMatch
+            case .matched, .stocked: .fridgeScanMatch
             }
         }
 
@@ -26,6 +28,7 @@ struct ScanFeedback: View {
             case .missed: "I can’t see an open fridge"
             case .unconfirmed: "No new groceries found"
             case .matched: "Fridge scanned!"
+            case .stocked: "Already in your fridge"
             }
         }
 
@@ -37,6 +40,8 @@ struct ScanFeedback: View {
             case .matched(0): "I didn’t spot any new groceries to add."
             case .matched(1): "Review one grocery from your scan."
             case .matched(let count): "Review \(count) groceries from your scan."
+            case .stocked(let names):
+                "I recognized \(names.formatted(.list(type: .and))). They’re already on your list, so there’s nothing new to add."
             }
         }
 

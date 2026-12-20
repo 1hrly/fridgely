@@ -373,8 +373,16 @@ struct AssistantView: View {
                 let food = AssistantFood(name: entry.0, category: nil, quantity: entry.1, unit: entry.2, expiry: nil)
                 return AssistantPlan.Change(index: -1, item: food, bounds: i == 5 ? nil : box, alternateCount: i == 3 ? 5 : nil)
             }
-            let plan = AssistantPlan(message: "Review", changes: changes, checkinHour: nil)
-            let batch = try AssistantUpdate(plan, original: [], hour: profile.checkinHour, source: .scanIn)
+            // Stock the review recognizes: bananas are skipped, mint may be the parsley already on the list.
+            let stock = try ["Parsley", "Bananas"].map {
+                try AssistantUpdate.Snapshot(food: AssistantFood(name: $0, category: "Produce", quantity: 1, unit: nil, expiry: nil), replacing: nil)
+            }
+            let mint = AssistantPlan.Change(index: -1, item: AssistantFood(name: "Mint", category: "Produce", quantity: 1, unit: nil, expiry: nil),
+                                            possibleMatch: 0)
+            var plan = AssistantPlan(message: "Review", changes: changes + [mint], checkinHour: nil)
+            plan.alreadyStocked = [.init(index: 1)]
+            let batch = try AssistantUpdate(plan, original: stock, hour: profile.checkinHour, source: .scanIn)
+            skipped = Set(batch.edits.filter { $0.possibleMatch != nil }.map(\.id))
             update = batch
             scanPreview = UIImage(named: "SampleFridge.jpg")
             scanStage = .matched(batch.edits.count)
@@ -547,7 +555,7 @@ struct AssistantView: View {
         } else if needsConsent {
             AIConsentView(profile: profile)
         } else if let scanStage, scanStage.canReview, let scanPreview, let update {
-            ScanBasket(image: scanPreview, edits: update.edits) {
+            ScanBasket(image: scanPreview, edits: update.edits, stocked: update.alreadyStocked) {
                 withAnimation(chatMotion ? .easeInOut(duration: 0.34) : nil) { self.scanStage = nil }
             }
             .transition(.opacity)
@@ -585,7 +593,8 @@ struct AssistantView: View {
                             generation(activity)
                         }
                     } else if let update, let scanPreview, !saved {
-                        ScanGrid(image: scanPreview, edits: update.edits, skipped: skipped, toggle: toggleEdit, dateLabel: dateLabel) { id, count in
+                        ScanGrid(image: scanPreview, edits: update.edits, stocked: update.alreadyStocked, skipped: skipped,
+                                 toggle: toggleEdit, dateLabel: dateLabel) { id, count in
                             self.update?.setScanCount(count, for: id)
                             Haptics.tick()
                         }
@@ -828,6 +837,9 @@ struct AssistantView: View {
                                 if batch.source == .scanIn, let concern = edit.after?.shelf.produceConcern {
                                     Text(concern.reason).font(FridgeType.caption).foregroundStyle(Palette.amber)
                                 }
+                                if !saved, let twin = edit.possibleMatch {
+                                    Text("Maybe your \(twin)? Tick to add as new").font(FridgeType.caption).foregroundStyle(Palette.amber)
+                                }
                                 if let date = dateLabel(edit) {
                                     Text(date).font(FridgeType.caption).foregroundStyle(Palette.muted)
                                 }
@@ -844,6 +856,9 @@ struct AssistantView: View {
                     .accessibilityAddTraits(!saved && !skipped.contains(edit.id) ? .isSelected : [])
                     .disabled(saved)
                 }
+            }
+            if batch.source == .scanIn, !saved, !batch.alreadyStocked.isEmpty {
+                AlreadyStocked(names: batch.alreadyStocked)
             }
             if let settings = batch.settings {
                 Text("My kitchen").font(FridgeType.label)
@@ -1018,7 +1033,8 @@ struct AssistantView: View {
             let batch = try AssistantUpdate(plan, original: original, hour: hour, smartTiming: kitchen.smartTiming,
                                             kitchen: photo == nil ? kitchen : nil,
                                             source: photo == nil ? .manualScrub : .scanIn)
-            skipped.removeAll()
+            // A possible repeat under another name waits for the person to tick it.
+            skipped = Set(batch.edits.filter { $0.possibleMatch != nil }.map(\.id))
             saved = false
             update = batch.isEmpty ? nil : batch
             if photo == nil {
@@ -1027,7 +1043,8 @@ struct AssistantView: View {
             } else {
                 // Older Workers cannot distinguish a repeat scan from an unrelated image.
                 withAnimation(chatMotion ? .easeInOut(duration: 0.25) : nil) {
-                    scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
+                    scanStage = batch.edits.isEmpty && !batch.alreadyStocked.isEmpty ? .stocked(batch.alreadyStocked)
+                        : plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
                 }
                 Haptics.notify(scanStage == .unconfirmed ? .warning : .success)
             }
@@ -1035,7 +1052,8 @@ struct AssistantView: View {
                 let name = edit.after?.food.name ?? edit.before?.food.name ?? ""
                 return "\(name): \(detail(edit))"
             }
-            output = (photo == nil ? "answer" : "scan", ([plan.message] + details + (batch.settings?.summary ?? [])).joined(separator: "\n"))
+            let stocked = batch.alreadyStocked.isEmpty ? [] : ["Already in your fridge: " + batch.alreadyStocked.joined(separator: ", ")]
+            output = (photo == nil ? "answer" : "scan", ([plan.message] + details + stocked + (batch.settings?.summary ?? [])).joined(separator: "\n"))
         } catch APIError.unauthorized {
             KeychainStore.set(nil, for: APIClient.assistantKey)
             signedIn = false

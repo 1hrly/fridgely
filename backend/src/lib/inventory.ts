@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { groceryKey } from "./grocery";
+import { groceryKey, lookalike } from "./grocery";
 import { measure } from "./catalog";
 
 const name = z.string().trim().min(1).max(100);
@@ -55,6 +55,9 @@ export function applyPlan(original: Item[], proposed: z.infer<typeof plan | type
   const locations = new Map<number, z.infer<typeof bounds>>();
   const scores = new Map<number, number>();
   const activity = new Map<number, { kind: string; quantity: number }[]>();
+  // A scan reports what it recognized but skipped, and flags new names that may be stock under another name.
+  const stocked: number[] = [];
+  const similar = new Map<number, number>();
   const singleDate = hint && proposed.actions.filter((a) => a.expiry).length === 1;
   for (const action of proposed.actions) {
     const { operation, target, name, unit, category } = action;
@@ -65,7 +68,10 @@ export function applyPlan(original: Item[], proposed: z.infer<typeof plan | type
     const key = scan ? groceryKey : normalized;
     const matches = rows.flatMap((row, i) => row && key(row.name) === key(name) ? [i] : []);
     // A photo is evidence of presence, not a purchase. Never increment on a repeat scan.
-    if (scan && matches.length) continue;
+    if (scan && matches.length) {
+      if (matches[0] < original.length && !stocked.includes(matches[0])) stocked.push(matches[0]);
+      continue;
+    }
     if (matches.length > 1 || (target !== -1 && target !== matches[0])) return null;
     const index = matches[0];
     const current = rows[index];
@@ -75,6 +81,11 @@ export function applyPlan(original: Item[], proposed: z.infer<typeof plan | type
       if (scan && "bounds" in action && action.bounds) locations.set(rows.length, action.bounds);
       if (scan && category === "Produce" && "visualRipenessScore" in action && action.visualRipenessScore !== null) {
         scores.set(rows.length, action.visualRipenessScore);
+      }
+      if (scan) {
+        const produce = category === "Produce";
+        const twin = original.findIndex(row => lookalike(row.name, name, produce && (!row.category || row.category === "Produce")));
+        if (twin !== -1) similar.set(rows.length, twin);
       }
       activity.set(rows.length, [{ kind: operation, quantity }]);
       rows.push({ name, category, quantity, unit: unit || null, expiry: expiry || null });
@@ -108,11 +119,15 @@ export function applyPlan(original: Item[], proposed: z.infer<typeof plan | type
       ...(includeActivity && { activity: activity.get(i) ?? [] }),
       ...(locations.has(i) && { bounds: locations.get(i) }),
       ...(scores.has(i) && { visualRipenessScore: scores.get(i) }),
+      ...(similar.has(i) && { possibleMatch: similar.get(i) }),
     }];
   });
   return {
-    message: scan && !changes.length ? "No new groceries detected." : proposed.message,
+    message: scan && !changes.length
+      ? stocked.length ? "Everything recognized is already on your list." : "No new groceries detected."
+      : proposed.message,
     checkinHour: proposed.checkinHour === -1 ? null : proposed.checkinHour,
     changes,
+    ...(stocked.length && { alreadyStocked: stocked.map(index => ({ index })) }),
   };
 }

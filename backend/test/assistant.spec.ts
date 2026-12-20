@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { lookalike } from "../src/lib/grocery";
 import { applyPlan, expiryHint, plan } from "../src/lib/inventory";
 import { issueSession } from "../src/routes/auth";
 import { mockMistral } from "./mistral";
@@ -69,9 +70,13 @@ describe("fridge assistant", () => {
     const counter = JSON.parse(mock.mock.calls[4][1].body);
     expect(counter.model).toBe(env.COUNT_MODEL);
     expect(counter).not.toHaveProperty("reasoning_effort");
-    for (const input of [{ ...fresh, inventory: [eggs] }, { ...check, photo: "/9j/AQ==" }]) {
-      expect(await (await post("scans", input, "fridge")).json()).toMatchObject({ fridgeDetected: true, changes: [] });
-    }
+    expect(await (await post("scans", { ...fresh, inventory: [eggs] }, "fridge")).json()).toMatchObject({
+      fridgeDetected: true, changes: [], alreadyStocked: [{ index: 0 }],
+      message: "Everything recognized is already on your list.",
+    });
+    const empty = await (await post("scans", { ...check, photo: "/9j/AQ==" }, "fridge")).json();
+    expect(empty).toMatchObject({ fridgeDetected: true, changes: [] });
+    expect(empty).not.toHaveProperty("alreadyStocked");
     expect(mock).toHaveBeenCalledTimes(9);
   });
 
@@ -95,6 +100,8 @@ describe("fridge assistant", () => {
     expect(result.changes[3]).not.toHaveProperty("produceConcern");
     expect(result.changes[4]).not.toHaveProperty("produceConcern");
     expect(result.changes[5]).not.toHaveProperty("activity");
+    // The produce check already shows the tomatoes; they are not listed again as untouched stock.
+    expect(result).not.toHaveProperty("alreadyStocked");
     expect(JSON.parse(mock.mock.calls[0][1].body).messages[0].content).toContain("wedged");
     mock.mockImplementation(() => recognized({ scene: "drawer", groceries: [tomato] }));
     expect(await (await post("scans", { ...scan, inventory: [stock, stock] })).json()).toMatchObject({ changes: [] });
@@ -423,6 +430,43 @@ describe("fridge assistant", () => {
       plate: { ...meal, nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0 } },
     });
     expect(mock).toHaveBeenCalledOnce();
+  });
+
+  it("lists recognized stock it skipped and flags new names that may be the same grocery", () => {
+    const stock = [
+      { name: "Bananas", category: "Produce", quantity: 5 }, { name: "Parsley", category: "Produce", quantity: 1 },
+      { name: "Cucumbers", category: "Produce", quantity: 4 }, { name: "Milk", category: "Dairy", quantity: 1 },
+    ];
+    const seen = (name: string, category = "Produce") => ({ operation: "add", target: -1, name, category, quantity: 1, unit: "", expiry: "" });
+    const proposal = plan.parse({ message: "Review.", checkinHour: -1, actions: [
+      seen("Banana"), seen("Mint"), seen("Oranges"), seen("Bananas"), seen("Baby cucumbers"), seen("Almond milk", "Dairy"),
+    ] });
+    const result = applyPlan(stock, proposal, true);
+    expect(result?.alreadyStocked).toEqual([{ index: 0 }]);
+    expect(result?.changes).toMatchObject([
+      { index: -1, item: { name: "Mint" }, possibleMatch: 1 },
+      { index: -1, item: { name: "Oranges" } },
+      { index: -1, item: { name: "Baby cucumbers" }, possibleMatch: 2 },
+      { index: -1, item: { name: "Almond milk" } },
+    ]);
+    expect(result?.changes[1]).not.toHaveProperty("possibleMatch");
+    expect(result?.changes[3]).not.toHaveProperty("possibleMatch");
+    // Chat edits never carry scan-only fields.
+    expect(applyPlan(stock, plan.parse({ ...output, actions: [add] }), false)).not.toHaveProperty("alreadyStocked");
+  });
+
+  it("treats herbs and leafy greens the models confuse as possible repeats, but not other foods", () => {
+    for (const [a, b] of [["Mint", "Parsley"], ["cilantro", "Basil"], ["Fresh herbs", "dill"], ["Spinach", "Kale"],
+                          ["Cabbage", "Lettuce"], ["leafy greens", "Spinach"], ["Herbs", "Romaine lettuce"]]) {
+      expect(lookalike(a, b), `${a} / ${b}`).toBe(true);
+    }
+    for (const [a, b] of [["Mint", "Spinach"], ["Parsley", "Cabbage"], ["Tomato", "Tomatoes"], ["Mint", "Mint"],
+                          ["Spinach", "Bananas"], ["Almond milk", "Milk"]]) {
+      expect(lookalike(a, b), `${a} / ${b}`).toBe(false);
+    }
+    expect(lookalike("Cherry tomatoes", "Tomato", true)).toBe(true);
+    expect(lookalike("Orange juice", "Oranges", true)).toBe(false);
+    expect(lookalike("Almond milk", "Milk", false)).toBe(false);
   });
 
   it("reports actual use and waste amounts separately from corrections when learning is requested", async () => {
