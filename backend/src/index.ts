@@ -11,6 +11,7 @@ import { recipes } from "./routes/recipes";
 import { replies } from "./routes/replies";
 import { information, reports } from "./routes/review";
 import { webhooks } from "./routes/webhooks";
+import { shelfLife } from "./routes/shelfLife";
 import { runCheckins } from "./scheduler";
 import type { AppEnv } from "./types";
 
@@ -18,6 +19,7 @@ const app = new Hono<AppEnv>();
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", information);
+app.route("/", shelfLife);
 app.route("/auth", auth);
 app.route("/guest", guest);
 app.route("/webhooks", webhooks);
