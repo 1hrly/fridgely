@@ -58,6 +58,7 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
+            case "ScanAccess": AssistantView(profile: profile, mode: .scan)
             case "Interactions": DashboardView(profile: profile)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
@@ -209,6 +210,11 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if APIClient.liveScanCheck || ProcessInfo.processInfo.arguments.contains("-localScanCheck") {
+                profile.aiConsentVersion = AIConsent.version
+                current = "ScanAccess"
+                return
+            }
             if InteractionCheck.enabled {
                 current = "Interactions"
                 try await InteractionCheck.run(in: folder) {

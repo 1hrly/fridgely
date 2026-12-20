@@ -33,7 +33,13 @@ nonisolated struct APIClient: Sendable {
     static let householdKey = "household_session"
 
     static var hasAssistantSession: Bool {
-        !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
+        #if IPHONE_PREVIEW
+        if liveScanCheck { return KeychainStore.get(pairingKey) != nil }
+        guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return false }
+        return KeychainStore.get(assistantKey) != nil || KeychainStore.get(pairingKey) != nil
+        #else
+        return !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
+        #endif
     }
 
     static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String ?? "")!
@@ -60,6 +66,9 @@ nonisolated struct APIClient: Sendable {
 
     #if IPHONE_PREVIEW
     static let pairingKey = "tester_pairing"
+    static let liveScanCheck = ["-uiTesting", "-screenCheck", "-liveScanCheck"].allSatisfy {
+        ProcessInfo.processInfo.arguments.contains($0)
+    }
 
     // The paired Mac can provision the preview without embedding credentials in the IPA.
     static func importTesterPairing() {
@@ -90,16 +99,25 @@ nonisolated struct APIClient: Sendable {
     #endif
 
     private func assistantPost<T: Decodable>(_ path: String, body: Data) async throws -> T {
-        guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
         do {
+            // A missing short-lived session and an expired one take the same renewal path.
+            #if IPHONE_PREVIEW
+            let cached = Self.liveScanCheck ? nil : KeychainStore.get(Self.assistantKey)
+            #else
+            let cached = KeychainStore.get(Self.assistantKey)
+            #endif
+            guard let session = cached else { throw APIError.unauthorized }
             return try await send("POST", path, body: body, contentType: "application/json", session: session)
         } catch APIError.unauthorized {
             #if IPHONE_PREVIEW
             guard let code = KeychainStore.get(Self.pairingKey) else { throw APIError.unauthorized }
             let renewed = try await previewSession(code: code)
             try Task.checkCancellation()
-            guard KeychainStore.get(Self.pairingKey) == code else { throw APIError.unauthorized }
-            KeychainStore.set(renewed, for: Self.assistantKey)
+            // Serialize the check and save with Profile revocation on the main actor.
+            try await MainActor.run {
+                guard KeychainStore.get(Self.pairingKey) == code else { throw APIError.unauthorized }
+                KeychainStore.set(renewed, for: Self.assistantKey)
+            }
             return try await send("POST", path, body: body, contentType: "application/json", session: renewed)
             #else
             throw APIError.unauthorized

@@ -43,6 +43,7 @@ struct AssistantView: View {
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
     #if IPHONE_PREVIEW
+    @State private var checkedScan = false
     var archiveCheck = false
     var chatCheck: ((Bool) -> Void)? = nil
     #endif
@@ -124,6 +125,14 @@ struct AssistantView: View {
         if mode == .plate, APIClient.plateFixture != nil { return true }
         #endif
         return signedIn
+    }
+
+    private var localScan: Bool {
+        #if IPHONE_PREVIEW
+        mode == .scan && !needsConsent && !canUseAssistant && !chatting
+        #else
+        false
+        #endif
     }
 
     private var title: String {
@@ -294,7 +303,11 @@ struct AssistantView: View {
         .interactiveDismissDisabled(isWorking)
         .onAppear { restoreChats() }
         .onDisappear { persistChats() }
-        .onChange(of: chatPhase) { if chatPhase != .active { persistChats() } }
+        .onChange(of: chatPhase) {
+            if chatPhase != .active { persistChats() }
+            else { signedIn = APIClient.hasAssistantSession }
+        }
+        .onChange(of: needsConsent) { signedIn = APIClient.hasAssistantSession }
         .task(id: message) {
             guard mode == .ask, restored, pendingQuestion == nil else { return }
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -304,6 +317,12 @@ struct AssistantView: View {
         .task {
             if archiveCheck { await verifySavedChats(); return }
             let args = ProcessInfo.processInfo.arguments
+            if mode == .scan && !checkedScan && args.contains("-uiTesting") && args.contains("-screenCheck")
+                && (APIClient.liveScanCheck || args.contains("-localScanCheck")) {
+                checkedScan = true
+                await verifyScanAccess()
+                return
+            }
             if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
                 await captureBubbleMotion()
                 return
@@ -349,6 +368,54 @@ struct AssistantView: View {
     }
 
     #if IPHONE_PREVIEW
+    // Mounted only with an in-memory store. Do not send a request in the local check.
+    private func verifyScanAccess() async {
+        let live = APIClient.liveScanCheck
+        let name = live ? "LiveScan" : "LocalScan"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(name + ".txt")
+        func record(_ line: String) {
+            try? line.write(to: file, atomically: true, encoding: .utf8)
+        }
+        record("Starting")
+        do {
+            try await Task.sleep(for: .milliseconds(650))
+            guard !needsConsent, canUseAssistant == live else { record("FAIL scanner unavailable"); return }
+            try LiveMistralCheck.capture(name + "Picker")
+            let image: UIImage
+            if live {
+                guard let sample = UIImage(named: "SampleFridge.jpg") else { record("FAIL missing sample"); return }
+                image = sample
+            } else {
+                image = UIGraphicsImageRenderer(size: CGSize(width: 500, height: 340)).image { ctx in
+                    UIColor.white.setFill()
+                    ctx.fill(CGRect(x: 0, y: 0, width: 500, height: 340))
+                    for (i, label) in ["MILK", "Eggs", "Milk"].enumerated() {
+                        (label as NSString).draw(at: CGPoint(x: 60, y: 25 + i*100),
+                                                 withAttributes: [.font: UIFont.systemFont(ofSize: 52), .foregroundColor: UIColor.black])
+                    }
+                }
+            }
+            guard let jpeg = ImageCompressor.jpeg(from: image) else { record("FAIL JPEG"); return }
+            let before = items.map(\.id)
+            record("Scanning")
+            await ask(photo: jpeg)
+            try await Task.sleep(for: .milliseconds(500))
+            try LiveMistralCheck.capture(name + "Result")
+            guard let update, !update.isEmpty, errorMessage == nil, localScan != live,
+                  before == items.map(\.id), !saved else {
+                record("FAIL " + (errorMessage ?? "no review or wrong scan mode"))
+                return
+            }
+            if !live && update.edits.compactMap({ $0.after?.food.name }) != ["Milk"] {
+                record("FAIL duplicate labels"); return
+            }
+            scanStage = nil
+            try await Task.sleep(for: .milliseconds(500))
+            try LiveMistralCheck.capture(name + "Review")
+            record("PASS \(update.edits.count) proposed groceries, \(update.edits.compactMap(\.bounds).count) markers, stock unchanged")
+        } catch { record("FAIL " + error.localizedDescription) }
+    }
+
     // Offline fixture in the in-memory screen check. No chat requests or live profile edits.
     private func captureBubbleMotion() async {
         do {
@@ -428,6 +495,14 @@ struct AssistantView: View {
     }
     #endif
 
+    #if IPHONE_PREVIEW
+    private func labelScan(_ photo: Data, inventory: [AssistantFood]) async throws -> AssistantPlan {
+        let labels = try await PackageLabels.read(photo)
+        try Task.checkCancellation()
+        return PackageLabels.plan(labels, inventory: inventory)
+    }
+    #endif
+
     private func captured(_ image: UIImage) {
         guard let data = ImageCompressor.jpeg(from: image) else {
             errorMessage = "Couldn't read the photo. Please try again."
@@ -465,7 +540,7 @@ struct AssistantView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.sectionSpacing) {
-                    if !canUseAssistant {
+                    if !canUseAssistant && !localScan {
                         signIn
                     } else if let activity {
                         if mode == .recipes {
@@ -478,7 +553,7 @@ struct AssistantView: View {
                         changes(update)
                     } else if mode == .plate || mode == .scan {
                         if !answer.isEmpty { KitMarkdown(text: answer) }
-                        ScanView(profile: profile, plate: mode == .plate, onCapture: captured)
+                        ScanView(profile: profile, plate: mode == .plate, onCapture: captured, labelsOnly: localScan)
                     } else if mode == .recipes {
                         remixControls
                         if let recipes {
@@ -502,7 +577,7 @@ struct AssistantView: View {
             }
             .id(update == nil ? recipes?.first?.recipe.key : nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if canUseAssistant && !isWorking, let update, !saved {
+                if (canUseAssistant || localScan) && !isWorking, let update, !saved {
                     reviewActions(update)
                 } else if canUseAssistant && !isWorking, update == nil, let recipe = recipes?.first?.recipe {
                     dinnerActions(recipe)
@@ -686,6 +761,10 @@ struct AssistantView: View {
                 .fridgeHeading(FridgeType.heading)
             if mode == .plate, let plate, let macros = NutritionEstimate.from(plate.ingredients) { MacroLabel(macros: macros) }
             if !saved, let scanPreview {
+                if localScan {
+                    Text("Label suggestions from this iPhone. Check each name and quantity. No dates were read.")
+                        .font(FridgeType.detail)
+                }
                 ReviewPhoto(image: scanPreview, edits: batch.edits, skipped: skipped, toggle: toggleEdit)
                 if batch.edits.contains(where: { $0.bounds != nil }) {
                     Text("Tap a number or a row to include or skip it. Locations are approximate.")
@@ -874,7 +953,21 @@ struct AssistantView: View {
             let consent = try AIConsent(profile)
             let plan: AssistantPlan
             if let photo {
+                #if IPHONE_PREVIEW
+                if localScan {
+                    plan = try await labelScan(photo, inventory: original.map(\.food))
+                } else {
+                    do {
+                        plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent, checkFridge: true)
+                    } catch APIError.unauthorized {
+                        guard !needsConsent else { throw APIError.permissionRequired }
+                        signedIn = false
+                        plan = try await labelScan(photo, inventory: original.map(\.food))
+                    }
+                }
+                #else
                 plan = try await APIClient.shared.scan(photo: photo, inventory: original.map(\.food), consent: consent, checkFridge: true)
+                #endif
             } else {
                 let input = ChatRequest(message: question, history: history, user: profile, inventory: original.map(\.food),
                                         expired: stock.indices.filter { stock[$0].freshness == .expired }, energy: energy)
@@ -910,6 +1003,12 @@ struct AssistantView: View {
                 animatedTurn = history.count
                 history.append(ChatTurn(question: question, answer: plan.message))
             } else {
+                if localScan {
+                    scanStage = nil
+                    if batch.isEmpty { scanPreview = nil; answer = plan.message }
+                    output = nil
+                    return
+                }
                 // Older Workers cannot distinguish a repeat scan from an unrelated image.
                 scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
                 Haptics.notify(scanStage == .unconfirmed ? .warning : .success)
