@@ -1157,10 +1157,13 @@ struct AssistantView: View {
                 let right = matches.first { $0.id == rhs.key }?.rescueScore ?? 0
                 return left == right ? brief.rank(lhs, recovery: recovery) > brief.rank(rhs, recovery: recovery) : left > right
             }
-            recipes = try ranked.prefix(3).map { recipe in
-                let batch = try AssistantUpdate(recipe: recipe, original: original, hour: profile.checkinHour)
-                return RecipeIdeasView.Option(recipe: recipe, batch: batch)
+            // Skip an idea that can't be deducted from stock instead of discarding every idea.
+            let options = ranked.compactMap { recipe in
+                (try? AssistantUpdate(recipe: recipe, original: original, hour: profile.checkinHour))
+                    .map { RecipeIdeasView.Option(recipe: recipe, batch: $0) }
             }
+            if options.isEmpty && !ideas.isEmpty { throw APIError.http(422) }
+            recipes = Array(options.prefix(3))
         } catch APIError.unauthorized {
             KeychainStore.set(nil, for: APIClient.assistantKey)
             signedIn = false
