@@ -1,5 +1,5 @@
 export type AppEnv = {
-  Bindings: Env & { PREVIEW_ACCESS_CODE?: string };
+  Bindings: Env & { PREVIEW_ACCESS_CODE?: string; XAI_API_KEY?: string; XAI_VISION_MODEL?: string };
   Variables: { userId: string; generation?: string };
 };
 

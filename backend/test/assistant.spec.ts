@@ -52,10 +52,11 @@ describe("fridge assistant", () => {
     mockMistral(mock);
     const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true };
     const actions = [{ ...add, bounds: null, visualRipenessScore: null }];
-    const groceries = [{ ...eggs, bounds: null, visualRipenessScore: null }];
+    const groceries = [{ name: "Eggs", category: "Dairy", count: 6, expiry: eggs.expiry, box: null, ripe: null }];
     for (const data of [{ ...output, actions }, { groceries, scene: "other" }, { groceries, scene: "shelves" },
                         { groceries, scene: "shelves" }, { groceries: [], scene: "drawer" }]) {
       mock.mockImplementationOnce(() => recognized(data));
+      if ("scene" in data) mock.mockImplementationOnce(() => recognized(data));
     }
     const check = { ...scan, checkFridge: true };
     expect((await post("scans", scan, "fridge")).status).toBe(200);
@@ -64,11 +65,104 @@ describe("fridge assistant", () => {
     expect(await (await post("scans", fresh, "fridge")).json()).toMatchObject({
       fridgeDetected: true, changes: [{ item: { name: "Eggs" } }],
     });
-    expect(JSON.parse(mock.mock.calls[2][1].body).model).toBe(env.FRIDGE_MODEL);
+    expect(JSON.parse(mock.mock.calls[3][1].body)).toMatchObject({ model: env.FRIDGE_MODEL, reasoning_effort: "none" });
+    const counter = JSON.parse(mock.mock.calls[4][1].body);
+    expect(counter.model).toBe(env.COUNT_MODEL);
+    expect(counter).not.toHaveProperty("reasoning_effort");
     for (const input of [{ ...fresh, inventory: [eggs] }, { ...check, photo: "/9j/AQ==" }]) {
       expect(await (await post("scans", input, "fridge")).json()).toMatchObject({ fridgeDetected: true, changes: [] });
     }
-    expect(mock).toHaveBeenCalledTimes(5);
+    expect(mock).toHaveBeenCalledTimes(9);
+  });
+
+  it("returns visible counts and scales compact observations without inventing invalid markers", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
+    const tomatoes = { name: "Tomatoes", category: "Produce", count: 4, expiry: "", box: [150, 400, 900, 970], ripe: 34 };
+    const carton = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: [600, 600, 200, 400], ripe: null };
+    mock.mockImplementationOnce(() => recognized({ scene: "shelves", groceries: [tomatoes, { ...carton, count: 12 }] }));
+    mock.mockImplementationOnce(() => recognized({ scene: "shelves", groceries: [{ ...carton, name: "Egg" }] }));
+    const result = await (await post("scans", input)).json();
+    expect(result).toMatchObject({ changes: [
+      { item: { name: "Tomatoes", quantity: 4, unit: null }, bounds: { left: 0.15, top: 0.4, right: 0.9, bottom: 0.97 }, visualRipenessScore: 0.34 },
+      { item: { name: "Eggs", quantity: 10, unit: null }, alternateCount: 12 },
+    ] });
+    expect(result).not.toHaveProperty("changes.1.bounds");
+    for (const count of [0, -1, 1.5]) {
+      mock.mockImplementation(() => recognized({ scene: "shelves", groceries: [{ ...carton, count }] }));
+      expect((await post("scans", input)).status).toBe(502);
+    }
+  });
+
+  it("reads photos with xAI first, keeps the counter on Mistral and falls back when xAI fails", async () => {
+    const calls: { url: string; body: { model: string; messages: { content: unknown }[] } & Record<string, unknown> }[] = [];
+    const egg = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: [40, 37, 73, 49], ripe: null };
+    let xai = () => recognized({ scene: "shelves", groceries: [egg] });
+    mockMistral((url, init) => {
+      calls.push({ url, body: JSON.parse(init.body as string) });
+      return url.startsWith("https://api.x.ai/") ? xai() : recognized({ scene: "shelves", groceries: [{ ...egg, count: 9 }] });
+    });
+    const xaiEnv = env as typeof env & { XAI_API_KEY?: string; XAI_VISION_MODEL?: string };
+    xaiEnv.XAI_API_KEY = "mock-only";
+    try {
+      const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
+      expect(await (await post("scans", input)).json()).toMatchObject({ changes: [
+        { item: { quantity: 9 }, alternateCount: 10, bounds: { left: 0.4, top: 0.37, right: 0.73, bottom: 0.49 } },
+      ] });
+      const first = calls.find(call => call.url.startsWith("https://api.x.ai/"))!;
+      expect(first.body).toMatchObject({ model: xaiEnv.XAI_VISION_MODEL, messages: [{}, { content: [{}, { image_url: { url: "data:image/jpeg;base64,/9j/2Q==" } }] }] });
+      expect(first.body).not.toHaveProperty("guardrails");
+      expect(first.body).not.toHaveProperty("reasoning_effort");
+      expect(calls.filter(call => call.url.startsWith("https://api.mistral.ai/v1/chat")).map(call => call.body.model)).toEqual([env.COUNT_MODEL]);
+
+      calls.length = 0;
+      xai = () => new Response(null, { status: 503 });
+      expect((await post("scans", { ...input, photo: "/9j/AA==" })).status).toBe(200);
+      expect(calls.filter(call => call.url.startsWith("https://api.mistral.ai/v1/chat")).map(call => call.body.model).sort())
+        .toEqual([env.COUNT_MODEL, env.FRIDGE_MODEL].sort());
+
+      calls.length = 0;
+      expect((await post("assistant", { ...request })).status).toBeLessThan(600);
+      expect(calls.some(call => call.url.startsWith("https://api.x.ai/"))).toBe(false);
+    } finally {
+      xaiEnv.XAI_API_KEY = "";
+    }
+  });
+
+  it("lets the counter correct differently named trays of the same food by shelf position", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
+    const food = (name: string, count: number, top: number) => ({ name, category: "Dairy", count, expiry: "", box: [100, top, 300, top + 50], ripe: null });
+    mock.mockImplementationOnce(() => recognized({ scene: "shelves", groceries: [food("Brown eggs", 6, 400), food("Quail eggs", 6, 100), food("Milk", 1, 600)] }));
+    mock.mockImplementationOnce(() => recognized({ scene: "shelves", groceries: [food("egg", 5, 120), food("egg", 4, 420), food("orange juice", 2, 600)] }));
+    expect(await (await post("scans", input)).json()).toMatchObject({ changes: [
+      { item: { name: "Brown eggs", quantity: 4 }, alternateCount: 6 },
+      { item: { name: "Quail eggs", quantity: 5 }, alternateCount: 6 },
+      { item: { name: "Milk", quantity: 1 } },
+    ] });
+  });
+
+  it("keeps one valid scan on provider failure but respects either content filter", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
+    const egg = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: null, ripe: null };
+    const ok = () => recognized({ scene: "shelves", groceries: [egg] });
+    const unavailable = () => new Response(null, { status: 503 });
+    const blocked = () => new Response(null, { status: 403 });
+    mock.mockImplementationOnce(ok).mockImplementationOnce(unavailable)
+        .mockImplementationOnce(unavailable).mockImplementationOnce(ok)
+        .mockImplementationOnce(ok).mockImplementationOnce(blocked)
+        .mockImplementationOnce(blocked).mockImplementationOnce(ok);
+    for (let i = 0; i < 2; i++) {
+      const result = await (await post("scans", input)).json();
+      expect(result).toMatchObject({ changes: [{ item: { quantity: 10 } }] });
+      expect(result).not.toHaveProperty("changes.0.alternateCount");
+    }
+    expect((await post("scans", input)).status).toBe(403);
+    expect((await post("scans", input)).status).toBe(403);
   });
 
   it("accepts bounded ripeness observations only for opted-in scans and does not manufacture a label", async () => {

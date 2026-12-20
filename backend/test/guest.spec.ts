@@ -15,15 +15,16 @@ it("offers guest chat and reviewable fridge observations without an account", as
   mock.mockImplementationOnce(() => reply({ message: "Hello!" }));
   expect((await post("assistant", { ...request, message: "Hi" })).status).toBe(200);
   const detection = { scene: "door_bin", groceries: [
-    { name: "Milk", category: "Dairy", expiry: "", quantity: 1, unit: "", bounds: null, visualRipenessScore: null },
+    { name: "Milk", category: "Dairy", expiry: "", count: 1, box: null, ripe: null },
   ] };
   detection.groceries.unshift({ ...detection.groceries[0], name: "food in plastic container" });
   mock.mockImplementationOnce(() => Response.json({ choices: [{ message: { content: [
     { type: "thinking" }, { type: "text", text: JSON.stringify(detection) },
   ] } }] }));
+  mock.mockImplementationOnce(() => reply(detection));
   const scan = await post("scans", { ...request, photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true });
   expect(await scan.json()).toMatchObject({ fridgeDetected: true, changes: [{ index: -1, item: { name: "Milk" } }] });
-  expect(mock).toHaveBeenCalledTimes(2);
+  expect(mock).toHaveBeenCalledTimes(3);
 });
 
 it("keeps saved data out of the guest router", async () => {
