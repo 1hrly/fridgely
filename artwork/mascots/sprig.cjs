@@ -477,3 +477,34 @@ const scale=[b(121,248,149,73,16,sky),b(140,259,111,48,12,cream),
     dot(195,293,7,navy),rot("Weight",195,293,k([[0,-33],[32,42],[51,12],[78,24],[168,-33]]),l("M195 293V269",red,7)),
     g("Weigh", {pos:move(0,0,0,9,32)},berry(173,221,-24,81),berry(217,219,21,90),b(106,234,178,15,7,navy))];
 character("Portion",wide,{up:7,look:0,peek:6,...carry(scale,[126,279,24],[265,279,-25])});
+
+// Kitchen questions. Lift the whole tray together, then let each bowl settle.
+const servings=[0,1].map(i=>at("Rice bowl",146+99*i,277,0,100,
+    g("Settle",{pos:move(0,0,0,-8,38+i*9)},
+        dot(-18,-24,18,cream),dot(0,-31,21,cream),dot(19,-23,17,cream),
+        l("M-9 -36L-4 -32",pine,5),l("M9 -29L15 -35",pine,5),
+        p("M-44 -24H44Q39 14 0 14Q-39 14 -44 -24Z",i?scarlet:navy),
+        b(-45,-28,90,11,5,i?red:sky),b(-17,8,34,9,4,i?red:sky))));
+character("Servings",wide,{r:-3,mood:"grin",up:5,look:0,
+    ...carry([servings,b(76,294,239,15,7,sun),b(95,307,200,6,3,"#E67725")],
+        [94,294,23],[299,294,-23],{pos:move(0,0,0,-16,32)})},[spark(335,146,77,32,sun)]);
+
+const carrotHug=at("Carrot",199,260,-24,100,
+    rot("Greens",78,0,nod(0,14,29),
+        [-38,0,38].map((a,i)=>rot("Frond",78,0,a,b(68,-11,75,22,11,i===1?pine:green)))),
+    p("M-108 -6Q-113 0 -108 6Q10 48 58 43C106 41 104 -44 58 -43Q10 -48 -108 -6Z","#FF8525"),
+    p("M-108 -6Q10 -48 58 -43Q76 -42 82 -32Q55 -32 -108 -6Z",sun),
+    l("M41 -36V-18","#DE5021",8),l("M10 31V14","#DE5021",8),l("M-23 -21V-9","#DE5021",7));
+character("CarrotHug",together,{r:4,mood:"joy",
+    ...carry(carrotHug,[127,287,17],[262,247,-35],sway(197,261,0,7,40))},
+    [rot("Heart flutter",64,134,nod(-12,-14),heart(64,134,0,36))]);
+
+const batter=[e(196,260,95,30,plum),e(196,259,84,22,cream),e(196,264,71,15,sun),
+    rot("Whisk",284,178,k([[0,39],[25,54],[53,31],[83,53],[109,34],[137,48],[168,39]]),
+        b(275,139,18,99,9,red),b(273,222,22,14,6,scarlet),
+        l("M284 236C218 308 350 308 284 236V290",ink,7)),
+    p("M101 259Q196 293 291 259Q280 326 196 326Q112 326 101 259Z",plum),
+    l("M141 288Q164 303 190 303",lilac,10)];
+character("Whisk",step,{r:-3,look:5,up:7,mood:"wink",dy:11,head:toque,leaves:greenLeaf(211,87,15,86),
+    ...carry(batter,[114,274,26],[284,178,-26],sway(196,275,3,-6,41))},
+    [spark(343,103,76,45,sun),spark(365,146,46,56,red)]);
