@@ -53,14 +53,18 @@ nonisolated struct ShelfLifeIndex: Sendable {
         let food: ShelfLifeTable.Food
         let order: Int
         let words: Set<String>
+        /// The row's words as written, for colors: "white eggs" must not pick raw egg "whites"
+        /// (2 days) over eggs in shell (3 weeks).
+        let rawWords: Set<String>
         let fresh: Bool
         let plain: Bool
         let processed: Bool
     }
     private static let processedWords: Set<String> = [
         "dried", "dry", "canned", "commercial", "jar", "jars", "homemade", "cooked", "frozen", "mix",
-        "pie", "pies", "sauce", "juice", "flavor", "powder", "pickled", "smoked", "stuffed",
+        "pie", "pies", "sauce", "juice", "flavor", "powder", "pickled", "smoked", "stuffed", "roasted", "breaded", "processed",
     ]
+    private static let colorWords: Set<String> = ["white", "brown", "red", "green", "yellow", "black", "purple"]
     private let names: [String: [Entry]]
     private let keywords: [String: [Entry]]
 
@@ -70,7 +74,7 @@ nonisolated struct ShelfLifeIndex: Sendable {
             let subtitle = Self.normalized(food.subtitle ?? "")
             let text = Self.normalized(food.name + " " + subtitle).split(separator: " ").map(String.init)
             let subtitleWords = Set(subtitle.split(separator: " ").map(String.init))
-            let entry = Entry(food: food, order: order, words: Set(text.flatMap(Self.forms)),
+            let entry = Entry(food: food, order: order, words: Set(text.flatMap(Self.forms)), rawWords: Set(text),
                               fresh: food.category?.contains("Fresh") == true,
                               plain: subtitle.isEmpty || !subtitleWords.isDisjoint(with: ["fresh", "whole"]),
                               processed: !Self.processedWords.isDisjoint(with: text))
@@ -96,11 +100,14 @@ nonisolated struct ShelfLifeIndex: Sendable {
         "gobi": "cauliflower", "phool gobi": "cauliflower", "mooli": "radishes", "gajar": "carrots",
         "kheera": "cucumbers", "mutton": "lamb", "scallion": "spring onions", "scallions": "spring onions",
     ]
+    /// Whole names only, so "fatty fish" or "cooked fish" keep their own rows. Plain fish is fresh fish
+    /// (1–2 days), not FoodKeeper's frozen breaded or thawed rows.
+    static let wholeNameAliases: [String: String] = ["fish": "lean fish", "white fish": "lean fish", "whitefish": "lean fish"]
 
     func food(named name: String) -> ShelfLifeTable.Food? {
         var full = Self.normalized(name)
         guard !full.isEmpty else { return nil }
-        if let alias = Self.aliases[full] {
+        if let alias = Self.aliases[full] ?? Self.wholeNameAliases[full] {
             full = alias
         } else if let last = full.split(separator: " ").last, let alias = Self.aliases[String(last)] {
             full = String(full.dropLast(last.count)) + alias
@@ -112,24 +119,38 @@ nonisolated struct ShelfLifeIndex: Sendable {
             if entry.fresh { total += 2 }
             if entry.plain { total += 1 }
             if entry.processed && !wantsProcessed { total -= 3 }
-            total += 2 * query.filter { !entry.words.isDisjoint(with: Self.forms($0)) }.count
+            // A color only counts as the row writes it: "white" eggs are not egg "whites".
+            total += 2 * query.enumerated().filter { i, word in
+                let describing = i < query.count - 1 && Self.colorWords.contains(word)
+                return !(describing ? entry.rawWords : entry.words).isDisjoint(with: Self.forms(word))
+            }.count
             return total
         }
+        var fallback: ShelfLifeTable.Food?
         for key in [full, query.last ?? full] {
-            var best: (score: Int, entry: Entry)?
+            var best: (score: Int, entry: Entry, byName: Bool)?
             for form in Self.forms(key) {
                 for (entries, byName) in [(names[form] ?? [], true), (keywords[form] ?? [], false)] {
                     for entry in entries {
                         let value = score(entry, byName: byName)
                         if best == nil || value > best!.score || (value == best!.score && entry.order < best!.entry.order) {
-                            best = (value, entry)
+                            best = (value, entry, byName)
                         }
                     }
                 }
             }
-            if let best { return best.entry.food }
+            guard let best else { continue }
+            // A keyword on a processed row ("red peppers" on jarred roasted peppers, 4 months) must not
+            // beat a fresh row named for the food itself (peppers, 4 days). A processed row named so still
+            // wins, and without such a row the processed match stays rather than a looser one (black beans → sprouts).
+            if key == full, key != query.last, !best.byName, best.entry.processed, !wantsProcessed {
+                fallback = best.entry.food
+                continue
+            }
+            if let fallback, !best.byName || !best.entry.fresh { return fallback }
+            return best.entry.food
         }
-        return nil
+        return fallback
     }
 
     static func normalized(_ text: String) -> String {

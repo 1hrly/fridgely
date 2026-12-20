@@ -235,6 +235,25 @@ struct PreviewScreenCheck: View {
                 current = "Fruit check complete"
                 return
             }
+            if ProcessInfo.processInfo.arguments.contains("-shelfLifeCheck") {
+                // Offline: installs the cached or bundled FoodKeeper table, never the network refresh.
+                ShelfLifeStore.shared.load()
+                let now = Date.now
+                let engine = KitchenCalculationEngine(catalog: .standard)
+                let names = ["White eggs", "Brown eggs", "Egg whites", "Red peppers", "Green beans", "White fish", "Fish", "Salmon"]
+                let rows = ["name,row,fridgeHours"] + names.map { name in
+                    let food = AssistantFood(name: name, category: nil, quantity: 1, unit: nil, expiry: nil)
+                    var batch = InventoryBatch.make(id: name, food: food, label: nil, previous: nil, now: now)
+                    batch.zone = .fridge
+                    let row = ShelfLifeStore.shared.food(named: name).map { "#\($0.id) \($0.name)" } ?? "none"
+                    let remaining = engine.life(batch, now: now, calendar: .current).remainingHours
+                    return [name, row.replacingOccurrences(of: ",", with: ";"), remaining.map { String(Int($0)) } ?? "unknown"]
+                        .joined(separator: ",")
+                }
+                try rows.joined(separator: "\n").write(to: folder.appending(path: "ShelfLife.csv"), atomically: true, encoding: .utf8)
+                current = "Shelf life check complete"
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("-basketCheck") {
                 profile.aiConsentVersion = AIConsent.version
                 current = "Basket"
