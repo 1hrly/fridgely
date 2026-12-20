@@ -10,10 +10,10 @@ final class AppMusic: NSObject, AVAudioPlayerDelegate {
     static let shared = AppMusic()
     static let preferenceKey = "fridgely.music"
 
-    private static let openingVolume: Float = 0.2
-    private static let backgroundVolume: Float = 0.2
+    private static let openingVolume: Float = 0.12
+    private static let backgroundVolume: Float = 0.12
     /// Keep VoiceOver speech clearly on top of the soundtrack.
-    private static let voiceOverVolume: Float = 0.07
+    private static let voiceOverVolume: Float = 0.05
 
     private let disabled = ProcessInfo.processInfo.arguments.contains("-uiTesting")
         || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
