@@ -42,7 +42,20 @@ struct AssistantUpdate {
     private(set) var plate: PlateEstimate?
     private(set) var thumbnail: Data?
     private(set) var source: StockLedgerEvent.Kind
-    let edits: [Edit]
+    private(set) var edits: [Edit]
+
+    // Adjust the pending observation, keeping the snapshot and ledger in agreement.
+    mutating func setScanCount(_ count: Int, for id: String) {
+        guard source == .scanIn, (1...1_000_000).contains(count),
+              let index = edits.firstIndex(where: { $0.id == id }), edits[index].before == nil,
+              var after = edits[index].after, AssistantFood.isCount(after.food.unit) else { return }
+        let amount = Double(count) * IngredientCatalog.standard.measure(after.food.name, after.food.unit).factor
+        after.batch.initialQtyBase = amount
+        after.batch.remainingQtyBase = amount
+        edits[index] = Edit(id: id, before: nil, after: after,
+                            activity: [.init(kind: .add, quantity: Double(count))], bounds: edits[index].bounds)
+    }
+
     let oldHour: Int
     let newHour: Int
     let wasSmart: Bool

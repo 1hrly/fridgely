@@ -384,13 +384,15 @@ struct AssistantView: View {
             try LiveMistralCheck.capture("Catch")
             try await Task.sleep(for: .milliseconds(1450))
             try LiveMistralCheck.capture("Basket")
+            self.update?.setScanCount(5, for: batch.edits[3].id)
             toggleEdit(batch.edits[1].id)
             try await Task.sleep(for: .milliseconds(400))
             try LiveMistralCheck.capture("Skipped")
-            save(batch)
+            guard let corrected = self.update else { return }
+            save(corrected)
             try await Task.sleep(for: .milliseconds(500))
             try LiveMistralCheck.capture("Applied")
-            if saved { save(batch, undo: true) }
+            if saved { save(corrected, undo: true) }
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -426,7 +428,9 @@ struct AssistantView: View {
             }
             guard let image, let jpeg = ImageCompressor.jpeg(from: image) else { record("FAIL image"); return }
             record("Scanning")
+            let start = ContinuousClock.now
             await ask(photo: jpeg)
+            let duration = start.duration(to: .now)
             try await Task.sleep(for: .milliseconds(450))
             try LiveMistralCheck.capture(name + "Result")
             guard let update, !update.isEmpty, errorMessage == nil,
@@ -436,8 +440,10 @@ struct AssistantView: View {
             }
             try await Task.sleep(for: .seconds(4))
             try LiveMistralCheck.capture(name + "Review")
-            let names = update.edits.compactMap { $0.after?.food.name }
-            record("PASS " + names.joined(separator: ", ") + " • stock unchanged")
+            let names = update.edits.compactMap { edit in
+                edit.after.map { "\($0.food.name) × \($0.food.amount)" }
+            }
+            record("PASS " + names.joined(separator: ", ") + " • stock unchanged • \(duration)")
         } catch { record("FAIL " + error.localizedDescription) }
     }
 
@@ -572,7 +578,10 @@ struct AssistantView: View {
                             generation(activity)
                         }
                     } else if let update, let scanPreview, !saved {
-                        ScanGrid(image: scanPreview, edits: update.edits, skipped: skipped, toggle: toggleEdit, dateLabel: dateLabel)
+                        ScanGrid(image: scanPreview, edits: update.edits, skipped: skipped, toggle: toggleEdit, dateLabel: dateLabel) { id, count in
+                            self.update?.setScanCount(count, for: id)
+                            Haptics.tick()
+                        }
                     } else if let update {
                         changes(update)
                     } else if mode == .plate || mode == .scan {

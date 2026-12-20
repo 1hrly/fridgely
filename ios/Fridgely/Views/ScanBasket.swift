@@ -9,8 +9,8 @@ struct ScanBasket: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    private var spacing: Double { min(0.26, 2.15 / Double(max(1, edits.count - 1))) }
-    private var duration: Double { 1.45 + spacing * Double(max(0, edits.count - 1)) }
+    private var spacing: Double { min(0.18, 1.25 / Double(max(1, edits.count - 1))) }
+    private var duration: Double { 1.21 + spacing * Double(max(0, edits.count - 1)) }
 
     var body: some View {
         ScrollView {
@@ -124,6 +124,7 @@ struct ScanGrid: View {
     let skipped: Set<String>
     let toggle: (String) -> Void
     let dateLabel: (AssistantUpdate.Edit) -> String?
+    let setCount: (String, Int) -> Void
     @State private var showPhoto = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -173,36 +174,62 @@ struct ScanGrid: View {
         let selected = !skipped.contains(edit.id)
         let tone = [Palette.blush, Palette.sky, KitToken.green50, KitToken.orange50, Palette.lilac][index % 5]
         let amount = food.amount.isEmpty ? "1" : food.amount
-        return Button {
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { toggle(edit.id) }
-        } label: {
-            VStack(spacing: 5) {
-                ZStack {
-                    Circle().fill(tone).frame(width: 68, height: 68)
-                    Image(GroceryIcon.image(for: food.name, category: food.category))
-                        .resizable().scaledToFit().frame(width: 66, height: 66)
-                        .scaleEffect(selected ? 1 : 0.84).opacity(selected ? 1 : 0.5)
+        return VStack(spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { toggle(edit.id) }
+            } label: {
+                VStack(spacing: 4) {
+                    ZStack {
+                        Circle().fill(tone).frame(width: 60, height: 60)
+                        Image(GroceryIcon.image(for: food.name, category: food.category))
+                            .resizable().scaledToFit().frame(width: 58, height: 58)
+                            .scaleEffect(selected ? 1 : 0.84).opacity(selected ? 1 : 0.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .topLeading) {
+                        if showPhoto { Text("\(index + 1)").font(FridgeType.caption).foregroundStyle(Palette.violetFill) }
+                    }
+                    .overlay(alignment: .topTrailing) { KitCheckbox(checked: selected) }
+                    Text(food.name.prefix(1).uppercased() + food.name.dropFirst()).font(FridgeType.label)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .topLeading) {
-                    if showPhoto { Text("\(index + 1)").font(FridgeType.caption).foregroundStyle(Palette.violetFill) }
-                }
-                .overlay(alignment: .topTrailing) { KitCheckbox(checked: selected) }
-                Text(food.name.prefix(1).uppercased() + food.name.dropFirst()).font(FridgeType.label)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(food.unit?.isEmpty == false ? amount : "× \(amount)")
-                    .font(FridgeType.label.monospacedDigit()).foregroundStyle(Palette.violetFill)
-                if let date = dateLabel(edit) {
-                    Text(date).font(FridgeType.caption).foregroundStyle(Palette.dusk)
-                }
+                .frame(maxWidth: .infinity).contentShape(Rectangle())
             }
-            .multilineTextAlignment(.center).padding(11)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(.white, in: RoundedRectangle(cornerRadius: 21))
-            .overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(selected ? Palette.violetFill.opacity(0.38) : .clear, lineWidth: 1.5) }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("scanTile-\(index + 1)")
+            if AssistantFood.isCount(food.unit), let value = food.quantity, value.rounded() == value {
+                HStack(spacing: 0) {
+                    countButton(-1, value: Int(value), edit: edit)
+                    Text(value.formatted()).font(FridgeType.label.monospacedDigit())
+                        .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity).accessibilityLabel("Quantity \(value.formatted())")
+                    countButton(1, value: Int(value), edit: edit)
+                }
+                .disabled(!selected)
+            } else {
+                Text(amount).font(FridgeType.label.monospacedDigit()).foregroundStyle(Palette.violetFill).frame(minHeight: 44)
+            }
+            if edit.after?.expiresAt != nil, let date = dateLabel(edit) {
+                Text(date).font(FridgeType.caption).foregroundStyle(Palette.dusk).padding(.bottom, 6)
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("scanTile-\(index + 1)")
+        .multilineTextAlignment(.center).padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.white, in: RoundedRectangle(cornerRadius: 21))
+        .overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(selected ? Palette.violetFill.opacity(0.38) : .clear, lineWidth: 1.5) }
+    }
+
+    private func countButton(_ delta: Int, value: Int, edit: AssistantUpdate.Edit) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { setCount(edit.id, value + delta) }
+        } label: {
+            Image(systemName: delta < 0 ? "minus" : "plus")
+                .font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.violetFill)
+                .frame(width: 28, height: 28).background(Palette.lilac, in: Circle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel((delta < 0 ? "Decrease " : "Increase ") + (edit.after?.food.name ?? "quantity"))
+        .disabled(!(1...1_000_000).contains(value + delta))
     }
 }
