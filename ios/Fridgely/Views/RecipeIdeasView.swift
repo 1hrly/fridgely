@@ -60,8 +60,9 @@ struct RecipeIdeasView: View {
                                 .foregroundStyle(Palette.muted)
                         }
                         if let expiry = current?.effectiveExpiry {
-                            let label = current?.expiresAt == nil ? "Estimated" : "Expires"
-                            Text("\(label) \(expiry.formatted(date: .abbreviated, time: .omitted))")
+                            Text(current?.expiresAt == nil
+                                 ? ExpiryText.relative(expiry, estimated: true)
+                                 : "Expires \(expiry.formatted(date: .abbreviated, time: .omitted))")
                                 .font(FridgeType.detail)
                                 .foregroundStyle(Palette.muted)
                         }
