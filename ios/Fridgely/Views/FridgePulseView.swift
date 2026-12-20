@@ -119,8 +119,9 @@ struct FridgePulseView: View {
                         VStack(alignment: .leading, spacing: DS.small) {
                             Text("Still got \(food.name)?").fridgeHeading(FridgeType.heading)
                             if let date = current.expiresAt {
-                                let label = current.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
-                                Text("\(label) \(date.formatted(date: .abbreviated, time: .omitted))")
+                                Text(current.batch.labelExpiryDate == nil
+                                     ? ExpiryText.relative(date, estimated: true)
+                                     : "Expires \(date.formatted(date: .abbreviated, time: .omitted))")
                                     .font(FridgeType.caption).foregroundStyle(Palette.amber)
                             }
                         }

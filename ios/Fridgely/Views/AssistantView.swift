@@ -858,12 +858,12 @@ struct AssistantView: View {
 
     private func dateLabel(_ edit: AssistantUpdate.Edit) -> String? {
         guard let after = edit.after else { return nil }
-        let date = after.expiresAt?.formatted(date: .abbreviated, time: .omitted)
-        let prefix = after.batch.labelExpiryDate == nil ? "Estimated" : "Expires"
-        if after.batch.labelExpiryDate == nil, let date, let check = after.batch.fruitCheck {
-            return "\(check)\nEstimated \(date)"
+        guard let date = after.expiresAt else { return "No expiry date" }
+        if after.batch.labelExpiryDate != nil {
+            return "Expires \(date.formatted(date: .abbreviated, time: .omitted))"
         }
-        return date.map { "\(prefix) \($0)" } ?? "No expiry date"
+        let estimate = ExpiryText.relative(date, estimated: true)
+        return after.batch.fruitCheck.map { "\($0)\n\(estimate)" } ?? estimate
     }
 
     private func detail(_ edit: AssistantUpdate.Edit) -> String {

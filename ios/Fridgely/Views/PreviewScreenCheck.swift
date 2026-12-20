@@ -265,6 +265,15 @@ struct PreviewScreenCheck: View {
             let scanMotion = ProcessInfo.processInfo.arguments.contains("-scanMotionCheck")
             let shelvesOnly = ProcessInfo.processInfo.arguments.contains("-shelfCheck")
             if shelvesOnly {
+                let calendar = Calendar.current
+                let today = calendar.startOfDay(for: .now)
+                let now = today.addingTimeInterval(3600)
+                let labels = [-2, -1, 0, 1, 4].compactMap { offset in
+                    calendar.date(byAdding: .day, value: offset, to: today).map {
+                        ExpiryText.relative($0, estimated: true, now: now)
+                    }
+                } + [ExpiryText.relative(now.addingTimeInterval(3600), estimated: true, now: now)]
+                try labels.joined(separator: "\n").write(to: folder.appending(path: "Countdown.txt"), atomically: true, encoding: .utf8)
                 let yogurt = FridgeItem(id: UUID().uuidString, name: "Greek yogurt with honey", quantity: 500, unit: "g")
                 context.insert(yogurt)
                 context.insert(FridgeItem(id: UUID().uuidString, name: "Milk", quantity: 1, unit: "L"))

@@ -95,15 +95,20 @@ struct FittingRow<Content: View>: View {
     }
 }
 
-@MainActor extension FridgeItem {
-    var expiryLabel: String {
-        if self.expiresAt == nil, batch.visualRipenessScore >= 0.8, let check = batch.fruitCheck { return check }
-        guard let expiresAt = effectiveExpiry else { return "No expiry date" }
-        if self.expiresAt == nil {
-            let label = freshness == .expired ? "Past estimate" : "Estimated"
-            return "\(label): \(expiresAt.formatted(date: .abbreviated, time: .shortened))"
+enum ExpiryText {
+    static func relative(_ date: Date, estimated: Bool, now: Date = .now) -> String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: date)).day ?? 0
+        if estimated {
+            switch days {
+            case ..<(-1): return "\(-days) days past estimate"
+            case -1: return "1 day past estimate"
+            case 0: return date <= now ? "Past estimate today" : "Estimated today"
+            case 1: return "Estimated tomorrow"
+            default: return "Est. \(days) days left"
+            }
         }
-        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: expiresAt)).day ?? 0
         switch days {
         case ..<(-1): return "Expired \(-days) days ago"
         case -1: return "Expired yesterday"
@@ -111,6 +116,14 @@ struct FittingRow<Content: View>: View {
         case 1: return "Expires tomorrow"
         default: return "Expires in \(days) days"
         }
+    }
+}
+
+@MainActor extension FridgeItem {
+    var expiryLabel: String {
+        if expiresAt == nil, batch.visualRipenessScore >= 0.8, let check = batch.fruitCheck { return check }
+        guard let date = effectiveExpiry else { return "No expiry date" }
+        return ExpiryText.relative(date, estimated: expiresAt == nil)
     }
 }
 
