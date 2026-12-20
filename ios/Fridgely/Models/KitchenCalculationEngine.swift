@@ -230,7 +230,10 @@ nonisolated struct KitchenCalculationEngine: Sendable {
 
     private func life(_ batch: InventoryBatch, now: Date, soonUntil: Date) -> KitchenSnapshot.Life {
         var date = batch.labelExpiryDate
-        if date == nil, let entry = catalog.ingredients[batch.catalogId] {
+        let fruit = date == nil ? FruitStorage.match(batch.name) : nil
+        if let fruit {
+            date = fruit.estimate(batch)
+        } else if date == nil, let entry = catalog.ingredients[batch.catalogId] {
             let base = switch batch.zone {
             case .fridge: entry.fridgeHours
             case .freezer: entry.freezerHours
@@ -243,7 +246,7 @@ nonisolated struct KitchenCalculationEngine: Sendable {
             }
         }
         // Reference storage times (USDA FoodKeeper) cover groceries the bundled catalog doesn't.
-        if date == nil, let base = StorageTimes.hours(batch.name, batch.zone, batch.openedAt != nil) {
+        if date == nil, fruit == nil, let base = StorageTimes.hours(batch.name, batch.zone, batch.openedAt != nil) {
             let ripeness = min(1, max(0, batch.visualRipenessScore))
             date = batch.zoneEnteredAt.addingTimeInterval(base * (1 - 0.5 * ripeness) * 3600)
         }
