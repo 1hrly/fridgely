@@ -42,16 +42,42 @@ nonisolated struct ShelfLifeTable: Codable, Sendable {
     let foods: [Food]
 }
 
-/// Matches grocery names to FoodKeeper rows: exact name, then keyword, then the last word ("red apples" → apples).
+/// Matches grocery names to FoodKeeper rows by the full name, then the last word ("quail eggs" → eggs).
+/// Several rows can share a word ("garlic" fresh vs. jarred), so candidates are ranked: a name match beats a
+/// keyword, fresh categories and plain or whole subtitles win, processed forms lose unless asked for, and each
+/// other word of the grocery found in the row counts. The best row is used even without a time for the zone:
+/// switching variants to find one (plain milk → ultra-pasteurized) would overstate the date.
+/// Checked against FoodKeeper v128 on 2026-12-20 with common scan names; see instructions.md.
 nonisolated struct ShelfLifeIndex: Sendable {
-    private let names: [String: ShelfLifeTable.Food]
-    private let keywords: [String: ShelfLifeTable.Food]
+    private struct Entry: Sendable {
+        let food: ShelfLifeTable.Food
+        let order: Int
+        let words: Set<String>
+        let fresh: Bool
+        let plain: Bool
+        let processed: Bool
+    }
+    private static let processedWords: Set<String> = [
+        "dried", "dry", "canned", "commercial", "jar", "jars", "homemade", "cooked", "frozen", "mix",
+        "pie", "pies", "sauce", "juice", "flavor", "powder", "pickled", "smoked", "stuffed",
+    ]
+    private let names: [String: [Entry]]
+    private let keywords: [String: [Entry]]
 
     init(_ table: ShelfLifeTable) {
-        var names = [String: ShelfLifeTable.Food](), keywords = [String: ShelfLifeTable.Food]()
-        for food in table.foods {
-            for key in Self.forms(food.name) where names[key] == nil { names[key] = food }
-            for word in food.keywords { for key in Self.forms(word) where keywords[key] == nil { keywords[key] = food } }
+        var names = [String: [Entry]](), keywords = [String: [Entry]]()
+        for (order, food) in table.foods.enumerated() {
+            let subtitle = Self.normalized(food.subtitle ?? "")
+            let text = Self.normalized(food.name + " " + subtitle).split(separator: " ").map(String.init)
+            let subtitleWords = Set(subtitle.split(separator: " ").map(String.init))
+            let entry = Entry(food: food, order: order, words: Set(text.flatMap(Self.forms)),
+                              fresh: food.category?.contains("Fresh") == true,
+                              plain: subtitle.isEmpty || !subtitleWords.isDisjoint(with: ["fresh", "whole"]),
+                              processed: !Self.processedWords.isDisjoint(with: text))
+            for key in Self.forms(food.name) { names[key, default: []].append(entry) }
+            for word in [food.name] + food.keywords {
+                for key in Self.forms(word) { keywords[key, default: []].append(entry) }
+            }
         }
         self.names = names
         self.keywords = keywords
@@ -60,9 +86,29 @@ nonisolated struct ShelfLifeIndex: Sendable {
     func food(named name: String) -> ShelfLifeTable.Food? {
         let full = Self.normalized(name)
         guard !full.isEmpty else { return nil }
-        let last = full.split(separator: " ").last.map(String.init) ?? full
-        for key in [full, last] {
-            for form in Self.forms(key) { if let food = names[form] ?? keywords[form] { return food } }
+        let query = full.split(separator: " ").map(String.init)
+        let wantsProcessed = !Self.processedWords.isDisjoint(with: query)
+        func score(_ entry: Entry, byName: Bool) -> Int {
+            var total = byName ? 4 : 0
+            if entry.fresh { total += 2 }
+            if entry.plain { total += 1 }
+            if entry.processed && !wantsProcessed { total -= 3 }
+            total += 2 * query.filter { !entry.words.isDisjoint(with: Self.forms($0)) }.count
+            return total
+        }
+        for key in [full, query.last ?? full] {
+            var best: (score: Int, entry: Entry)?
+            for form in Self.forms(key) {
+                for (entries, byName) in [(names[form] ?? [], true), (keywords[form] ?? [], false)] {
+                    for entry in entries {
+                        let value = score(entry, byName: byName)
+                        if best == nil || value > best!.score || (value == best!.score && entry.order < best!.entry.order) {
+                            best = (value, entry)
+                        }
+                    }
+                }
+            }
+            if let best { return best.entry.food }
         }
         return nil
     }
