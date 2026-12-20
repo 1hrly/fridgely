@@ -7,7 +7,6 @@ struct ScanView: View {
     let profile: UserProfile
     let plate: Bool
     let onCapture: (UIImage) -> Void
-    var labelsOnly = false
     @Environment(\.scenePhase) private var phase
     @State private var authorization = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var camera = false
@@ -42,14 +41,8 @@ struct ScanView: View {
                     Label("Take a photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
                 }.buttonStyle(KitButtonStyle())
             }
-            Group {
-                if labelsOnly {
-                    Text("On-device scan • Cloud scanning is unavailable. Take a close-up of package labels. This iPhone can read grocery names, but not expiry dates.")
-                } else {
-                    Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Wherearound AI will identify groceries and read visible dates. Check results before adding.")
-                }
-            }
-            .font(FridgeType.detail).foregroundStyle(Palette.muted)
+            Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Wherearound AI will identify groceries and read visible dates. Check results before adding.")
+                .font(FridgeType.detail).foregroundStyle(Palette.muted)
             Button { picking = true } label: {
                 Label("Choose a photo", fridgeIcon: .kitImageSquarePictureLibrary).frame(maxWidth: .infinity)
             }
@@ -61,7 +54,7 @@ struct ScanView: View {
                 Label("Add manually", fridgeIcon: .kitEdit).frame(maxWidth: .infinity)
             }
             .buttonStyle(KitButtonStyle(variant: .ghost))
-            if !plate { SampleFridgeButton(profile: labelsOnly ? nil : profile) }
+            if !plate { SampleFridgeButton(profile: profile) }
         }
         .disabled(loading)
         .onChange(of: phase) { if phase == .active { authorization = AVCaptureDevice.authorizationStatus(for: .video) } }
