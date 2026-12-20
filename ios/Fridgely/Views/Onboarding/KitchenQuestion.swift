@@ -78,7 +78,7 @@ struct KitchenArt: View {
                             .frame(width: room, height: proxy.size.height * 0.85)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .id(reaction.id)
-                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(anchor: .bottomLeading)))
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.82, anchor: .bottomLeading)))
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: reaction?.id)
