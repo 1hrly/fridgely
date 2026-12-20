@@ -303,7 +303,8 @@ struct PreviewScreenCheck: View {
             }
             let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
-            for name in sequence {
+            let reactions = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
+            for name in reactions ? ["portions", "food", "cooking", "notifications"] : sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
                     try context.save()
@@ -316,7 +317,9 @@ struct PreviewScreenCheck: View {
                     current = name
                 }
                 let delays: [Int]
-                if scanMotion && name == "Scanning" {
+                if reactions {
+                    delays = [600, 650, 650, 650, 650, 1700]
+                } else if scanMotion && name == "Scanning" {
                     delays = [400, 650, 650, 650]
                 } else if welcomeOnly {
                     delays = [260, 430, 330, 180, 420, 480, 310, 400, 890, 78, 690, 180, 920, 90, 1050, 85, 345, 400, 80, 425, 620, 65, 125, 260]
@@ -328,6 +331,9 @@ struct PreviewScreenCheck: View {
                     delays = [name == "Demo" ? 3000 : 850]
                 }
                 for (index, delay) in delays.enumerated() {
+                    if reactions && (1...4).contains(index) {
+                        NotificationCenter.default.post(name: InteractionCheck.press, object: index)
+                    }
                     if scanMotion && name == "Scanning" && index >= 2 {
                         NotificationCenter.default.post(name: InteractionCheck.press, object: "ScanZoom")
                     }
