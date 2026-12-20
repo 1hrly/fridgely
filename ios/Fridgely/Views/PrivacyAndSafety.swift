@@ -81,7 +81,7 @@ struct FoodSourcesView: View {
         NavigationStack {
             List {
                 Section("Estimated Freshness") {
-                    Text("Entered or scanned labels take priority. For some undated groceries we estimate a date from storage time, zone, opening and visible ripeness. Soon means today through the next two days outside the freezer. Fresh includes undated items. Neither is a safety rating.")
+                    Text("Entered or scanned labels take priority. For undated groceries we estimate a date from storage time, zone, opening and visible ripeness, using the shortest time in USDA FSIS FoodKeeper data (public domain, CC0) for a fridge at 4 °C (40 °F). A warmer fridge shortens it. Soon means today through the next two days outside the freezer. Fresh includes undated items. Neither is a safety rating.")
                     Text("Check the label, storage time and temperature. Harmful germs may have no smell or visible signs. Never taste food to test it. When in doubt, throw it out.")
                     Link("USDA FoodKeeper", destination: URL(string: "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app")!).kitTextLink()
                     Link("Safe cooking temperatures", destination: URL(string: "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures")!).kitTextLink()

@@ -19,7 +19,11 @@ struct StoreCheckView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Do I need this?").fridgeHeading()
+                HStack {
+                    FridgeMark(image: .fridgeStoreCheck, looping: scanning || checking)
+                        .frame(width: 68, height: 68)
+                    Text("Do I need this?").fridgeHeading()
+                }
                 Group {
                     #if IPHONE_PREVIEW
                     Text("Type a grocery name to check your shelves before buying.")

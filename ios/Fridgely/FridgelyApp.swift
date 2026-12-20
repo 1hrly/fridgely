@@ -47,6 +47,7 @@ struct FridgelyApp: App {
             KitchenStore.shared.perform(.bootstrap, in: context)
         }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+            ShelfLifeStore.shared.load()
             #if IPHONE_PREVIEW
             // Remove credentials from builds that previously required Mac pairing.
             if KeychainStore.get("tester_pairing") != nil {
@@ -89,6 +90,14 @@ struct FridgelyApp: App {
             if phase == .active {
                 if let container { KitchenStore.shared.refresh(in: container.mainContext) }
                 Task { await NotificationManager.shared.refresh() }
+                // Public reference data only; no personal data or AI consent involved.
+                if !ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+                    Task {
+                        guard await ShelfLifeStore.shared.refresh(), let container else { return }
+                        KitchenStore.shared.refresh(in: container.mainContext)
+                        await NotificationManager.shared.refresh()
+                    }
+                }
             }
         }
     }

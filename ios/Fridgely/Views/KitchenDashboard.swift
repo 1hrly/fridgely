@@ -232,7 +232,7 @@ struct SavedMealsView: View {
         let memory = profile.memory
         List {
             if memory.bookmarks.isEmpty {
-                KitEmptyMessage(title: "No saved recipes yet", detail: "Tap Save on a meal idea to keep it here.", mascot: .fridgeDeck)
+                KitEmptyMessage(title: "No saved recipes yet", detail: "Tap Save on a meal idea to keep it here.", mascot: .fridgeFavorites)
                 SampleFridgeButton()
             }
             ForEach(memory.bookmarks, id: \.key) { recipe in

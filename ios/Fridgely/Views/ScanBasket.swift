@@ -132,7 +132,9 @@ struct ScanGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Image(.fridgeScanMatch).resizable().scaledToFit().frame(width: 56, height: 60)
+                FridgeMark(image: showPhoto ? .fridgeScout : skipped.isEmpty ? .fridgeScanMatch : .fridgeTally,
+                           grounded: true)
+                    .frame(width: 56, height: 60)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Your basket").font(FridgeType.heading)
                     Text("\(edits.count - skipped.count) of \(edits.count) selected").font(FridgeType.detail)

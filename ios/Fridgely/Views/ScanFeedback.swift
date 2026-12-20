@@ -14,7 +14,7 @@ struct ScanFeedback: View {
 
         var mascot: ImageResource {
             switch self {
-            case .scanning: .fridgeLens
+            case .scanning: .fridgeShelfScan
             case .missed, .unconfirmed: .fridgeScanMiss
             case .matched: .fridgeScanMatch
             }
@@ -52,18 +52,59 @@ struct ScanFeedback: View {
     let retry: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focused: Bool
+    @State private var inspecting = false
+    @Environment(\.scenePhase) private var phase
+
+    private var zoomed: Bool { inspecting && stage == .scanning }
+
+    private var photo: some View {
+        Image(uiImage: image)
+            .resizable().scaledToFit()
+            .overlay {
+                if stage == .scanning && !zoomed && !reduceMotion && phase == .active {
+                    ScanSweep()
+                }
+            }
+            .scaleEffect(zoomed ? 2 : 1)
+            .frame(maxWidth: .infinity, maxHeight: DS.scanPhotoHeight)
+            .frame(height: DS.scanPhotoHeight)
+            .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+            .accessibilityLabel("Selected photo")
+    }
+
+    @ViewBuilder private var preview: some View {
+        if stage == .scanning {
+            Button {
+                Haptics.tick()
+                withAnimation(reduceMotion ? nil : .snappy) { inspecting.toggle() }
+            } label: {
+                photo.overlay(alignment: .bottomTrailing) {
+                    Image(systemName: zoomed ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                        .font(.headline).foregroundStyle(Palette.ink)
+                        .frame(width: 40, height: 40).background(.regularMaterial, in: Circle())
+                        .padding(4)
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(zoomed ? "Show full photo" : "Zoom in on photo")
+            .accessibilityIdentifier("scanZoom")
+            #if IPHONE_PREVIEW
+            .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
+                if note.object as? String == "ScanZoom" { inspecting.toggle() }
+            }
+            #endif
+        } else {
+            photo
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: DS.itemSpacing) {
-                Image(uiImage: image)
-                    .resizable().scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: DS.scanPhotoHeight)
-                    .frame(height: DS.scanPhotoHeight)
+                preview
                     .padding(DS.inset)
                     .background(Palette.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: DS.cardRadius))
-                    .accessibilityLabel("Selected photo")
-                FridgeMark(image: stage.mascot, looping: stage == .scanning)
+                FridgeMark(image: zoomed ? .fridgeScout : stage.mascot, grounded: true, looping: stage == .scanning)
                     .frame(height: DS.scanMascotHeight)
                     .background(Circle().fill(stage.tone.soft))
                 VStack(spacing: DS.inset) {
@@ -100,5 +141,26 @@ struct ScanFeedback: View {
             }
         }
         .onChange(of: stage, initial: true) { focused = true }
+    }
+}
+
+// Decorative sweep over the fitted photo. It never represents request progress.
+private struct ScanSweep: View {
+    @State private var trailing = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            Capsule()
+                .fill(.white)
+                .frame(width: 3)
+                .shadow(color: Palette.violetFill, radius: 4)
+                .shadow(color: Palette.violetFill, radius: 8)
+                .offset(x: trailing ? max(0, proxy.size.width - 3) : 0)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { trailing = true }
+        }
     }
 }

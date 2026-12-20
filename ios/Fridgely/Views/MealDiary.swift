@@ -164,7 +164,7 @@ struct MealDiary: View {
             Section {
                 DatePicker("Day", selection: $date, in: ...Date.now, displayedComponents: .date)
                 if meals.isEmpty {
-                    KitEmptyMessage(title: "No plates logged on this day. Use Snap plate to add a meal.", mascot: .fridgePlate)
+                    KitEmptyMessage(title: "No plates logged on this day. Use Snap plate to add a meal.", mascot: .fridgeDiary)
                     Button("Snap plate for today") { adding = true }.buttonStyle(KitButtonStyle(variant: .soft))
                 } else {
                     if let total = NutritionEstimate.total(meals.compactMap(\.nutrition)) { MacroLabel(macros: total) }

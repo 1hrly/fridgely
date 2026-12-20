@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 nonisolated struct Macros: Codable, Equatable, Sendable {
     var calories = 0.0
@@ -11,6 +12,17 @@ nonisolated struct Macros: Codable, Equatable, Sendable {
         protein += other.protein * scale
         carbs += other.carbs * scale
         fat += other.fat * scale
+    }
+}
+
+// The app installs a lookup over downloaded reference storage times. Standalone checks leave it empty.
+nonisolated enum StorageTimes {
+    typealias Lookup = @Sendable (_ name: String, _ zone: InventoryBatch.Zone, _ opened: Bool) -> Double?
+    private static let lookup = Mutex<Lookup?>(nil)
+
+    static func install(_ newValue: Lookup?) { lookup.withLock { $0 = newValue } }
+    static func hours(_ name: String, _ zone: InventoryBatch.Zone, _ opened: Bool) -> Double? {
+        lookup.withLock { $0 }?(name, zone, opened)
     }
 }
 
@@ -229,6 +241,11 @@ nonisolated struct KitchenCalculationEngine: Sendable {
                 let hours = base * (1 - 0.5 * ripeness) * (batch.openedAt == nil ? 1 : entry.openedMultiplier)
                 date = batch.zoneEnteredAt.addingTimeInterval(hours * 3600)
             }
+        }
+        // Reference storage times (USDA FoodKeeper) cover groceries the bundled catalog doesn't.
+        if date == nil, let base = StorageTimes.hours(batch.name, batch.zone, batch.openedAt != nil) {
+            let ripeness = min(1, max(0, batch.visualRipenessScore))
+            date = batch.zoneEnteredAt.addingTimeInterval(base * (1 - 0.5 * ripeness) * 3600)
         }
         let hours = date.map { $0.timeIntervalSince(now) / 3600 }
         let urgency = hours.map { min(1, max(0, 1 - $0 / 72)) } ?? 0

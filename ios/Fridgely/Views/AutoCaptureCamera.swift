@@ -26,6 +26,9 @@ struct AutoCaptureCamera: View {
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(.black.opacity(0.45), in: Capsule())
                     Spacer()
+                    FridgeMark(image: model.mascot, grounded: true, looping: model.stage == .aim || model.stage == .dark)
+                        .frame(width: 72, height: 72)
+                        .background(.black.opacity(0.45), in: Circle())
                 }
                 Spacer()
                 Text(model.hint)
@@ -76,6 +79,15 @@ struct AutoCaptureCamera: View {
 
     /// Seconds the phone must stay still before the photo is taken.
     private let holdSeconds = 1.1
+
+    var mascot: ImageResource {
+        switch stage {
+        case .starting, .aim: .fridgeAim
+        case .hold, .capturing: .fridgeSteady
+        case .dark: .fridgeBrighten
+        case .failed: .fridgeScanMiss
+        }
+    }
 
     var hint: String {
         switch stage {

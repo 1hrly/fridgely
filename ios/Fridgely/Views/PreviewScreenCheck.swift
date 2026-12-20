@@ -249,7 +249,9 @@ struct PreviewScreenCheck: View {
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
             let welcomeOnly = ProcessInfo.processInfo.arguments.contains("-welcomeCheck")
-            let sequence = welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let scanMotion = ProcessInfo.processInfo.arguments.contains("-scanMotionCheck")
+            let sequence = scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
+                welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
@@ -263,7 +265,9 @@ struct PreviewScreenCheck: View {
                     current = name
                 }
                 let delays: [Int]
-                if welcomeOnly {
+                if scanMotion && name == "Scanning" {
+                    delays = [400, 650, 650, 650]
+                } else if welcomeOnly {
                     delays = [260, 430, 330, 180, 420, 480, 310, 400, 890, 78, 690, 180, 920, 90, 1050, 85, 345, 400, 80, 425, 620, 65, 125, 260]
                 } else if name == "welcome" {
                     delays = [3900]
@@ -273,6 +277,9 @@ struct PreviewScreenCheck: View {
                     delays = [name == "Demo" ? 3000 : 850]
                 }
                 for (index, delay) in delays.enumerated() {
+                    if scanMotion && name == "Scanning" && index >= 2 {
+                        NotificationCenter.default.post(name: InteractionCheck.press, object: "ScanZoom")
+                    }
                     if welcomeOnly, let action = [9: "Left", 10: "Right", 11: "Release", 13: "Gentle", 15: "Flick", 18: "LongDrag", 21: "Start"][index] {
                         NotificationCenter.default.post(name: InteractionCheck.press, object: action, userInfo: ["folder": folder])
                     }
