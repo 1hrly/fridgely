@@ -6,6 +6,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
 import { jobEstimates, loadGithub, recordEvent, verifySignature, workflowStats } from "../stats/github";
+import { FONT_VERSION, font } from "../stats/fonts";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
@@ -20,10 +21,17 @@ const envOf = (c: Context<AppEnv>) => c.env as Env;
 
 stats.use("*", async (c, next) => {
   await next();
-  c.header("Cache-Control", "no-store");
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   c.header("X-Frame-Options", "DENY");
   c.header("X-Robots-Tag", "noindex, nofollow");
   c.header("Referrer-Policy", "same-origin");
+});
+
+// Geist and Geist Mono for the panel. Public like any web font; the versioned path lets browsers keep them a year.
+stats.get("/fonts/:version/:file", (c) => {
+  const bytes = c.req.param("version") === FONT_VERSION ? font(c.req.param("file")) : undefined;
+  if (!bytes) return c.text("Not found", 404);
+  return c.body(bytes, 200, { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable" });
 });
 
 // GitHub repository webhook: workflow_run, workflow_job and push events. Signed with GITHUB_WEBHOOK_SECRET.

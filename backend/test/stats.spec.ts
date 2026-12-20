@@ -65,6 +65,26 @@ describe("stats.1hrl.com", () => {
     const body = await page.text();
     expect(body).toContain("Crash-free installs");
     expect(body).toContain("EXC_BREAKPOINT");
+
+    // Day bars: a repeating pattern paints the common state, and only the days that differ get their own rect.
+    const bars = body.match(/<svg class="tl"[\s\S]*?<\/svg>/g) ?? [];
+    expect(bars.length).toBeGreaterThan(0);
+    for (const bar of bars) {
+      expect(bar).toContain('patternUnits="userSpaceOnUse"');
+      expect((bar.match(/<rect /g) ?? []).length).toBeLessThan(90);
+    }
+  });
+
+  it("serves its fonts with a year-long cache and nothing else from that path", async () => {
+    const { FONT_VERSION } = await import("../src/stats/fonts");
+    const font = await stats(`/fonts/${FONT_VERSION}/geist.woff2`);
+    expect(font.status).toBe(200);
+    expect(font.headers.get("Content-Type")).toBe("font/woff2");
+    expect(font.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe("wOF2");
+    expect((await stats(`/fonts/${FONT_VERSION}/geist-mono.woff2`)).status).toBe(200);
+    expect((await stats(`/fonts/${FONT_VERSION}/other.woff2`)).status).toBe(404);
+    expect((await stats(`/fonts/${FONT_VERSION}0/geist.woff2`)).status).toBe(404);
   });
 
   it("accepts sign-in from its own page and rejects other sites", async () => {

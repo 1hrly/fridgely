@@ -143,7 +143,7 @@ export function services(d: Base): Group[] {
     const rate = traffic && traffic.requests ? traffic.errors / traffic.requests : 0;
     const level: Level = !traffic && !ours ? (cf ? "none" : "ok") : rate > 0.05 || ours >= 20 ? "major" : rate > 0.01 || ours > 0 ? "minor" : "ok";
     const note = traffic ? `${traffic.requests.toLocaleString("en")} requests, ${traffic.errors} errors` + (ours ? `, ${ours} unhandled` : "")
-      : ours ? `${ours} unhandled errors` : cf ? "No traffic" : "No errors recorded";
+      : ours ? `${ours} unhandled error${ours === 1 ? "" : "s"}` : cf ? "No traffic" : "No errors recorded";
     return { date, level, note };
   });
   const errorRate = cf?.hourly.length ? cf.hourly.reduce((s, h) => s + h.errors, 0) / Math.max(1, cf.hourly.reduce((s, h) => s + h.requests, 0)) : 0;
