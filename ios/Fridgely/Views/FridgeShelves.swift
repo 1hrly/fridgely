@@ -9,7 +9,7 @@ struct ShelfPreview: View {
     let inspect: (FridgeItem) -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DS.inset) {
             FittingRow {
                 NavigationLink {
                     FridgeShelves(profile: profile)
@@ -27,7 +27,7 @@ struct ShelfPreview: View {
                 .accessibilityIdentifier("fridgePulse")
             }
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(alignment: .top, spacing: DS.inset) {
                     ForEach(items.prefix(5)) { item in
                         Button { inspect(item) } label: {
                             VStack(spacing: 4) {
@@ -37,7 +37,7 @@ struct ShelfPreview: View {
                             }
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 let count = CGFloat(min(5, max(1, items.count)))
-                                return max(labelWidth, (width - 8 * (count - 1)) / count)
+                                return max(labelWidth, (width - DS.inset * (count - 1)) / count)
                             }
                         }
                         .buttonStyle(KitPressStyle())
@@ -47,22 +47,11 @@ struct ShelfPreview: View {
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .shelfSurface()
+            .padding(.vertical, DS.itemSpacing)
+            .padding(.horizontal, DS.inset)
+            .foregroundStyle(Palette.ink)
+            .softSurface()
         }
-    }
-}
-
-private extension View {
-    func shelfSurface() -> some View {
-        padding(DS.cardPadding)
-            .frame(maxWidth: .infinity)
-            .background(LinearGradient(colors: [Palette.sky, .white, Palette.sky.opacity(0.7)],
-                                       startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: DS.cardRadius))
-            .overlay(alignment: .bottom) {
-                Capsule().fill(LinearGradient(colors: [.white, Color(hex: 0x97C5ED), Color(hex: 0xC2DCF6)],
-                                             startPoint: .top, endPoint: .bottom))
-                    .frame(height: 10).padding(.horizontal, 3)
-            }
     }
 }
 
@@ -98,7 +87,6 @@ struct FridgeShelves: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 104
     @State private var inspecting: FridgeItem?
     @State private var selection = Set<String>()
     @State private var cooking = false
@@ -161,22 +149,28 @@ struct FridgeShelves: View {
     }
 
     private func shelf(_ title: String, _ entries: [FridgeItem], frozen: Bool) -> some View {
-        let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: max(100, tileWidth)), spacing: DS.itemSpacing)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title).fridgeHeading(FridgeType.heading, color: Palette.blue)
-                Spacer()
+        VStack(alignment: .leading, spacing: DS.inset) {
+            HStack(spacing: DS.inset) {
+                Text(title).fridgeHeading(FridgeType.heading)
                 Text("\(entries.count)").font(FridgeType.detail.monospacedDigit())
+                    .foregroundStyle(Palette.muted)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             if entries.isEmpty {
                 Label(frozen ? "Drop here to freeze" : "Drop here to return", fridgeIcon: .iconBasket)
-                    .font(FridgeType.detail).foregroundStyle(Palette.blue).shelfSurface()
-            }
-            if !entries.isEmpty {
-                LazyVGrid(columns: [column], spacing: DS.itemSpacing) {
-                    ForEach(entries) { item in tile(item, frozen: frozen) }
+                    .font(FridgeType.detail).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, DS.cardPadding)
+                    .frame(maxWidth: .infinity, minHeight: DS.rowHeight, alignment: .leading)
+                    .softSurface()
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(entries) { item in
+                        if item.id != entries.first?.id { Divider().padding(.horizontal, DS.cardPadding) }
+                        row(item, frozen: frozen)
+                    }
                 }
-                .shelfSurface()
+                .softSurface()
             }
         }
         .contentShape(Rectangle())
@@ -186,28 +180,33 @@ struct FridgeShelves: View {
         }
     }
 
-    private func tile(_ item: FridgeItem, frozen: Bool) -> some View {
+    private func row(_ item: FridgeItem, frozen: Bool) -> some View {
         let selected = selection.contains(item.id)
         let canSelect = item.available && profile.kitchen.permits(item.name)
-        return VStack(spacing: 3) {
+        return HStack(spacing: DS.small) {
             Button {
                 inspecting = item
                 Haptics.tap()
             } label: {
-                VStack(spacing: 4) {
-                    ShelfArt(item: item, size: 64)
-                    Text(item.name).font(FridgeType.label)
-                        .gridTitle()
-                    Text(item.food.amount.isEmpty ? "1" : item.food.amount).font(FridgeType.caption).liveValue()
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(item.expiryLabel).liveValue()
-                        .gridTitle()
-                        .font(FridgeType.caption).foregroundStyle(item.freshness.color)
-                    if item.reserved { Text("Saved tonight").font(FridgeType.caption) }
-                    if let person = item.claimedBy { Text("Claimed by \(person)").font(FridgeType.caption) }
+                HStack(spacing: DS.itemSpacing) {
+                    ShelfArt(item: item, size: DS.chipHeight)
+                    GroceryLine {
+                        VStack(alignment: .leading, spacing: DS.small) {
+                            Text(item.name).font(FridgeType.label)
+                            Text(item.expiryLabel).font(FridgeType.caption)
+                                .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
+                            if item.reserved { Text("Saved tonight").font(FridgeType.caption) }
+                            if let person = item.claimedBy { Text("Claimed by \(person)").font(FridgeType.caption) }
+                        }
+                    } amount: {
+                        Text(item.food.amount.isEmpty ? "1" : item.food.amount)
+                            .font(FridgeType.detail).liveValue()
+                            .frame(width: typeSize.isAccessibilitySize ? nil : DS.amountWidth, alignment: .trailing)
+                    }
                 }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: DS.gridCardHeight, alignment: .top)
+                .padding(.vertical, DS.inset)
+                .frame(minHeight: DS.inventoryHeight)
+                .contentShape(Rectangle())
             }
             .buttonStyle(KitPressStyle())
             .accessibilityIdentifier("shelf-\(item.name)")
@@ -240,16 +239,24 @@ struct FridgeShelves: View {
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                     Haptics.tick()
                 } label: {
-                    FridgeIcon(selected ? .kitCheckCircle : .kitPlus, size: 24).frame(width: 44, height: 44)
+                    FridgeIcon(selected ? .kitCheckCircle : .kitPlus, size: 20)
+                        .foregroundStyle(selected ? Palette.violetFill : Palette.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(KitPressStyle())
                 .accessibilityLabel("Choose \(item.name)")
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .disabled(!selected && selection.count >= 3)
+                .opacity(!selected && selection.count >= 3 ? 0.4 : 1)
+            } else {
+                Color.clear.frame(width: 44, height: 0)
             }
         }
         .foregroundStyle(Palette.ink)
-        .frame(maxWidth: .infinity)
-        .background(selected ? Palette.lilac : .clear, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.leading, DS.cardPadding)
+        .padding(.trailing, DS.inset)
+        .background(selected ? Palette.lilac : .clear, in: RoundedRectangle(cornerRadius: DS.innerRadius))
     }
 
     private func source(_ values: [String]) -> FridgeItem? {

@@ -78,6 +78,7 @@ struct PreviewScreenCheck: View {
             case "Add": ItemEditorView()
             case "Edit": ItemEditorView(item: item)
             case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
+            case "LargeShelves": NavigationStack { FridgeShelves(profile: profile) }.dynamicTypeSize(.accessibility1)
             case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
             case "Pulse": FridgePulseView(profile: profile, items: [item])
             case "DailyEditor":
@@ -267,7 +268,16 @@ struct PreviewScreenCheck: View {
                 ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
             let welcomeOnly = ProcessInfo.processInfo.arguments.contains("-welcomeCheck")
             let scanMotion = ProcessInfo.processInfo.arguments.contains("-scanMotionCheck")
-            let sequence = scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
+            let shelvesOnly = ProcessInfo.processInfo.arguments.contains("-shelfCheck")
+            if shelvesOnly {
+                let yogurt = FridgeItem(id: UUID().uuidString, name: "Greek yogurt with honey", quantity: 500, unit: "g")
+                context.insert(yogurt)
+                context.insert(FridgeItem(id: UUID().uuidString, name: "Milk", quantity: 1, unit: "L"))
+                context.insert(FridgeItem(id: UUID().uuidString, name: "Strawberries", category: "Produce", quantity: 250, unit: "g"))
+                try context.save()
+                KitchenStore.shared.perform(.reserve(yogurt), in: context)
+            }
+            let sequence = shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {
