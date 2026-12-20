@@ -11,6 +11,8 @@ struct PreviewScreenCheck: View {
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
                                               unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var produceItem: FridgeItem?
+    @State private var produceEdits: [AssistantUpdate.Edit] = []
     @State private var sliderFraction = 1.0
     @State private var keyboardTarget: CGFloat?
     @State private var showingInspector = false
@@ -77,6 +79,11 @@ struct PreviewScreenCheck: View {
             case "Inventory": NavigationStack { InventoryView() }
             case "Add": ItemEditorView()
             case "Edit": ItemEditorView(item: item)
+            case "ProduceReview": ProduceCheckReview(edits: produceEdits, skipped: []).padding()
+            case "ProducePulse":
+                if let produceItem { FridgePulseView(profile: profile, items: [item, produceItem]) }
+            case "ProduceDetail":
+                if let produceItem { ShelfInspector(item: produceItem, profile: profile) { _ in } }
             case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
             case "LargeShelves": NavigationStack { FridgeShelves(profile: profile) }.dynamicTypeSize(.accessibility1)
             case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
@@ -287,7 +294,14 @@ struct PreviewScreenCheck: View {
                 try context.save()
                 KitchenStore.shared.perform(.reserve(yogurt), in: context)
             }
-            let sequence = shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
+            let produceOnly = ProcessInfo.processInfo.arguments.contains("-produceCheck")
+            if produceOnly {
+                let result = try ProduceCheckDiagnostic.run(in: context, profile: profile)
+                produceItem = result.item
+                produceEdits = result.edits
+                try result.log.write(to: folder.appending(path: "Produce.txt"), atomically: true, encoding: .utf8)
+            }
+            let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             for name in sequence {
                 if dashboardOnly && name == "Dashboard" {

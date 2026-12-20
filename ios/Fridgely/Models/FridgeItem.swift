@@ -4,6 +4,7 @@ import SwiftData
 nonisolated struct ShelfState: Equatable {
     var reservedUntil: Date?
     var checkedAt: Date?
+    var produceConcern: ProduceConcern?
 }
 
 nonisolated extension InventoryBatch {
@@ -41,6 +42,8 @@ final class FridgeItem {
     fileprivate(set) var frozenAt: Date?
     fileprivate(set) var reservedUntil: Date?
     fileprivate(set) var checkedAt: Date?
+    fileprivate(set) var produceConcernRaw: String?
+    var produceConcern: ProduceConcern? { produceConcernRaw.flatMap(ProduceConcern.init(rawValue:)) }
     fileprivate(set) var initialQtyBase: Double?
     fileprivate(set) var catalogId: String?
     fileprivate(set) var addedAt: Date?
@@ -49,7 +52,7 @@ final class FridgeItem {
     fileprivate(set) var zoneName: String?
     fileprivate(set) var visualRipenessScore: Double?
 
-    var shelf: ShelfState { ShelfState(reservedUntil: reservedUntil, checkedAt: checkedAt) }
+    var shelf: ShelfState { ShelfState(reservedUntil: reservedUntil, checkedAt: checkedAt, produceConcern: produceConcern) }
 
     var batch: InventoryBatch {
         // Pre-ledger rows still contain the display amount until the first transaction.
@@ -122,6 +125,7 @@ extension KitchenStore {
         item.visualRipenessScore = batch.visualRipenessScore
         item.reservedUntil = shelf.reservedUntil
         item.checkedAt = shelf.checkedAt
+        item.produceConcernRaw = shelf.produceConcern?.rawValue
         item.updatedAt = max(now, item.updatedAt.addingTimeInterval(0.000001))
         if existing == nil { context.insert(item) }
         return item

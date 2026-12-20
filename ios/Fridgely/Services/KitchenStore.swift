@@ -140,6 +140,10 @@ final class KitchenStore {
             }
             context.insert(try LedgerRecord(event, sequence: history.count + appended.count, uploaded: remote, removed: removed))
             appended.append(event)
+            var shelf = shelf
+            if let old = current[batch.id], old.name != batch.name || old.category != batch.category {
+                shelf.produceConcern = nil
+            }
             edited = write(batch, shelf: shelf, over: current[batch.id], at: now, in: context)
             current[batch.id] = edited
         }
@@ -200,6 +204,7 @@ final class KitchenStore {
                     used.remainingQtyBase = amount
                     batch.remainingQtyBase -= amount
                     shelf.checkedAt = now
+                    shelf.produceConcern = nil
                     try change(batch, toss ? .spoiled : .manualScrub, shelf: shelf,
                                consumed: toss ? 0 : amount, wasted: toss ? amount : 0)
                     profile.memory.record(.init(kind: toss ? .toss : .use, foods: [used.food], people: profile.kitchen.people))
@@ -223,7 +228,8 @@ final class KitchenStore {
                     let factor = engine.catalog.measure(batch.name, batch.unit).factor
                     let used = edit.activity.filter { $0.kind == .use }.reduce(0) { $0 + $1.quantity } * factor
                     let waste = edit.activity.filter { $0.kind == .toss }.reduce(0) { $0 + $1.quantity } * factor
-                    try change(batch, undo ? .undo : waste > 0 ? .spoiled : update.source, shelf: next?.shelf ?? ShelfState(),
+                    let kind: StockLedgerEvent.Kind = update.source == .scanIn && edit.before != nil ? .manualScrub : update.source
+                    try change(batch, undo ? .undo : waste > 0 ? .spoiled : kind, shelf: next?.shelf ?? ShelfState(),
                                group: update.batch, consumed: undo ? 0 : used, wasted: undo ? 0 : waste)
                 }
                 if let settings = update.settings {

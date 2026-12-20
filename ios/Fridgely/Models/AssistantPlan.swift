@@ -41,12 +41,26 @@ nonisolated struct ScanBounds: Decodable, Sendable {
     }
 }
 
+nonisolated enum ProduceConcern: String, Decodable, Sendable {
+    case bruised, crushed, trapped, moisture
+
+    var reason: String {
+        switch self {
+        case .bruised: "Possible bruising"
+        case .crushed: "May be crushed"
+        case .trapped: "May be wedged under pressure"
+        case .moisture: "Possible pooling or leakage"
+        }
+    }
+}
+
 nonisolated struct AssistantPlan: Decodable, Sendable {
     struct Change: Decodable, Sendable {
         let index: Int
         let item: AssistantFood?
         var activity: [StockActivity]? = nil
         var bounds: ScanBounds? = nil
+        var produceConcern: ProduceConcern? = nil
         var visualRipenessScore: Double? = nil
         var alternateCount: Int? = nil
     }

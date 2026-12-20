@@ -569,8 +569,14 @@ struct AssistantView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.sectionSpacing) {
+                    if let update, update.source == .scanIn, !saved {
+                        ProduceCheckReview(edits: update.edits, skipped: skipped)
+                    }
                     if !canUseAssistant {
                         signIn
+                    } else if let update, update.source == .scanIn, update.edits.contains(where: { $0.before != nil }) {
+                        // Existing stock has a fixed quantity. Review it as a check, not a purchase.
+                        changes(update)
                     } else if let activity {
                         if mode == .recipes {
                             remixControls.disabled(true)
@@ -819,6 +825,9 @@ struct AssistantView: View {
                                 } amount: {
                                     Text(changeLabel(edit)).font(FridgeType.detail)
                                 }
+                                if batch.source == .scanIn, let concern = edit.after?.shelf.produceConcern {
+                                    Text(concern.reason).font(FridgeType.caption).foregroundStyle(Palette.amber)
+                                }
                                 if let date = dateLabel(edit) {
                                     Text(date).font(FridgeType.caption).foregroundStyle(Palette.muted)
                                 }
@@ -898,6 +907,9 @@ struct AssistantView: View {
 
     private func changeLabel(_ edit: AssistantUpdate.Edit) -> String {
         guard let after = edit.after else { return "Remove from fridge" }
+        if edit.before != nil, after.shelf.produceConcern != nil, edit.before?.batch == after.batch, edit.activity.isEmpty {
+            return "Check only"
+        }
         let amount = after.food.amount
         return edit.before.map { "\($0.food.amount.isEmpty ? "1" : $0.food.amount) to \(amount.isEmpty ? "1" : amount)" } ?? "Add \(amount.isEmpty ? "1" : amount)"
     }

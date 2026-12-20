@@ -25,6 +25,9 @@ struct AssistantUpdate {
             } else {
                 label = nil
             }
+            if previous?.batch.name != food.name || previous?.batch.category != food.category {
+                shelf.produceConcern = nil
+            }
             batch = .make(id: previous?.id ?? UUID().uuidString, food: food, label: label, previous: previous?.batch, now: .now)
         }
     }
@@ -119,13 +122,28 @@ struct AssistantUpdate {
         edits = try plan.changes.map { change in
             guard change.index == -1 || original.indices.contains(change.index) else { throw APIError.http(422) }
             let before = change.index == -1 ? nil : original[change.index]
+            // A repeat observation may change only the local check, never the stock snapshot.
+            if source == .scanIn, var existing = before {
+                guard let concern = change.produceConcern, change.item == existing.food,
+                      existing.batch.category == nil || existing.batch.category == "Produce",
+                      change.activity?.isEmpty != false, change.visualRipenessScore == nil else { throw APIError.http(422) }
+                existing.shelf.produceConcern = concern
+                return Edit(id: existing.id, before: before, after: existing, activity: [], bounds: nil)
+            }
             var after = try change.item.map { try Snapshot(food: $0, replacing: before) }
+            if let concern = change.produceConcern {
+                guard source == .scanIn, after?.batch.category == "Produce" else { throw APIError.http(422) }
+                after?.shelf.produceConcern = concern
+            }
             if let score = change.visualRipenessScore {
                 guard source == .scanIn, before == nil, (0...1).contains(score),
                       after?.batch.category == "Produce" else { throw APIError.http(422) }
                 after?.batch.visualRipenessScore = score
             }
-            if let check { after?.shelf.checkedAt = check }
+            if let check {
+                after?.shelf.checkedAt = check
+                after?.shelf.produceConcern = nil
+            }
             guard let id = before?.id ?? after?.id else { throw APIError.http(422) }
             let alternative = change.alternateCount.flatMap { (1...1_000_000).contains($0) ? $0 : nil }
             return Edit(id: id, before: before, after: after, activity: change.activity ?? [], bounds: change.bounds,

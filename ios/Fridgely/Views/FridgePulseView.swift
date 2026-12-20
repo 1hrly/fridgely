@@ -62,7 +62,10 @@ struct FridgePulseView: View {
     init(profile: UserProfile, items: [FridgeItem]) {
         self.profile = profile
         let due = items.filter { $0.available && !Calendar.current.isDateInToday($0.checkedAt ?? .distantPast) }
-            .sorted { ($0.effectiveExpiry ?? .distantFuture, $0.updatedAt) < ($1.effectiveExpiry ?? .distantFuture, $1.updatedAt) }
+            .sorted {
+                if ($0.produceConcern == nil) != ($1.produceConcern == nil) { return $0.produceConcern != nil }
+                return ($0.effectiveExpiry ?? .distantFuture, $0.updatedAt) < ($1.effectiveExpiry ?? .distantFuture, $1.updatedAt)
+            }
         _cards = State(initialValue: due.prefix(3).map(AssistantUpdate.Snapshot.init))
     }
 
@@ -118,6 +121,9 @@ struct FridgePulseView: View {
                         FridgeIcon(GroceryIcon.image(for: food.name, category: food.category), size: DS.rowHeight)
                         VStack(alignment: .leading, spacing: DS.small) {
                             Text("Still got \(food.name)?").fridgeHeading(FridgeType.heading)
+                            if let concern = current.shelf.produceConcern {
+                                Text(concern.reason).font(FridgeType.detail).foregroundStyle(Palette.amber)
+                            }
                             if let date = current.expiresAt {
                                 Text(current.batch.labelExpiryDate == nil
                                      ? ExpiryText.relative(date, estimated: true)

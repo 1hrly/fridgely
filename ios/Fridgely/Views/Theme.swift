@@ -242,6 +242,9 @@ struct ItemRow: View {
             Text(item.expiryLabel).liveValue()
                 .font(FridgeType.caption)
                 .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
+            if let concern = item.produceConcern {
+                Text("Check now · \(concern.reason)").font(FridgeType.caption).foregroundStyle(Palette.amber)
+            }
             if item.frozenAt != nil { Text("Freezer").kitBadge(.info) }
             if item.batch.zone == .pantry { Text("Pantry").kitBadge(.info) }
             if item.reserved { Label("Saved for tonight", fridgeIcon: .kitLock, size: 16).font(FridgeType.caption) }

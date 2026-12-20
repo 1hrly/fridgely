@@ -197,6 +197,9 @@ struct FridgeShelves: View {
                             Text(item.name).font(FridgeType.label)
                             Text(item.expiryLabel).font(FridgeType.caption)
                                 .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
+                            if let concern = item.produceConcern {
+                                Text("Check now · \(concern.reason)").font(FridgeType.caption).foregroundStyle(Palette.amber)
+                            }
                             if item.reserved { Text("Saved tonight").font(FridgeType.caption) }
                             if let person = item.claimedBy { Text("Claimed by \(person)").font(FridgeType.caption) }
                         }
@@ -396,6 +399,20 @@ struct ShelfInspector: View {
                     }
                     .padding(DS.cardPadding)
                     .softSurface()
+                    if let concern = item.produceConcern {
+                        KitAlert(message: "\(concern.reason) in the scan. Check \(item.name) now.", tone: .warning)
+                        Button("I've checked it") {
+                            do {
+                                let update = try AssistantUpdate(checking: original, remaining: amount,
+                                                                 hour: profile.checkinHour, source: .calibrated)
+                                try KitchenStore.shared.dispatch(.review(update), in: context)
+                                applied(update)
+                                dismiss()
+                            } catch { failed = true }
+                        }
+                        .buttonStyle(KitButtonStyle(variant: .soft))
+                        .disabled(item.claimedBy != nil)
+                    }
                     stockActions
                     if let fruit = item.batch.wholeFruit {
                         DisclosureGroup("Whole fruit storage") {

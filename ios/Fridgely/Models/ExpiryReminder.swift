@@ -44,7 +44,8 @@ struct ExpiryReminder {
     let id: String
     let name: String
     let kind: Kind
-    let expiry: Date
+    let expiry: Date?
+    let concern: ProduceConcern?
     let fireDate: Date
     let mode: FreshnessMode
     let estimated: Bool
@@ -55,9 +56,13 @@ struct ExpiryReminder {
     }
 
     init?(_ item: FridgeItem, schedule: ReminderSchedule, rescue: Bool) {
-        guard item.frozenAt == nil, let expiry = item.effectiveExpiry, expiry > schedule.now,
-              let date = schedule.expiryDate(name: item.name, expiry: expiry, rescue: rescue, checkedAt: item.checkedAt)
+        let expiry = item.effectiveExpiry
+        let concern = item.produceConcern
+        guard item.frozenAt == nil, expiry != nil || concern != nil,
+              let date = schedule.expiryDate(name: item.name, expiry: expiry ?? .distantFuture,
+                                             rescue: rescue || concern != nil, checkedAt: item.checkedAt)
         else { return nil }
+        self.concern = concern
         self.rescue = rescue
         estimated = item.expiresAt == nil
         // Bind each action to the exact version shown, including across a cold launch.
@@ -72,17 +77,25 @@ struct ExpiryReminder {
     var request: UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = "Fridge check-in"
-        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: fireDate),
-                                                   to: Calendar.current.startOfDay(for: expiry)).day ?? 0
-        let day = days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"
-        let note = mode == .practical ? "Check for spoilage and follow the use-by date." : "Do you still have it?"
-        let timing = estimated ? "Estimated date for \(name): \(day)." : "\(name) expires \(day)."
-        content.body = timing + (rescue ? " Consider using it first or freezing if suitable." : " " + note)
+        if let concern {
+            content.body = "Check \(name) early. \(concern.reason) in your scan."
+        } else if let expiry {
+            content.body = expiryMessage(expiry)
+        }
         content.sound = .default
         content.categoryIdentifier = kind.rawValue
         let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+    }
+
+    private func expiryMessage(_ expiry: Date) -> String {
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: fireDate),
+                                                   to: Calendar.current.startOfDay(for: expiry)).day ?? 0
+        let day = days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"
+        let note = mode == .practical ? "Check for spoilage and follow the use-by date." : "Do you still have it?"
+        let timing = estimated ? "Estimated date for \(name): \(day)." : "\(name) expires \(day)."
+        return timing + (rescue ? " Consider using it first or freezing if suitable." : " " + note)
     }
 
     static func apply(_ action: Action, to item: FridgeItem, in context: ModelContext) throws {

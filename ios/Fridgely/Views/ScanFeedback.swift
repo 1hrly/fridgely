@@ -35,8 +35,8 @@ struct ScanFeedback: View {
             case .missed: "Open the door and take a well-lit photo with the shelves in view."
             case .unconfirmed: "If anything’s missing, try a clearer photo of the shelves."
             case .matched(0): "I didn’t spot any new groceries to add."
-            case .matched(1): "I found one new grocery. Check it before adding it."
-            case .matched(let count): "I found \(count) new groceries. Check them before adding them."
+            case .matched(1): "Review one grocery from your scan."
+            case .matched(let count): "Review \(count) groceries from your scan."
             }
         }
 

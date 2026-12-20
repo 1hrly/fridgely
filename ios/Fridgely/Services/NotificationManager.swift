@@ -169,7 +169,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         let unrelated = pending.filter { !$0.hasPrefix(ExpiryReminder.prefix) && $0 != Self.recipeID }.count
         let capacity = max(0, 60 - unrelated)
         let upcoming = reminders.filter { $0.fireDate > .now }
-            .sorted { ($0.fireDate, $0.expiry, $0.id) < ($1.fireDate, $1.expiry, $1.id) }
+            .sorted { ($0.fireDate, $0.expiry ?? .distantFuture, $0.id) < ($1.fireDate, $1.expiry ?? .distantFuture, $1.id) }
             .prefix(capacity)
         center.removePendingNotificationRequests(withIdentifiers: Array(existing.subtracting(upcoming.map(\.id))))
         if let idea, capacity > upcoming.count {
@@ -204,7 +204,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             guard let profile = try context.fetch(FetchDescriptor<UserProfile>()).first, profile.remindersEnabled,
                   let item = try context.fetch(FetchDescriptor<FridgeItem>()).first(where: {
                       $0.claimedBy == nil && $0.frozenAt == nil && identifier.hasPrefix(ExpiryReminder.revision($0)) &&
-                          ($0.effectiveExpiry ?? .distantPast) > .now
+                          ($0.effectiveExpiry ?? ($0.produceConcern == nil ? .distantPast : .distantFuture)) > .now
                   }) else { return }
             try ExpiryReminder.apply(action, to: item, in: context)
             await refresh()
