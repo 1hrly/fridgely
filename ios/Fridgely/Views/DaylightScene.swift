@@ -134,7 +134,8 @@ struct DaylightScene: View {
                             .fill(illustrated ? (light.night ? Palette.berry : Palette.watermelon) : light.ridge)
                         Group {
                             if framing == .welcome {
-                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF1B8))
+                                // Pale cream so the headline and mascot lead, not the hill.
+                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF7DE))
                             } else {
                                 Meadow(ground: ground, side: side).fill(illustrated ? Palette.honey : light.hill)
                             }
@@ -223,7 +224,8 @@ struct SkateHill: Shape {
     nonisolated static func drop(_ x: CGFloat, side: CGFloat) -> CGFloat {
         let offset = x - side * wheelCenter
         let half = side * wheelHalfSpan
-        return 0.4 * (offset * offset - half * half) / max(side, 1)
+        // A gentle rise rather than a tall dome, so the hill reads as ground.
+        return 0.28 * (offset * offset - half * half) / max(side, 1)
     }
 
     func path(in rect: CGRect) -> Path {
