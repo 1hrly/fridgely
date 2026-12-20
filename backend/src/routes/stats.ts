@@ -6,7 +6,6 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
 import { jobEstimates, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
-import { FONT_VERSION, font } from "../stats/fonts";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
@@ -27,12 +26,6 @@ stats.use("*", async (c, next) => {
   c.header("Referrer-Policy", "same-origin");
 });
 
-// Geist and Geist Mono for the panel. Public like any web font; the versioned path lets browsers keep them a year.
-stats.get("/fonts/:version/:file", (c) => {
-  const bytes = c.req.param("version") === FONT_VERSION ? font(c.req.param("file")) : undefined;
-  if (!bytes) return c.text("Not found", 404);
-  return c.body(bytes, 200, { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable" });
-});
 
 // GitHub repository webhook: workflow_run, workflow_job and push events. Signed with GITHUB_WEBHOOK_SECRET.
 stats.post("/hooks/github", bodyLimit({ maxSize: 2_000_000, onError: (c) => c.json({ error: "too_large" }, 413) }), async (c) => {

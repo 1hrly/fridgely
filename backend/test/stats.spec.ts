@@ -83,6 +83,11 @@ describe("stats.1hrl.com", () => {
     }
     expect(body).toContain("Server errors · 24 h");
     expect(body).toContain("Crash-free · 7 d");
+
+    // SF Pro Rounded comes from the system font stack; no web font is downloaded.
+    expect(body).toContain('--sans:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont');
+    expect(body).not.toContain("@font-face");
+    expect((await stats("/fonts/1/geist.woff2")).status).toBe(404);
   });
 
   it("counts the hourly job's due runs only from the first one recorded", async () => {
@@ -97,18 +102,6 @@ describe("stats.1hrl.com", () => {
     expect(body).toContain("<dt>Runs today</dt><dd class=\"\">1 of 1 due</dd>");
     expect(body).toMatch(/1 run(&quot;|")/);
     expect(body).not.toMatch(/\d+ missing/);
-  });
-
-  it("serves its fonts with a year-long cache and nothing else from that path", async () => {
-    const { FONT_VERSION } = await import("../src/stats/fonts");
-    const font = await stats(`/fonts/${FONT_VERSION}/geist.woff2`);
-    expect(font.status).toBe(200);
-    expect(font.headers.get("Content-Type")).toBe("font/woff2");
-    expect(font.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
-    expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe("wOF2");
-    expect((await stats(`/fonts/${FONT_VERSION}/geist-mono.woff2`)).status).toBe(200);
-    expect((await stats(`/fonts/${FONT_VERSION}/other.woff2`)).status).toBe(404);
-    expect((await stats(`/fonts/${FONT_VERSION}0/geist.woff2`)).status).toBe(404);
   });
 
   it("accepts sign-in from its own page and rejects other sites", async () => {
