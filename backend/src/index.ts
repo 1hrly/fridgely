@@ -3,6 +3,7 @@ import { requireAuth } from "./middleware/auth";
 import { assistant } from "./routes/assistant";
 import { auth } from "./routes/auth";
 import { events } from "./routes/events";
+import { guest } from "./routes/guest";
 import { household } from "./routes/household";
 import { items } from "./routes/items";
 import { me } from "./routes/me";
@@ -18,6 +19,7 @@ const app = new Hono<AppEnv>();
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", information);
 app.route("/auth", auth);
+app.route("/guest", guest);
 app.route("/webhooks", webhooks);
 
 app.use("/v1/*", requireAuth);

@@ -48,7 +48,11 @@ struct FridgelyApp: App {
         }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
             #if IPHONE_PREVIEW
-            APIClient.importTesterPairing()
+            // Remove credentials from builds that previously required Mac pairing.
+            if KeychainStore.get("tester_pairing") != nil {
+                KeychainStore.set(nil, for: "tester_pairing")
+                KeychainStore.set(nil, for: APIClient.assistantKey)
+            }
             #endif
             NotificationManager.shared.configure(context: context)
             CookActivity.closeOrphans()

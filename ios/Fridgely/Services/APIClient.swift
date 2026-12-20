@@ -2,16 +2,18 @@ import Foundation
 
 nonisolated enum APIError: Error, LocalizedError {
     case unauthorized
+    case dailyLimit
     case permissionRequired
     case http(Int)
 
     var errorDescription: String? {
         switch self {
+        case .dailyLimit: "Today’s guest AI limit has been reached. Please try again after midnight UTC."
         case .permissionRequired: "Allow AI processing before using the assistant."
         case .http(403): "This request was blocked. Check the content or sign in again."
         #if IPHONE_PREVIEW
-        case .unauthorized: "Reconnect Wherearound AI from the paired Mac."
-        case .http(404): "Tester access isn't configured on the server."
+        case .unauthorized: "Wherearound AI is temporarily unavailable. Please try again."
+        case .http(404): "Wherearound AI is unavailable right now."
         #else
         case .unauthorized: "Your session has expired. Please sign in again."
         #endif
@@ -33,7 +35,13 @@ nonisolated struct APIClient: Sendable {
     static let householdKey = "household_session"
 
     static var hasAssistantSession: Bool {
-        !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
+        #if IPHONE_PREVIEW
+        let args = ProcessInfo.processInfo.arguments
+        return !args.contains("-uiTesting") || args.contains("-liveMistralCheck") || args.contains("-archiveCheck")
+            || (args.contains("-screenCheck") && guestCheck != nil)
+        #else
+        return !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil
+        #endif
     }
 
     static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String ?? "")!
@@ -59,52 +67,22 @@ nonisolated struct APIClient: Sendable {
     }
 
     #if IPHONE_PREVIEW
-    static let pairingKey = "tester_pairing"
-
-    // The paired Mac can provision the preview without embedding credentials in the IPA.
-    static func importTesterPairing() {
-        struct Pairing: Decodable { let code: String; let token: String }
-        let folder = FileManager.default.temporaryDirectory
-        let file = folder.appendingPathComponent("fridgely-pairing.json")
-        guard let data = try? Data(contentsOf: file) else { return }
-        defer { try? FileManager.default.removeItem(at: file) }
-        guard let pairing = try? JSONDecoder().decode(Pairing.self, from: data),
-              pairing.code.count == 64, !pairing.token.isEmpty,
-              (try? savePairing(code: pairing.code, token: pairing.token)) != nil else { return }
-        try? Data("paired".utf8).write(to: folder.appendingPathComponent("fridgely-paired.txt"))
-    }
-
-    private func previewSession(code: String) async throws -> String {
-        struct Response: Decodable { let token: String }
-        let response: Response = try await send("POST", "auth/preview", body: JSONEncoder().encode(["code": code]),
-                                                contentType: "application/json")
-        return response.token
-    }
-
-    private static func savePairing(code: String, token: String) throws {
-        KeychainStore.set(code, for: Self.pairingKey)
-        KeychainStore.set(token, for: Self.assistantKey)
-        guard KeychainStore.get(Self.pairingKey) == code, KeychainStore.get(Self.assistantKey) == token
-        else { throw APIError.unauthorized }
+    static var guestCheck: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-uiTesting"), args.contains("-screenCheck") else { return nil }
+        return ["GuestScan", "GuestPhoto", "GuestChat"].first { args.contains("-" + $0) }
     }
     #endif
 
     private func assistantPost<T: Decodable>(_ path: String, body: Data) async throws -> T {
+        #if IPHONE_PREVIEW
+        // Guest routes accept a snapshot only. Never send an account token.
+        guard Self.hasAssistantSession else { throw APIError.unauthorized }
+        return try await send("POST", "guest/" + String(path.dropFirst(3)), body: body, contentType: "application/json")
+        #else
         guard let session = KeychainStore.get(Self.assistantKey) else { throw APIError.unauthorized }
-        do {
-            return try await send("POST", path, body: body, contentType: "application/json", session: session)
-        } catch APIError.unauthorized {
-            #if IPHONE_PREVIEW
-            guard let code = KeychainStore.get(Self.pairingKey) else { throw APIError.unauthorized }
-            let renewed = try await previewSession(code: code)
-            try Task.checkCancellation()
-            guard KeychainStore.get(Self.pairingKey) == code else { throw APIError.unauthorized }
-            KeychainStore.set(renewed, for: Self.assistantKey)
-            return try await send("POST", path, body: body, contentType: "application/json", session: renewed)
-            #else
-            throw APIError.unauthorized
-            #endif
-        }
+        return try await send("POST", path, body: body, contentType: "application/json", session: session)
+        #endif
     }
 
     private struct Receipt: Decodable { let ok: Bool }
@@ -251,6 +229,8 @@ nonisolated struct APIClient: Sendable {
         if let session { request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 429, let failure = try? JSONDecoder().decode([String: String].self, from: data),
+           failure["error"] == "daily_limit" { throw APIError.dailyLimit }
         guard (200..<300).contains(status) else { throw status == 401 ? APIError.unauthorized : APIError.http(status) }
         return try decoder.decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data)
     }

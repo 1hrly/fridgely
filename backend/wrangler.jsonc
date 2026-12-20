@@ -32,6 +32,7 @@
     }
   ],
   "vars": {
+    "FRIDGE_MODEL": "mistral-large-latest",
     "VISION_MODEL": "mistral-small-latest",
     "TEXT_MODEL": "mistral-small-latest",
     "APNS_TOPIC": "com.fridgely.app",

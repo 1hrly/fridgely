@@ -58,6 +58,7 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
+            case "GuestScan", "GuestPhoto", "GuestChat": AssistantView(profile: profile, mode: current == "GuestChat" ? .ask : .scan)
             case "Interactions": DashboardView(profile: profile)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
@@ -203,12 +204,17 @@ struct PreviewScreenCheck: View {
         guard current == "Preparing" else { return }
         context.insert(profile)
         let dashboardOnly = ProcessInfo.processInfo.arguments.contains("-dashboardCheck")
-        if !dashboardOnly && !InteractionCheck.enabled { context.insert(item) }
+        if !dashboardOnly && !InteractionCheck.enabled && APIClient.guestCheck != "GuestPhoto" { context.insert(item) }
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if let check = APIClient.guestCheck {
+                profile.aiConsentVersion = AIConsent.version
+                current = check
+                return
+            }
             if InteractionCheck.enabled {
                 current = "Interactions"
                 try await InteractionCheck.run(in: folder) {

@@ -52,9 +52,10 @@ describe("fridge assistant", () => {
     mockMistral(mock);
     const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true };
     const actions = [{ ...add, bounds: null, visualRipenessScore: null }];
-    for (const data of [{ actions }, { actions, fridgeDetected: false }, { actions, fridgeDetected: true },
-                        { actions: [], fridgeDetected: true }]) {
-      mock.mockImplementationOnce(() => recognized({ ...output, ...data }));
+    const groceries = [{ ...eggs, bounds: null, visualRipenessScore: null }];
+    for (const data of [{ ...output, actions }, { groceries, scene: "other" }, { groceries, scene: "shelves" },
+                        { groceries, scene: "shelves" }, { groceries: [], scene: "drawer" }]) {
+      mock.mockImplementationOnce(() => recognized(data));
     }
     const check = { ...scan, checkFridge: true };
     expect((await post("scans", scan, "fridge")).status).toBe(200);
@@ -63,9 +64,11 @@ describe("fridge assistant", () => {
     expect(await (await post("scans", fresh, "fridge")).json()).toMatchObject({
       fridgeDetected: true, changes: [{ item: { name: "Eggs" } }],
     });
+    expect(JSON.parse(mock.mock.calls[2][1].body).model).toBe(env.FRIDGE_MODEL);
     for (const input of [{ ...fresh, inventory: [eggs] }, { ...check, photo: "/9j/AQ==" }]) {
       expect(await (await post("scans", input, "fridge")).json()).toMatchObject({ fridgeDetected: true, changes: [] });
     }
+    expect(mock).toHaveBeenCalledTimes(5);
   });
 
   it("accepts bounded ripeness observations only for opted-in scans and does not manufacture a label", async () => {

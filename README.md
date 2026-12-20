@@ -37,7 +37,8 @@ Routes (`501` = stub):
 | --- | --- |
 | `GET /health` | done |
 | `GET /privacy`, `GET/POST /support` | public policy and contact form |
-| `POST /auth/preview` | Private tester pairing for an assistant-only session |
+| `POST /auth/preview` | Legacy assistant sessions for older previews |
+| `POST /guest/{assistant,scans,recipes/optimize,reports}` | Rate-limited preview access |
 | `POST /auth/apple` | Apple identity token to assistant session by default, `inventory`, `household` with `terms: 1`, or a five-minute `delete` session |
 | `GET`, `POST /v1/household` | shared list, invites, claims, shopping status, reports and blocking; household session only |
 | `POST /v1/reports` | report a generated result; assistant session only |
@@ -112,7 +113,7 @@ Open **Profile > Shared kitchen** or go through **Grocery list**. Sign in separa
 
 Hold a shelf item and choose **Claim for household tonight**. Unlike local **Save for tonight**, claims share the name and block matching items once synced, including on the claiming phone until released. Claims use case-insensitive names, not a shared inventory ID; different spellings, offline edits and not-yet-refreshed claims can diverge. Only the claimant can release a claim before their local midnight. Members see nicknames, shared requests, claims and status, not personal fridge contents or the diary. **Leave kitchen** ends membership; the last departing member clears the shared list. Resetting the local profile only disconnects this phone.
 
-The Worker needs migrations through `0004_kitchen.sql`. Existing scoped sessions without a generation must sign in again. Leaving removes the member's posts. Member and item menus offer reports; blocking hides both parties' contributions from one another. The private `review_inbox` also receives the support form. Local tests apply migrations automatically. Remote migration, deployment and signed app installation are separate release steps.
+The Worker needs migrations through `0005_guest_usage.sql`. Existing scoped sessions without a generation must sign in again. Leaving removes the member's posts. Member and item menus offer reports; blocking hides both parties' contributions from one another. The private `review_inbox` also receives the support form. Local tests apply migrations automatically. Remote migration, deployment and signed app installation are separate release steps.
 
 ## Cloud and releases
 
@@ -145,11 +146,9 @@ Press and hold the notification for **Finished**, **Still there** or **Tossed**.
 
 The tester preview is a separate iPhone app (`com.fridgely.app.preview`, iOS 18+). GitHub Actions builds it without signing credentials and omits the widget extension from the preview package. Widgets, Live Activities, household sharing, live Store check, weather, HealthKit and sync require the full app.
 
-**Tester pairing** gives access to Mistral chat, Dinner Deck, grocery scans and Snap plate without Apple sign-in. The tester controls their own local fridge. Pairing grants no cloud inventory, household or account management access.
+**Cloud access** After explicit AI consent, the tester preview calls the Worker's guest routes directly for cloud chat, scans, recipes and reports. No Mac, pairing code, API key or Apple sign-in is needed to use these features. Installation and signing still require the developer setup. Guest calls use only submitted data and cannot access accounts, households or saved cloud inventory. The Worker limits guest requests to 10 per minute per IP and 250 total per UTC day, including failed attempts after admission. Guest responses bypass the Worker cache. Full builds retain Apple authorization.
 
-1. Generate a private 64-character lowercase hex code with `openssl rand -hex 32` and save it in a password manager. Keep it out of source control, CI and the IPA.
-2. Deploy the updated Worker and set the optional secret with `cd backend && npx wrangler secret put PREVIEW_ACCESS_CODE`. Enter the code at the prompt. Pairing stays disabled without a valid secret. The Worker still needs `JWT_SECRET` and `MISTRAL_API_KEY`.
-3. Save the same value in the paired Mac’s login Keychain as an application password with service `com.fridgely.preview` and account `PREVIEW_ACCESS_CODE`. Use `security add-generic-password -U -s com.fridgely.preview -a PREVIEW_ACCESS_CODE -w` and enter it at the prompt. The preview installer and `bash ios/preview.sh --launch` now exchange it automatically, restart the app and verify both the new receipt and removal of the temporary file. If pairing is unavailable, the helper launches with the existing session. The iPhone renews its seven-day session through Keychain. Allow AI processing separately on the phone. Turning AI off or resetting the profile clears local pairing. Afterward, run `--launch` to reconnect. Rotation stops renewal with the previous value. Issued sessions can remain valid for up to seven days.
+Each real fridge scan sends the compressed image through the Worker to the configured FRIDGE_MODEL. Keep plate analysis and chat independently configured. Do not suggest foods from an example list or include inventory in the vision prompt. Match duplicates against stock after recognition. Only reviewed changes may be saved.
 
 Tap **Scan > Demo scan** to [preview the scan animation](artwork/Fridgely-Demo-Scan.gif) with a randomly stocked illustration. **Show results** skips to the end, **Scan another fridge** restocks all nine positions, and **Done** closes the demo. It works offline in both builds without the camera and never changes your inventory. Reduce Motion shows the results immediately.
 
@@ -179,7 +178,7 @@ For wireless updates, [enable Wi-Fi connections once](https://support.apple.com/
 
 ```sh
 bash ios/preview.sh            # future edits: cloud build, sign locally, update and launch
-bash ios/preview.sh --launch   # reopen and refresh AI pairing, no build or signing
+bash ios/preview.sh --launch   # reopen the app, no build or signing
 bash ios/preview.sh --install  # install the newest cached build, no GitHub push
 bash ios/preview.sh --verify   # test local signing on a temporary copy, no install
 ```

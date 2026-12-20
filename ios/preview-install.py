@@ -3,8 +3,6 @@
 import asyncio
 import datetime
 import hashlib
-import http.client
-import time
 import json
 import os
 import plistlib
@@ -143,53 +141,6 @@ def sign(ipa, folder, bundle, profile, fingerprint):
     return app
 
 
-def launch_preview(udid, bundle):
-    # Only the configured paired phone receives an assistant-only session.
-    key = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "com.fridgely.preview",
-                          "-a", "PREVIEW_ACCESS_CODE", "-w"], capture_output=True)
-    code = key.stdout.strip().decode()
-    token = None
-    if not key.returncode and re.fullmatch(r"[a-f0-9]{64}", code):
-        connection = http.client.HTTPSConnection("fridgely-api.1hrly.workers.dev", timeout=12)
-        try:
-            connection.request("POST", "/auth/preview", json.dumps({"code": code}),
-                               {"Content-Type": "application/json"})
-            response = connection.getresponse()
-            if response.status == 200:
-                token = json.load(response).get("token")
-        except (OSError, http.client.HTTPException, ValueError):
-            pass
-        finally:
-            connection.close()
-    if not token:
-        print("AI pairing unavailable. Keeping existing iPhone session.")
-        device_command(udid, "process", "launch", bundle)
-        return
-
-    domain = ["--domain-type", "appDataContainer", "--domain-identifier", bundle]
-    with tempfile.TemporaryDirectory() as folder:
-        receipt = Path(folder) / "fridgely-paired.txt"
-        payload = Path(folder) / "fridgely-pairing.json"
-        receipt.write_text("pending")
-        payload.write_text(json.dumps({"code": code, "token": token}))
-        payload.chmod(0o600)
-        for file in (receipt, payload):
-            device_command(udid, "copy", "to", *domain, "--source", str(file),
-                           "--destination", "tmp/" + file.name)
-        device_command(udid, "process", "launch", "--terminate-existing", bundle)
-        for attempt in range(10):
-            time.sleep(0.5)
-            result = Path(folder) / str(attempt)
-            device_command(udid, "copy", "from", *domain, "--source", "tmp/" + receipt.name,
-                           "--destination", str(result))
-            if result.read_text() == "paired":
-                listing = device_command(udid, "info", "files", *domain, "--subdirectory", "tmp")
-                if payload.name not in json.dumps(listing):
-                    print("AI pairing confirmed. Temporary pairing file removed.")
-                    return
-        sys.exit("AI pairing unconfirmed. Unlock the iPhone and retry --launch.")
-
-
 def main(mode):
     if mode == "--setup":
         target = os.environ.get("IPHONE_UDID") or "iPhone"
@@ -236,7 +187,7 @@ def main(mode):
             if result["bundleIdentifier"] != bundle or int(result["bundleVersion"]) != build:
                 sys.exit("Could not confirm the updated preview on the iPhone.")
             print(f"Confirmed build {build} installed.")
-    launch_preview(udid, bundle)
+    device_command(udid, "process", "launch", "--terminate-existing", bundle)
     print("Opened Fridgely Preview.")
 
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { groceryKey } from "./grocery";
 import { measure } from "./catalog";
 
 const name = z.string().trim().min(1).max(100);
@@ -61,7 +62,8 @@ export function applyPlan(original: Item[], proposed: z.infer<typeof plan | type
     const expiry = singleDate && action.expiry ? hint : action.expiry;
     if (scan && (operation !== "add" || target !== -1)) return null;
     if (target >= original.length) return null;
-    const matches = rows.flatMap((row, i) => row && normalized(row.name) === normalized(name) ? [i] : []);
+    const key = scan ? groceryKey : normalized;
+    const matches = rows.flatMap((row, i) => row && key(row.name) === key(name) ? [i] : []);
     // A photo is evidence of presence, not a purchase. Never increment on a repeat scan.
     if (scan && matches.length) continue;
     if (matches.length > 1 || (target !== -1 && target !== matches[0])) return null;

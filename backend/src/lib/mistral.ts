@@ -6,11 +6,11 @@ import { allowedOutput, guardrails } from "./moderation";
 // Cache only validated interpretations. Resolve against the current inventory even on a cache hit.
 export async function structuredResponse<T, R extends object>(
   c: Context<AppEnv>, request: object, schema: z.ZodType<T>, resolve: (proposal: T) => R | null,
-  chat?: { retry?: (proposal: T) => Promise<Response> | undefined },
+  options?: { timeoutMs?: number; retry?: (proposal: T) => Promise<Response> | undefined },
 ): Promise<Response> {
   try {
     const body = JSON.stringify({ ...request, guardrails });
-    const cache = chat ? null : await caches.open("fridgely-moderated-v1").catch(() => null);
+    const cache = options || c.req.path.startsWith("/guest/") ? null : await caches.open("fridgely-moderated-v1").catch(() => null);
     const key = await cacheKey(c.req.url, c.get("generation") ?? c.get("userId"), body);
     const hit = await cache?.match(key).catch(() => undefined);
     const cached = hit && schema.safeParse(await hit.json().catch(() => null));
@@ -22,7 +22,7 @@ export async function structuredResponse<T, R extends object>(
       method: "POST",
       headers: { Authorization: `Bearer ${c.env.MISTRAL_API_KEY}`, "Content-Type": "application/json" },
       redirect: "manual",
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? 25_000),
       body,
     });
     if (!res.ok) {
@@ -30,9 +30,12 @@ export async function structuredResponse<T, R extends object>(
       console.warn(JSON.stringify({ event: "mistral.error", status: res.status }));
       return c.json({ error: "assistant_unavailable" }, res.status === 429 ? 429 : 502);
     }
-    const result = await res.json<{ choices: { message: { content: string } }[] }>();
-    const proposed = schema.parse(JSON.parse(result.choices[0].message.content));
-    const retry = chat?.retry?.(proposed);
+    const result = await res.json<{ choices: { message: { content: string | { type: string; text?: string }[] } }[] }>();
+    const content = result.choices[0].message.content;
+    // Reasoning models can return separate thinking and final text blocks.
+    const text = typeof content === "string" ? content : content.filter(b => b.type === "text").map(b => b.text).join("");
+    const proposed = schema.parse(JSON.parse(text));
+    const retry = options?.retry?.(proposed);
     if (retry) return await retry;
     const response = resolve(proposed);
     if (!response) return c.json({ error: "ambiguous_change" }, 422);

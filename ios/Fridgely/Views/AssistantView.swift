@@ -43,6 +43,7 @@ struct AssistantView: View {
     var energy: CookingEnergy = .automatic
     var requiredIDs: Set<String> = []
     #if IPHONE_PREVIEW
+    @State private var guestChecked = false
     var archiveCheck = false
     var chatCheck: ((Bool) -> Void)? = nil
     #endif
@@ -113,17 +114,17 @@ struct AssistantView: View {
 
     private var canUseAssistant: Bool {
         guard !needsConsent else { return false }
-        #if IPHONE_PREVIEW
-        // Ordinary UI fixtures stay signed out. The explicit live check uses the existing paired session.
-        if archiveCheck { return KeychainStore.get(APIClient.assistantKey) != nil }
-        #endif
         #if DEBUG
         if mode == .ask, APIClient.chatFixture != nil { return true }
         if mode == .scan, APIClient.scanFixture != nil { return true }
         if mode == .recipes, APIClient.recipeFixture != nil { return true }
         if mode == .plate, APIClient.plateFixture != nil { return true }
         #endif
+        #if IPHONE_PREVIEW
+        return APIClient.hasAssistantSession
+        #else
         return signedIn
+        #endif
     }
 
     private var title: String {
@@ -302,6 +303,11 @@ struct AssistantView: View {
         }
         #if IPHONE_PREVIEW
         .task {
+            if let name = APIClient.guestCheck, !guestChecked {
+                guestChecked = true
+                await checkGuest(name)
+                return
+            }
             if archiveCheck { await verifySavedChats(); return }
             let args = ProcessInfo.processInfo.arguments
             if mode == .ask && ["-uiTesting", "-screenCheck", "-chatMotionCheck"].allSatisfy({ args.contains($0) }) {
@@ -349,6 +355,54 @@ struct AssistantView: View {
     }
 
     #if IPHONE_PREVIEW
+    // Explicit in-memory checks. Each launch sends only one approved request.
+    private func checkGuest(_ name: String) async {
+        let folder = FileManager.default.temporaryDirectory
+        let file = folder.appendingPathComponent(name + ".txt")
+        func record(_ line: String) {
+            try? line.write(to: file, atomically: true, encoding: .utf8)
+        }
+        record("Starting")
+        do {
+            try await Task.sleep(for: .milliseconds(650))
+            guard canUseAssistant, !needsConsent else { record("FAIL access"); return }
+            let before = items.map(\.id)
+            if mode == .ask {
+                message = "How many eggs are in my fridge? Answer with just the number."
+                await ask()
+                guard let reply = history.last?.answer, errorMessage == nil else {
+                    record("FAIL " + (errorMessage ?? "no reply")); return
+                }
+                record("PASS " + reply)
+                return
+            }
+            try LiveMistralCheck.capture(name + "Picker")
+            let image: UIImage?
+            if name == "GuestPhoto" {
+                let url = folder.appendingPathComponent("GuestPhoto.png")
+                defer { try? FileManager.default.removeItem(at: url) }
+                image = UIImage(data: try Data(contentsOf: url))
+            } else {
+                image = UIImage(named: "SampleFridge.jpg")
+            }
+            guard let image, let jpeg = ImageCompressor.jpeg(from: image) else { record("FAIL image"); return }
+            record("Scanning")
+            await ask(photo: jpeg)
+            try await Task.sleep(for: .milliseconds(450))
+            try LiveMistralCheck.capture(name + "Result")
+            guard let update, !update.isEmpty, errorMessage == nil,
+                  before == items.map(\.id), !saved else {
+                record("FAIL " + (errorMessage ?? scanStage?.title ?? "no review"))
+                return
+            }
+            scanStage = nil
+            try await Task.sleep(for: .milliseconds(450))
+            try LiveMistralCheck.capture(name + "Review")
+            let names = update.edits.compactMap { $0.after?.food.name }
+            record("PASS " + names.joined(separator: ", ") + " • stock unchanged")
+        } catch { record("FAIL " + error.localizedDescription) }
+    }
+
     // Offline fixture in the in-memory screen check. No chat requests or live profile edits.
     private func captureBubbleMotion() async {
         do {
@@ -551,7 +605,7 @@ struct AssistantView: View {
                 Text("Take a photo or choose one from your library. Review the groceries before adding them.")
             }
             #if IPHONE_PREVIEW
-            Text("To use Wherearound AI, finish setting up this preview from the paired Mac.")
+            Text("Wherearound AI is unavailable in this test.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             #else
             Text("Continue with Apple to use the assistant. Wherearound AI processes your chat and saved preferences or the photo you choose. Workout data stays on this iPhone.")
