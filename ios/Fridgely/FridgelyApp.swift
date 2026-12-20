@@ -17,6 +17,7 @@ struct FridgelyApp: App {
             config = ModelConfiguration(url: url, cloudKitDatabase: .none)
         }
         #endif
+        if !isUITesting { HealthReporter.shared.start() }
         container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, LedgerRecord.self, configurations: config)
         guard let container else { return }
         let context = container.mainContext
@@ -96,6 +97,7 @@ struct FridgelyApp: App {
                 Task { await NotificationManager.shared.refresh() }
                 // Public reference data only; no personal data or AI consent involved.
                 if !ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+                    Task { await HealthReporter.shared.appOpened() }
                     Task {
                         guard await ShelfLifeStore.shared.refresh(), let container else { return }
                         KitchenStore.shared.refresh(in: container.mainContext)

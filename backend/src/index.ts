@@ -12,10 +12,13 @@ import { replies } from "./routes/replies";
 import { information, reports } from "./routes/review";
 import { webhooks } from "./routes/webhooks";
 import { shelfLife } from "./routes/shelfLife";
+import { site } from "./routes/site";
+import { stats } from "./routes/stats";
+import { telemetry } from "./routes/telemetry";
 import { runCheckins } from "./scheduler";
 import type { AppEnv } from "./types";
 
-const app = new Hono<AppEnv>();
+export const app = new Hono<AppEnv>();
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", information);
@@ -23,6 +26,7 @@ app.route("/", shelfLife);
 app.route("/auth", auth);
 app.route("/guest", guest);
 app.route("/webhooks", webhooks);
+app.route("/telemetry", telemetry);
 
 app.use("/v1/*", requireAuth);
 app.route("/v1/me", me);
@@ -36,18 +40,47 @@ app.route("/v1/replies", replies);
 
 app.onError((err, c) => {
   console.error(JSON.stringify({ event: "request.error", path: c.req.path, message: err.message }));
+  // Shown on stats.1hrl.com. Never record request bodies or headers.
+  const record = c.env.DB.prepare("INSERT INTO api_errors (method, path, message) VALUES (?, ?, ?)")
+    .bind(c.req.method, c.req.routePath || c.req.path.slice(0, 200), err.message.slice(0, 500)).run().catch(() => {});
+  try { c.executionCtx.waitUntil(record); } catch { /* no execution context in unit tests */ }
   return c.json({ error: "internal_error" }, 500);
 });
 
+const heartbeat = (env: Env, ok: boolean, detail: string) => env.DB.batch([
+  env.DB.prepare("INSERT INTO heartbeats (name, at, detail) VALUES ('cron', unixepoch(), ?) ON CONFLICT (name) DO UPDATE SET at = excluded.at, detail = excluded.detail").bind(detail),
+  env.DB.prepare("INSERT INTO cron_runs (at, ok, detail) VALUES (unixepoch(), ?, ?)").bind(ok ? 1 : 0, detail),
+]);
+
 export default {
-  fetch: app.fetch,
+  // stats.1hrl.com is the private health dashboard, 1hrl.com the public homepage; anything else is the API.
+  fetch(request, env, ctx) {
+    const host = new URL(request.url).hostname;
+    if (host.startsWith("stats.")) return stats.fetch(request, env, ctx);
+    if (host === "1hrl.com" || host === "www.1hrl.com") return site.fetch(request, env, ctx);
+    return app.fetch(request, env, ctx);
+  },
   async scheduled(controller, env) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM apple_sessions WHERE expires <= unixepoch()"),
       env.DB.prepare("DELETE FROM review_inbox WHERE created_at <= unixepoch() - 30 * 86400"),
       env.DB.prepare("DELETE FROM household_entries WHERE expires <= unixepoch()"),
+      env.DB.prepare("DELETE FROM app_launches WHERE day < date('now', '-90 days')"),
+      env.DB.prepare("DELETE FROM app_diagnostics WHERE received_at <= unixepoch() - 90 * 86400"),
+      env.DB.prepare("DELETE FROM api_errors WHERE at <= unixepoch() - 30 * 86400"),
+      env.DB.prepare("DELETE FROM cron_runs WHERE at <= unixepoch() - 90 * 86400"),
+      env.DB.prepare("DELETE FROM gh_jobs WHERE run_id IN (SELECT id FROM gh_runs WHERE created_at <= unixepoch() - 180 * 86400)"),
+      env.DB.prepare("DELETE FROM gh_runs WHERE created_at <= unixepoch() - 180 * 86400"),
+      env.DB.prepare("DELETE FROM gh_commits WHERE at <= unixepoch() - 180 * 86400"),
     ]);
-    const sent = await runCheckins(env, new Date(controller.scheduledTime));
+    let sent: number;
+    try {
+      sent = await runCheckins(env, new Date(controller.scheduledTime));
+    } catch (error) {
+      await heartbeat(env, false, "Failed: " + String(error).slice(0, 200));
+      throw error;
+    }
+    await heartbeat(env, true, `Sent ${sent} check-ins`);
     console.log(JSON.stringify({ event: "checkins.done", sent }));
   },
 } satisfies ExportedHandler<Env>;

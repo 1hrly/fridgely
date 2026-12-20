@@ -70,6 +70,10 @@ information.get("/privacy", (c) => c.html(page("Privacy Policy", html`
   <p>In Shared kitchen, members can see your nickname, shopping status, shared grocery labels and claims. We keep
   membership and posts until you remove them, leave or delete your account. Blocks persist until account deletion.
   No household photos are shared.</p>
+  <h2>App health</h2>
+  <p>To find and fix crashes, the app sends Apple's crash, hang and performance reports (MetricKit) and counts once a day
+  that it was opened. These include a random install ID created by the app, the app and iOS versions and the device model.
+  They are not linked to your account and contain no groceries, photos or messages. We delete them after 90 days.</p>
   <h2>Reports, support and deletion</h2>
   <p>We use reports, the reported content and associated account identifiers to investigate safety concerns.
   Support uses the email and message you submit to respond. We clear inbox records after 30 days.

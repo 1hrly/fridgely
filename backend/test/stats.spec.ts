@@ -1,0 +1,186 @@
+import { env, exports } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { app } from "../src/index";
+
+const install = "6f1c3c1e-8f7a-4b8e-9a51-1d6d2f0f6a11";
+const device = { install_id: install, app_version: "1.0 (42)", os_version: "iOS 26.2", device: "iPhone16,1" };
+const post = (path: string, body: unknown) => exports.default.fetch("https://api.example/telemetry/" + path, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+const stats = (path: string, init?: RequestInit) => exports.default.fetch("https://stats.1hrl.com" + path, { redirect: "manual", ...init });
+const withPassword = { ...env, STATS_PASSWORD: "correct horse" };
+
+describe("telemetry", () => {
+  it("counts one launch per install per day", async () => {
+    expect((await post("launch", device)).status).toBe(200);
+    expect((await post("launch", { ...device, app_version: "1.1 (43)" })).status).toBe(200);
+    const rows = await env.DB.prepare("SELECT app_version FROM app_launches WHERE install_id = ?").bind(install).all();
+    expect(rows.results).toEqual([{ app_version: "1.1 (43)" }]);
+  });
+
+  it("rejects malformed reports and extra fields", async () => {
+    expect((await post("launch", { ...device, install_id: "me" })).status).toBe(400);
+    expect((await post("launch", { ...device, email: "a@b.c" })).status).toBe(400);
+    expect((await post("diagnostics", { ...device, diagnostics: [] })).status).toBe(400);
+  });
+
+  it("stores MetricKit diagnostics", async () => {
+    const response = await post("diagnostics", { ...device, diagnostics: [
+      { kind: "crash", signature: "EXC_BREAKPOINT · Fridgely ScanView.body", detail: "{}", occurred_at: 1_800_000_000 },
+      { kind: "hang", signature: "Hang 2.1 s · Fridgely InventoryView", detail: "{}", occurred_at: 1_800_000_000 },
+    ] });
+    expect(response.status).toBe(201);
+    const count = await env.DB.prepare("SELECT count(*) AS n FROM app_diagnostics").first<{ n: number }>();
+    expect(count?.n).toBe(2);
+  });
+});
+
+describe("stats.1hrl.com", () => {
+  it("stays locked without a configured password", async () => {
+    const response = await stats("/");
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain("STATS_PASSWORD");
+  });
+
+  it("requires sign-in and shows health once signed in", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const run = (path: string, init?: RequestInit) => statsApp.request("https://stats.1hrl.com" + path, init, withPassword);
+    expect((await run("/")).headers.get("Location")).toBe("/login");
+
+    const login = (password: string) => run("/login", {
+      method: "POST", body: new URLSearchParams({ password }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    const wrong = await login("nope");
+    expect(wrong.headers.get("Location")).toBe("/login?failed");
+    expect(wrong.headers.get("Set-Cookie")).toBeNull();
+
+    const right = await login("correct horse");
+    const cookie = right.headers.get("Set-Cookie") ?? "";
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Secure");
+
+    const page = await run("/", { headers: { Cookie: cookie.split(";")[0] } });
+    expect(page.status).toBe(200);
+    expect(page.headers.get("Cache-Control")).toBe("no-store");
+    const body = await page.text();
+    expect(body).toContain("Crash-free installs");
+    expect(body).toContain("EXC_BREAKPOINT");
+  });
+
+  it("does not accept a stats cookie as an API token", async () => {
+    const { sign } = await import("hono/jwt");
+    const token = await sign({ sub: "u1", scope: "stats" }, env.JWT_SECRET + ":stats", "HS256");
+    const response = await exports.default.fetch("https://api.example/v1/items", { headers: { Authorization: "Bearer " + token } });
+    expect(response.status).toBe(401);
+  });
+
+  it("records unhandled API errors", async () => {
+    // A database that fails only the support insert makes the route throw.
+    const DB = new Proxy(env.DB, { get: (db, key) => key === "prepare"
+      ? (sql: string) => { if (sql.includes("review_inbox")) throw new Error("kaboom"); return db.prepare(sql); }
+      : Reflect.get(db, key).bind?.(db) ?? Reflect.get(db, key) });
+    const response = await app.request("https://api.example/support", {
+      method: "POST", body: new URLSearchParams({ email: "a@example.com", message: "hi" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }, { ...env, DB });
+    expect(response.status).toBe(500);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const row = await env.DB.prepare("SELECT path, message FROM api_errors").first();
+    expect(row).toEqual({ path: "/support", message: "kaboom" });
+  });
+});
+
+describe("1hrl.com", () => {
+  it("serves the homepage and privacy policy, and redirects www", async () => {
+    const home = await exports.default.fetch("https://1hrl.com/");
+    expect(await home.text()).toContain("Know what's in your fridge");
+    expect((await exports.default.fetch("https://1hrl.com/privacy")).status).toBe(200);
+    const www = await exports.default.fetch("https://www.1hrl.com/privacy", { redirect: "manual" });
+    expect(www.headers.get("Location")).toBe("https://1hrl.com/privacy");
+  });
+});
+
+describe("control panel: GitHub builds", () => {
+  const secret = "webhook-test-secret";
+  const panelEnv = { ...env, STATS_PASSWORD: "correct horse", GITHUB_WEBHOOK_SECRET: secret };
+  const hmac = async (body: string) => {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+    return "sha256=" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  const deliver = async (event: string, payload: unknown, signature?: string) => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const body = JSON.stringify(payload);
+    return statsApp.request("https://stats.1hrl.com/hooks/github", {
+      method: "POST", body, headers: { "X-GitHub-Event": event, "X-Hub-Signature-256": signature ?? await hmac(body), "Content-Type": "application/json" },
+    }, panelEnv);
+  };
+  const iso = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+  const run = (id: number, status: string, conclusion: string | null, startedAgo: number, updatedAgo: number) => ({
+    id, name: "iOS", display_title: `Build ${id}`, head_branch: "iphone-preview", head_sha: "abc1234def", event: "push",
+    status, conclusion, run_attempt: 1, created_at: iso(startedAgo), run_started_at: iso(startedAgo), updated_at: iso(updatedAgo),
+    html_url: `https://github.com/1hrly/fridgely/actions/runs/${id}`, actor: { login: "1hrly" },
+  });
+  const repository = { full_name: "1hrly/fridgely" };
+
+  it("rejects unsigned and wrongly signed deliveries", async () => {
+    expect((await deliver("workflow_run", { repository, workflow_run: run(1, "queued", null, 10, 10) }, "sha256=" + "0".repeat(64))).status).toBe(401);
+    expect((await deliver("workflow_run", { repository, workflow_run: run(1, "queued", null, 10, 10) }, "")).status).toBe(401);
+    expect((await deliver("ping", { zen: "hi" })).status).toBe(200);
+  });
+
+  it("keeps the newest state when events arrive out of order", async () => {
+    expect((await deliver("workflow_run", { repository, workflow_run: run(10, "completed", "success", 300, 0) })).status).toBe(200);
+    await deliver("workflow_run", { repository, workflow_run: run(10, "in_progress", null, 300, 200) });
+    const row = await env.DB.prepare("SELECT status, conclusion FROM gh_runs WHERE id = 10").first();
+    expect(row).toEqual({ status: "completed", conclusion: "success" });
+    await deliver("workflow_job", { repository, workflow_job: { id: 7, run_id: 10, name: "build", status: "completed", conclusion: "success",
+      created_at: iso(300), started_at: iso(280), completed_at: iso(5), runner_name: "macos-15",
+      steps: [{ name: "Compile", status: "completed", conclusion: "success", number: 1, started_at: iso(270), completed_at: iso(10) }] } });
+    await deliver("workflow_job", { repository, workflow_job: { id: 7, run_id: 10, name: "build", status: "in_progress", conclusion: null,
+      created_at: iso(300), started_at: iso(280), steps: [] } });
+    const job = await env.DB.prepare("SELECT status, steps FROM gh_jobs WHERE id = 7").first<{ status: string; steps: string }>();
+    expect(job?.status).toBe("completed");
+    expect(JSON.parse(job!.steps)[0].name).toBe("Compile");
+  });
+
+  it("ignores other repositories and records pushed commits", async () => {
+    const other = await deliver("workflow_run", { repository: { full_name: "someone/else" }, workflow_run: run(99, "queued", null, 5, 5) });
+    expect(await other.json()).toEqual({ ok: true, stored: false });
+    await deliver("push", { repository, ref: "refs/heads/main", commits: [{ id: "abc1234def", message: "Add control panel\n\nbody",
+      author: { username: "1hrly" }, timestamp: iso(400), url: "https://github.com/1hrly/fridgely/commit/abc1234def" }] });
+    expect(await env.DB.prepare("SELECT branch, message FROM gh_commits").first()).toEqual({ branch: "main", message: "Add control panel\n\nbody" });
+  });
+
+  it("shows live builds with an estimate from past runs", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    for (const [id, duration] of [[11, 240], [12, 300], [13, 270]]) {
+      await deliver("workflow_run", { repository, workflow_run: run(id, "completed", "success", 3600 + id * 600, 3600 + id * 600 - duration) });
+    }
+    await deliver("workflow_run", { repository, workflow_run: run(20, "in_progress", null, 60, 5) });
+    const login = await statsApp.request("https://stats.1hrl.com/login", {
+      method: "POST", body: new URLSearchParams({ password: "correct horse" }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }, panelEnv);
+    const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
+    const page = await (await statsApp.request("https://stats.1hrl.com/", { headers: { Cookie: cookie } }, panelEnv)).text();
+    expect(page).toContain("Live builds");
+    expect(page).toContain("Build 20");
+    expect(page).toMatch(/~\dm \d\ds left/);
+    expect(page).toContain("Connect Cloudflare");
+    const live = await statsApp.request("https://stats.1hrl.com/live", { headers: { Cookie: cookie } }, panelEnv);
+    const body = await live.json<{ running: string; html: string }>();
+    expect(body.running).toBe("20");
+    expect(body.html).toMatch(/Usual 4m \d\ds/);
+    expect((await statsApp.request("https://stats.1hrl.com/live", {}, panelEnv)).status).toBe(401);
+  });
+});
+
+describe("control panel: statistics", () => {
+  it("computes typical, slow and fastest durations", async () => {
+    const { median, percentile } = await import("../src/stats/github");
+    expect(median([300, 100, 200])).toBe(200);
+    expect(median([100, 200])).toBe(150);
+    expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(9);
+    expect(median([])).toBeUndefined();
+  });
+});
