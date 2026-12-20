@@ -33,19 +33,21 @@ struct AppScreenHeader<Leading: View, Trailing: View>: View {
     var hideTitle = false
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
+    @State private var sides: [CGFloat] = [0, 0]
 
     var body: some View {
         ZStack {
+            // Keep the centered title clear of the wider control cluster.
             Text(title)
                 .font(FridgeType.medium(24, relativeTo: .title2)).tracking(-0.5)
                 .lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, DS.headerHeight)
+                .padding(.horizontal, max(DS.headerHeight, (sides.max() ?? 0) + DS.inset))
                 .accessibilityAddTraits(.isHeader)
                 .opacity(hideTitle ? 0 : 1)
             HStack(spacing: 0) {
-                leading()
+                leading().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sides[0] = $0 }
                 Spacer(minLength: 0)
-                trailing()
+                trailing().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sides[1] = $0 }
             }
         }
         .frame(height: DS.headerHeight)

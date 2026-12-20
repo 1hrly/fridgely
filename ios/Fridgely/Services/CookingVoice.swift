@@ -34,6 +34,8 @@ final class CookingVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         }
         guard enabled, token == generation else { return }
         do {
+            // Keep the soundtrack out of the microphone and the spoken steps.
+            AppMusic.shared.setCooking(true)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .duckOthers])
             try session.setActive(true)
@@ -50,6 +52,7 @@ final class CookingVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         pause()
         speaker.stopSpeaking(at: .immediate)
         if active { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        AppMusic.shared.setCooking(false)
         status = message
     }
 

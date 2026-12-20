@@ -198,6 +198,8 @@ nonisolated final class ShelfLifeStore: Sendable {
         guard due else { return false }
         record("refresh: requesting")
         var request = URLRequest(url: APIClient.baseURL.appending(path: "shelf-life"))
+        // Revalidate with our own ETag; URLCache once replayed an empty pre-import answer for an hour.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         let data: Data, http: HTTPURLResponse
         do {
