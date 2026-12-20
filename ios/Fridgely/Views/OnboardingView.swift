@@ -201,7 +201,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, minHeight: 32)
                 .animation(nil, value: primaryTitle)
             }
-            .buttonStyle(KitButtonStyle(loading: isRequesting))
+            .buttonStyle(KitButtonStyle(variant: step == .welcome ? .welcome : .primary, loading: isRequesting))
             .disabled(!canAdvance)
             .accessibilityLabel(primaryTitle)
             .accessibilityIdentifier("primaryButton")

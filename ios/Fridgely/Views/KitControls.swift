@@ -28,7 +28,7 @@ enum KitTone {
 }
 
 struct KitButtonStyle: ButtonStyle {
-    enum Variant { case primary, solid, soft, ghost }
+    enum Variant { case primary, welcome, solid, soft, ghost }
     var variant: Variant = .primary
     var tone: KitTone = .secondary
     var uniform = false
@@ -42,6 +42,7 @@ struct KitButtonStyle: ButtonStyle {
         if !enabled && !loading { return variant == .ghost ? .clear : KitToken.gray100 }
         switch variant {
         case .primary: return Palette.action
+        case .welcome: return Color(hex: 0x0072EB)
         case .solid: return tone.text
         case .soft: return tone.soft
         case .ghost: return .clear
@@ -52,7 +53,7 @@ struct KitButtonStyle: ButtonStyle {
         if !enabled && !loading { return Palette.muted }
         switch variant {
         case .primary: return Palette.actionInk
-        case .solid: return .white
+        case .welcome, .solid: return .white
         case .soft, .ghost: return tone.text
         }
     }
