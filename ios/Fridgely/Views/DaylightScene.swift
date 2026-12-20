@@ -134,16 +134,18 @@ struct DaylightScene: View {
                             .fill(illustrated ? (light.night ? Palette.berry : Palette.watermelon) : light.ridge)
                         Group {
                             if framing == .welcome {
-                                SkateHill(ground: ground, side: side).fill(Palette.honey)
+                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF1B8))
                             } else {
                                 Meadow(ground: ground, side: side).fill(illustrated ? Palette.honey : light.hill)
                             }
                         }
                         .offset(y: intro >= 2 ? 0 : 48)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.53).delay(0.09), value: intro >= 2)
-                        LinearGradient(colors: [.clear, canvas.opacity(illustrated ? 1 : 0.96)],
-                                       startPoint: UnitPoint(x: 0.5, y: ground / height),
-                                       endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                        if framing != .welcome {
+                            LinearGradient(colors: [.clear, canvas.opacity(illustrated ? 1 : 0.96)],
+                                           startPoint: UnitPoint(x: 0.5, y: ground / height),
+                                           endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))
+                        }
                     }
                     .clipped()
                 } else {
@@ -209,26 +211,31 @@ struct DaylightScene: View {
     }
 }
 
-// Flat between the resting wheels, then a quadratic slope on either side.
+// One continuous dome. The skater samples this same curve at both wheels.
 struct SkateHill: Shape {
     let ground: CGFloat
     let side: CGFloat
 
+    // Wheel contacts in the 400-point Sprig artwork, relative to its center.
+    nonisolated static let wheelCenter: CGFloat = -5.5 / 400
+    nonisolated static let wheelHalfSpan: CGFloat = 76.5 / 400
+
     nonisolated static func drop(_ x: CGFloat, side: CGFloat) -> CGFloat {
-        let distance = max(0, abs(x) - side * 0.21)
-        return 0.76 * distance * distance / max(side, 1)
+        let offset = x - side * wheelCenter
+        let half = side * wheelHalfSpan
+        return 0.4 * (offset * offset - half * half) / max(side, 1)
     }
 
     func path(in rect: CGRect) -> Path {
-        let half = side * 0.21
-        let edge = ground + Self.drop(rect.midX, side: side)
+        let left = ground + Self.drop(-rect.midX, side: side)
+        let right = ground + Self.drop(rect.midX, side: side)
+        let middle = ground + Self.drop(0, side: side)
+        // A quadratic Bézier at t = 0.5 weights its three points 1:2:1.
+        let control = 2 * middle - (left + right) / 2
         return Path { path in
-            path.move(to: CGPoint(x: 0, y: edge))
-            path.addQuadCurve(to: CGPoint(x: rect.midX - half, y: ground),
-                              control: CGPoint(x: (rect.midX - half) / 2, y: ground))
-            path.addLine(to: CGPoint(x: rect.midX + half, y: ground))
-            path.addQuadCurve(to: CGPoint(x: rect.width, y: edge),
-                              control: CGPoint(x: (rect.width + rect.midX + half) / 2, y: ground))
+            path.move(to: CGPoint(x: 0, y: left))
+            path.addQuadCurve(to: CGPoint(x: rect.width, y: right),
+                              control: CGPoint(x: rect.midX, y: control))
             path.addLine(to: CGPoint(x: rect.width, y: rect.height))
             path.addLine(to: CGPoint(x: 0, y: rect.height))
             path.closeSubpath()

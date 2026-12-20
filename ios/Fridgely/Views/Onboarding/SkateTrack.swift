@@ -233,8 +233,8 @@ final class TrackView: UIView, UIGestureRecognizerDelegate {
         guard side > 0 else { return }
         distance = x
         let u = side / 400
-        let midpoint = x - 5.5*u
-        let half = 76.5*u
+        let midpoint = x + SkateHill.wheelCenter * side
+        let half = SkateHill.wheelHalfSpan * side
         // Solve for the two contacts on the same parabola as the backdrop.
         // The projected wheelbase shortens on steeper sections.
         var dx = half
