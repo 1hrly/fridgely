@@ -6,7 +6,7 @@ import SwiftUI
 struct WelcomeLettering: View {
     let visible: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 46
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 56
 
     var body: some View {
         // Shrink text and chips together on narrow phones and large text sizes.
