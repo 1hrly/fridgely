@@ -158,6 +158,7 @@ describe("control panel: GitHub builds", () => {
       await deliver("workflow_run", { repository, workflow_run: run(id, "completed", "success", 3600 + id * 600, 3600 + id * 600 - duration) });
     }
     await deliver("workflow_run", { repository, workflow_run: run(20, "in_progress", null, 60, 5) });
+    await deliver("workflow_run", { repository, workflow_run: run(21, "in_progress", null, 8 * 3600, 7 * 3600) });
     const login = await statsApp.request("https://stats.1hrl.com/login", {
       method: "POST", body: new URLSearchParams({ password: "correct horse" }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
     }, panelEnv);
@@ -167,6 +168,7 @@ describe("control panel: GitHub builds", () => {
     expect(page).toContain("Build 20");
     expect(page).toMatch(/~\dm \d\ds left/);
     expect(page).toContain("Connect Cloudflare");
+    expect(page).toContain("No update");
     const live = await statsApp.request("https://stats.1hrl.com/live", { headers: { Cookie: cookie } }, panelEnv);
     const body = await live.json<{ running: string; html: string }>();
     expect(body.running).toBe("20");

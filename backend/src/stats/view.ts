@@ -269,7 +269,7 @@ const badge = (run: { status: string; conclusion: string | null }) => {
     return run.status === "in_progress" ? html`<span class="badge b-running"><span class="pulse"></span>Running</span>` : html`<span class="badge b-queued">Queued</span>`;
   }
   const c = run.conclusion ?? "neutral";
-  const label = { success: "Passed", failure: "Failed", cancelled: "Cancelled", skipped: "Skipped", timed_out: "Timed out", action_required: "Needs action", startup_failure: "Failed" }[c] ?? c;
+  const label = { success: "Passed", failure: "Failed", cancelled: "Cancelled", skipped: "Skipped", timed_out: "Timed out", action_required: "Needs action", startup_failure: "Failed", stale: "No update" }[c] ?? c;
   const tone = c === "success" ? "success" : ["failure", "timed_out", "startup_failure"].includes(c) ? "failure" : ["cancelled", "skipped"].includes(c) ? c : "neutral";
   return html`<span class="badge b-${tone}">${label}</span>`;
 };

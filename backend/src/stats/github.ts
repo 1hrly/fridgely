@@ -101,6 +101,9 @@ export const queueTime = (run: Run) => {
   return Number.isFinite(first) ? Math.max(0, first - run.started_at) : undefined;
 };
 
+/** GitHub stops a job after 6 hours, so an unfinished run with no event for longer lost its final webhook delivery. */
+export const STALE_AFTER = 6 * 3600;
+
 export async function loadGithub(db: D1Database, sinceDays = 30) {
   const [runs, jobs, commits] = await db.batch([
     db.prepare("SELECT * FROM gh_runs WHERE created_at >= unixepoch() - ? * 86400 ORDER BY created_at DESC LIMIT 400").bind(sinceDays),
@@ -117,7 +120,8 @@ export async function loadGithub(db: D1Database, sinceDays = 30) {
     byRun.set(row.run_id, list);
   }
   return {
-    runs: (runs.results as Omit<Run, "jobs">[]).map((run) => ({ ...run, jobs: byRun.get(run.id) ?? [] })),
+    runs: (runs.results as Omit<Run, "jobs">[]).map((run) => ({ ...run, jobs: byRun.get(run.id) ?? [],
+      ...(run.status !== "completed" && Date.now() / 1000 - run.updated_at > STALE_AFTER ? { status: "completed", conclusion: "stale" } : {}) })),
     commits: commits.results as Commit[],
   };
 }
@@ -126,7 +130,7 @@ export type WorkflowStats = { workflow: string; runs: number; succeeded: number;
   median?: number; p90?: number; fastest?: number; queue?: number; last?: Run; lastFinished?: Run; running: Run[] };
 
 const finished = (run: Run) => run.status === "completed";
-const counted = (run: Run) => finished(run) && run.conclusion !== "cancelled" && run.conclusion !== "skipped";
+const counted = (run: Run) => finished(run) && !["cancelled", "skipped", "stale"].includes(run.conclusion ?? "");
 
 export function workflowStats(runs: Run[]): WorkflowStats[] {
   const names = [...new Set(runs.map((run) => run.workflow))].sort();

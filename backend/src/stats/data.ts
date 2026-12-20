@@ -120,7 +120,7 @@ function workflowService(stats: WorkflowStats, runs: Run[], now: number): Servic
     : last ? `${last.conclusion === "success" ? "Passed" : "Failed"} ${ago(now, last.updated_at)} · ${formatDuration(runDuration(last))}` : "No runs yet";
   const history = dayList().map((date) => {
     const today = mine.filter((run) => dayOf(run.created_at) === date);
-    const done = today.filter((run) => run.status === "completed" && run.conclusion !== "cancelled" && run.conclusion !== "skipped");
+    const done = today.filter((run) => run.status === "completed" && !["cancelled", "skipped", "stale"].includes(run.conclusion ?? ""));
     const failed = done.filter((run) => run.conclusion !== "success");
     const lastDone = done[0];
     const level: Level = !today.length ? "none" : today.some((run) => run.status !== "completed") && !done.length ? "active"
