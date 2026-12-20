@@ -565,15 +565,19 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(scan.waitForExistence(timeout: 8))
         scan.tap()
         allowAI(in: app)
-        let review = app.buttons["Review groceries"]
-        XCTAssertTrue(review.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Apply changes"].exists)
-        snapshot("scan-match")
-        review.tap()
+        let tile = app.buttons["scanTile-1"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        XCTAssertTrue(tile.isSelected)
+        snapshot("scan-basket")
+        tile.tap()
+        XCTAssertFalse(tile.isSelected)
+        app.buttons["scanPhoto"].tap()
         let eggs = app.buttons["scanMarker-1"]
         let milk = app.buttons["scanMarker-2"]
         let apply = app.buttons["Apply changes"]
         XCTAssertTrue(eggs.waitForExistence(timeout: 5))
+        XCTAssertFalse(eggs.isSelected)
+        eggs.tap()
         XCTAssertTrue(eggs.isSelected && milk.isSelected)
         XCTAssertLessThan(eggs.frame.midX, milk.frame.midX)
         XCTAssertTrue(app.frame.contains(eggs.frame) && app.frame.contains(milk.frame))

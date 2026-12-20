@@ -58,7 +58,7 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
-            case "GuestScan", "GuestPhoto", "GuestChat": AssistantView(profile: profile, mode: current == "GuestChat" ? .ask : .scan)
+            case "Basket", "GuestScan", "GuestPhoto", "GuestChat": AssistantView(profile: profile, mode: current == "GuestChat" ? .ask : .scan)
             case "Interactions": DashboardView(profile: profile)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
@@ -210,6 +210,11 @@ struct PreviewScreenCheck: View {
             KitchenStore.shared.perform(.bootstrap, in: context)
             let folder = FileManager.default.temporaryDirectory.appending(path: "ScreenCheck").appending(path: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "local")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if ProcessInfo.processInfo.arguments.contains("-basketCheck") {
+                profile.aiConsentVersion = AIConsent.version
+                current = "Basket"
+                return
+            }
             if let check = APIClient.guestCheck {
                 profile.aiConsentVersion = AIConsent.version
                 current = check

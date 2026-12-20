@@ -121,7 +121,7 @@ struct AssistantView: View {
         if mode == .plate, APIClient.plateFixture != nil { return true }
         #endif
         #if IPHONE_PREVIEW
-        return APIClient.hasAssistantSession
+        return APIClient.hasAssistantSession || basketCheck
         #else
         return signedIn
         #endif
@@ -303,6 +303,7 @@ struct AssistantView: View {
         }
         #if IPHONE_PREVIEW
         .task {
+            if basketCheck { await captureBasket(); return }
             if let name = APIClient.guestCheck, !guestChecked {
                 guestChecked = true
                 await checkGuest(name)
@@ -355,6 +356,44 @@ struct AssistantView: View {
     }
 
     #if IPHONE_PREVIEW
+    private var basketCheck: Bool {
+        mode == .scan && ["-uiTesting", "-screenCheck", "-basketCheck"].allSatisfy { ProcessInfo.processInfo.arguments.contains($0) }
+    }
+
+    private func captureBasket() async {
+        do {
+            let foods: [(String, Double, String?)] = [
+                ("Oranges", 2, nil), ("Quail eggs", 10, nil), ("Cabbage", 1, nil),
+                ("Tomatoes", 4, nil), ("Cucumbers", 3, nil), ("Fresh baby spinach", 125, "g")
+            ]
+            let changes = foods.enumerated().map { i, entry in
+                let x = CGFloat(i % 3) * 0.3 + 0.05
+                let y: CGFloat = i < 3 ? 0.2 : 0.65
+                let box = ScanBounds(left: x, top: y, right: x + 0.2, bottom: y + 0.2)
+                let food = AssistantFood(name: entry.0, category: nil, quantity: entry.1, unit: entry.2, expiry: nil)
+                return AssistantPlan.Change(index: -1, item: food, bounds: i == 5 ? nil : box)
+            }
+            let plan = AssistantPlan(message: "Review", changes: changes, checkinHour: nil)
+            let batch = try AssistantUpdate(plan, original: [], hour: profile.checkinHour, source: .scanIn)
+            update = batch
+            scanPreview = UIImage(named: "SampleFridge.jpg")
+            scanStage = .matched(batch.edits.count)
+            try await Task.sleep(for: .milliseconds(740))
+            try LiveMistralCheck.capture("Flight")
+            try await Task.sleep(for: .milliseconds(1160))
+            try LiveMistralCheck.capture("Catch")
+            try await Task.sleep(for: .milliseconds(1450))
+            try LiveMistralCheck.capture("Basket")
+            toggleEdit(batch.edits[1].id)
+            try await Task.sleep(for: .milliseconds(400))
+            try LiveMistralCheck.capture("Skipped")
+            save(batch)
+            try await Task.sleep(for: .milliseconds(500))
+            try LiveMistralCheck.capture("Applied")
+            if saved { save(batch, undo: true) }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     // Explicit in-memory checks. Each launch sends only one approved request.
     private func checkGuest(_ name: String) async {
         let folder = FileManager.default.temporaryDirectory
@@ -395,8 +434,7 @@ struct AssistantView: View {
                 record("FAIL " + (errorMessage ?? scanStage?.title ?? "no review"))
                 return
             }
-            scanStage = nil
-            try await Task.sleep(for: .milliseconds(450))
+            try await Task.sleep(for: .seconds(4))
             try LiveMistralCheck.capture(name + "Review")
             let names = update.edits.compactMap { $0.after?.food.name }
             record("PASS " + names.joined(separator: ", ") + " • stock unchanged")
@@ -501,6 +539,11 @@ struct AssistantView: View {
             chat
         } else if needsConsent {
             AIConsentView(profile: profile)
+        } else if let scanStage, scanStage.canReview, let scanPreview, let update {
+            ScanBasket(image: scanPreview, edits: update.edits) {
+                withAnimation(chatMotion ? .easeInOut(duration: 0.34) : nil) { self.scanStage = nil }
+            }
+            .transition(.opacity)
         } else if let scanStage, let scanPreview {
             ScanFeedback(stage: scanStage, image: scanPreview) {
                 self.scanStage = nil
@@ -528,6 +571,8 @@ struct AssistantView: View {
                         } else {
                             generation(activity)
                         }
+                    } else if let update, let scanPreview, !saved {
+                        ScanGrid(image: scanPreview, edits: update.edits, skipped: skipped, toggle: toggleEdit, dateLabel: dateLabel)
                     } else if let update {
                         changes(update)
                     } else if mode == .plate || mode == .scan {
@@ -739,14 +784,6 @@ struct AssistantView: View {
             Label(saved ? (mode == .plate ? "Plate logged" : "Fridge updated") : "Review changes", fridgeIcon: saved ? .kitCheckCircle : .kitEdit, size: 26)
                 .fridgeHeading(FridgeType.heading)
             if mode == .plate, let plate, let macros = NutritionEstimate.from(plate.ingredients) { MacroLabel(macros: macros) }
-            if !saved, let scanPreview {
-                ReviewPhoto(image: scanPreview, edits: batch.edits, skipped: skipped, toggle: toggleEdit)
-                if batch.edits.contains(where: { $0.bounds != nil }) {
-                    Text("Tap a number or a row to include or skip it. Locations are approximate.")
-                        .font(FridgeType.detail).foregroundStyle(Palette.muted)
-                }
-                FreshnessNotice()
-            }
             if saved, mode == .recipes {
                 let rescued = batch.edits.compactMap { edit -> String? in
                     guard let expiry = edit.before?.expiresAt, expiry >= .now, expiry.timeIntervalSinceNow <= 48 * 3600 else { return nil }
@@ -767,9 +804,8 @@ struct AssistantView: View {
                             let food = edit.after?.food ?? edit.before?.food
                             FridgeIcon(GroceryIcon.image(for: food?.name ?? "", category: food?.category), size: 32)
                             VStack(alignment: .leading, spacing: 3) {
-                                let prefix = !saved && scanPreview != nil && edit.bounds != nil ? "\(index + 1). " : ""
                                 GroceryLine {
-                                    Text(prefix + (food?.name ?? "")).font(FridgeType.label)
+                                    Text(food?.name ?? "").font(FridgeType.label)
                                 } amount: {
                                     Text(changeLabel(edit)).font(FridgeType.detail)
                                 }
@@ -965,7 +1001,9 @@ struct AssistantView: View {
                 history.append(ChatTurn(question: question, answer: plan.message))
             } else {
                 // Older Workers cannot distinguish a repeat scan from an unrelated image.
-                scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
+                withAnimation(chatMotion ? .easeInOut(duration: 0.25) : nil) {
+                    scanStage = plan.fridgeDetected == nil && batch.isEmpty ? .unconfirmed : .matched(batch.edits.count)
+                }
                 Haptics.notify(scanStage == .unconfirmed ? .warning : .success)
             }
             let details = batch.edits.map { edit in
