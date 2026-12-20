@@ -14,6 +14,11 @@ struct CheckinTimePicker<Settings: View>: View {
             ScrollView {
                 VStack(spacing: 0) {
                     GroceryArt(mascot: isOnboarding ? scene.onboardingMascot : scene.checkinMascot)
+                        .phaseAnimator([false, true], trigger: checkinHour) { art, raised in
+                            art.scaleEffect(raised && isOnboarding && !reduceMotion ? 1.04 : 1, anchor: .bottom)
+                        } animation: { raised in
+                            raised ? .easeOut(duration: 0.12) : .spring(duration: 0.26)
+                        }
                         .frame(width: size, height: size)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
                     VStack(spacing: 10) {

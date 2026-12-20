@@ -29,6 +29,10 @@ struct FridgeMark: View {
 
     // The catalog supplies the stills. Lottie loads its JSON by bundle name.
     private static let clips: [ImageResource: String] = [
+        .fridgeSolo: "FridgeSolo",
+        .fridgeFeast: "FridgeFeast",
+        .fridgeTomatoHug: "FridgeTomatoHug",
+        .fridgeBroccoliHug: "FridgeBroccoliHug",
         .fridgeServings: "FridgeServings",
         .fridgeCarrotHug: "FridgeCarrotHug",
         .fridgeWhisk: "FridgeWhisk",

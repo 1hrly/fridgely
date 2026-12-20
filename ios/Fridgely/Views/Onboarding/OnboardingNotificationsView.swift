@@ -3,12 +3,24 @@ import SwiftUI
 struct OnboardingNotificationsView: View {
     let checkinHour: Int
 
+    @State private var reply: ExpiryReminder.Action?
+
+    private var mascot: ImageResource {
+        switch reply {
+        case .half, .one: .fridgeSolo
+        case .finished: .fridgeChampion
+        case .still: .fridgeCarrotHug
+        case .tossed: .fridgeHug
+        case nil: .fridgeBell
+        }
+    }
+
     var body: some View {
         OnboardingPage(
             title: "Answer in one tap",
             message: "Choose whether Fridgely can send a check-in when food is about to expire."
         ) {
-            GroceryArt(mascot: .fridgeBell)
+            GroceryArt(mascot: mascot)
         } accessory: {
             VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
@@ -19,25 +31,33 @@ struct OnboardingNotificationsView: View {
                         .font(FridgeType.detail)
                         .foregroundStyle(Palette.muted)
                 }
-                Text("Your spinach expires tomorrow. Do you still have it?")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DS.itemSpacing) { actions }
-                    VStack(alignment: .leading) { actions }
+                Text("Try it out. Your spinach expires tomorrow. Do you still have it?")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: DS.itemSpacing)], spacing: DS.itemSpacing) {
+                    ForEach(ExpiryReminder.Kind.divisible.actions, id: \.self) { action in
+                        Button {
+                            Haptics.tick()
+                            reply = reply == action ? nil : action
+                        } label: {
+                            Text(action.title).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(KitButtonStyle(variant: .soft, tone: reply == action ? .discovery : .secondary))
+                        .accessibilityAddTraits(reply == action ? .isSelected : [])
+                        .accessibilityHint("Practice only. Your groceries won’t change.")
+                    }
                 }
-                .font(FridgeType.medium(14, relativeTo: .subheadline))
-                .foregroundStyle(Color.accentColor)
             }
             .padding(DS.screenPadding)
             .softSurface()
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Example notification")
         }
-    }
-
-    @ViewBuilder private var actions: some View {
-        ForEach(ExpiryReminder.Kind.divisible.actions, id: \.self) { action in
-            Text(action.title)
+        #if IPHONE_PREVIEW
+        .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
+            guard ProcessInfo.processInfo.arguments.contains("-reactionCheck"),
+                  ProcessInfo.processInfo.arguments.contains("-uiTesting"),
+                  let index = note.object as? Int,
+                  ExpiryReminder.Kind.divisible.actions.indices.contains(index - 1) else { return }
+            reply = ExpiryReminder.Kind.divisible.actions[index - 1]
         }
+        #endif
     }
 }
 

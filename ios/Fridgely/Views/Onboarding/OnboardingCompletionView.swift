@@ -17,7 +17,7 @@ struct OnboardingCompletionView: View {
             title: "You're all set, \(name)!",
             message: mealSummary
         ) {
-            GroceryArt(mascot: .fridgeChampion)
+            KitchenArt(kitchen: kitchen, scene: .done)
         } accessory: {
             VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                 HStack {

@@ -479,15 +479,18 @@ const scale=[b(121,248,149,73,16,sky),b(140,259,111,48,12,cream),
 character("Portion",wide,{up:7,look:0,peek:6,...carry(scale,[126,279,24],[265,279,-25])});
 
 // Kitchen questions. Lift the whole tray together, then let each bowl settle.
-const servings=[0,1].map(i=>at("Rice bowl",146+99*i,277,0,100,
+const servings=count=>Array.from({length:count},(_,i)=>at("Rice bowl",196+(i-(count-1)/2)*(count===3?68:99),count===3?282:277,0,count===3?73:100,
     g("Settle",{pos:move(0,0,0,-8,38+i*9)},
         dot(-18,-24,18,cream),dot(0,-31,21,cream),dot(19,-23,17,cream),
         l("M-9 -36L-4 -32",pine,5),l("M9 -29L15 -35",pine,5),
-        p("M-44 -24H44Q39 14 0 14Q-39 14 -44 -24Z",i?scarlet:navy),
-        b(-45,-28,90,11,5,i?red:sky),b(-17,8,34,9,4,i?red:sky))));
-character("Servings",wide,{r:-3,mood:"grin",up:5,look:0,
-    ...carry([servings,b(76,294,239,15,7,sun),b(95,307,200,6,3,"#E67725")],
+        p("M-44 -24H44Q39 14 0 14Q-39 14 -44 -24Z",[navy,scarlet,plum][i]),
+        b(-45,-28,90,11,5,[sky,red,lilac][i]),b(-17,8,34,9,4,[sky,red,lilac][i]))));
+for (const [i,name] of ["Solo","Servings","Feast"].entries()) {
+character(name,wide,{r:-3,mood:["wink","grin","laugh"][i],up:5,look:0,
+    ...carry([servings(i+1),b(76,294,239,15,7,sun),b(95,307,200,6,3,"#E67725")],
         [94,294,23],[299,294,-23],{pos:move(0,0,0,-16,32)})},[spark(335,146,77,32,sun)]);
+
+}
 
 const carrotHug=at("Carrot",199,260,-24,100,
     rot("Greens",78,0,nod(0,14,29),
@@ -508,3 +511,19 @@ const batter=[e(196,260,95,30,plum),e(196,259,84,22,cream),e(196,264,71,15,sun),
 character("Whisk",step,{r:-3,look:5,up:7,mood:"wink",dy:11,head:toque,leaves:greenLeaf(211,87,15,86),
     ...carry(batter,[114,274,26],[284,178,-26],sway(196,275,3,-6,41))},
     [spark(343,103,76,45,sun),spark(365,146,46,56,red)]);
+
+// Keep the hands attached to the produce through each squeeze.
+const tomatoHug=[e(196,266,81,58,scarlet),e(186,258,71,54,red),
+    l("M142 251Q147 238 161 235",petal,9),
+    rot("Tomato top",195,215,nod(-5,12,27),
+        p("M195 215Q175 190 148 211L178 221L154 235L195 227L231 237L216 218L245 210Q220 197 195 215Z",pine))];
+character("TomatoHug",together,{r:-4,mood:"wink",
+    ...carry(tomatoHug,[131,274,27],[258,274,-28],{pos:move(0,0,0,-9,26)})},
+    [spark(340,153,80,24,sun)]);
+const broccoli=at("Broccoli",191,262,16,100,
+    p("M-21 61L-26 0L-61 -21L-55 -39L-8 -17L0 -50L13 -51L16 -16L56 -41L62 -25L23 4L19 61Z",leaf),
+    rot("Florets",0,0,nod(0,8,27),dot(-50,-30,34,pine),dot(50,-30,34,pine),dot(0,-48,46,pine),
+        dot(-45,-43,24,edge),dot(43,-43,25,edge),dot(0,-60,31,green),dot(-9,-69,8,leaf)));
+character("BroccoliHug",still,{r:5,mood:"laugh",
+    ...carry(broccoli,[146,287,30],[224,288,-26],sway(192,270,-4,11,30))},
+    [rot("Love greens",62,137,nod(-9,12),heart(62,137,0,37))]);

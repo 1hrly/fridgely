@@ -117,6 +117,22 @@ struct OnboardingView: View {
         }
         #if IPHONE_PREVIEW
         .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
+            if ProcessInfo.processInfo.arguments.contains("-reactionCheck"),
+               ProcessInfo.processInfo.arguments.contains("-uiTesting"), let index = note.object as? Int {
+                switch (step, index) {
+                case (.portions, 1): kitchen.people = 2
+                case (.portions, 2): kitchen.people = 5
+                case (.portions, 3): kitchen.goal = .budget
+                case (.food, 1): kitchen.diet = .vegetarian
+                case (.food, 2): kitchen.diet = .vegan
+                case (.food, 3): kitchen.avoid = ["Walnuts"]
+                case (.cooking, 1): kitchen.confident = true
+                case (.cooking, 2): kitchen.equipment.insert(.microwave)
+                case (.cooking, 3): kitchen.equipment.remove(.stovetop)
+                default: break
+                }
+                return
+            }
             guard ProcessInfo.processInfo.arguments.contains("-welcomeCheck"),
                   ProcessInfo.processInfo.arguments.contains("-uiTesting"),
                   note.object as? String == "Start", step == .welcome else { return }
@@ -302,13 +318,13 @@ struct OnboardingView: View {
         case .portions:
             KitchenQuestion(title: "Who are you cooking for?",
                             message: "Dinner Deck uses your usual number of servings and meal goal.",
-                            mascot: .fridgeServings) {
+                            kitchen: kitchen, scene: .portions) {
                 KitchenPortions(kitchen: $kitchen)
             }
         case .food:
             KitchenQuestion(title: "Any food preferences?",
                             message: "Choose a diet and tell us which ingredients to leave out of meal ideas.",
-                            mascot: .fridgeCarrotHug) {
+                            kitchen: kitchen, scene: .food) {
                 KitRadioGroup(title: "Diet", selection: $kitchen.diet,
                               options: Diet.allCases.map { ($0.rawValue, $0) })
                 FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
@@ -319,7 +335,7 @@ struct OnboardingView: View {
         case .cooking:
             KitchenQuestion(title: "How do you cook?",
                             message: "We'll match recipes to your experience and the tools you have.",
-                            mascot: .fridgeWhisk) {
+                            kitchen: kitchen, scene: .cooking) {
                 KitchenSkill(kitchen: $kitchen)
                 Text("Appliances").font(FridgeType.label)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: DS.cardPadding)], spacing: 0) {
