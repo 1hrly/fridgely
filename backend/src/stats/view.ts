@@ -90,15 +90,26 @@ section.block{margin:0 0 64px}
 .groups summary h2{margin:0;font-size:16px;line-height:20px;font-weight:500;letter-spacing:-.4px}
 .groups summary .eyebrow{margin-left:auto;text-align:right}
 .chev{width:16px;height:16px;flex:none;color:var(--text-subtle);transition:transform .1s}details[open]>summary .chev{transform:rotate(90deg)}
-.rows>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 16px;border-bottom:1px solid var(--hairline)}
-.rowtop{display:flex;align-items:center;gap:8px;min-width:0}
-.rowtop a,.rowtop span.name{display:flex;align-items:center;gap:8px;font-size:16px;line-height:24px;font-weight:500;color:var(--text);text-decoration:none;min-width:0}
-.rowtop a:hover{color:var(--link)}
-.state{margin-left:auto;font:400 12px/15px var(--mono);letter-spacing:-.24px;color:var(--text-subtle);text-align:right}
+.svc{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 40px;min-width:0;padding:20px 16px;border-bottom:1px solid var(--hairline)}
+@media(min-width:900px){.svc{grid-template-columns:minmax(0,360px) minmax(0,1fr)}}
+.svchead{display:flex;align-items:center;gap:8px;min-width:0}
+.svchead h3{margin:0;min-width:0;font-size:16px;line-height:24px;font-weight:500;letter-spacing:-.4px}
+.svchead h3 a{color:var(--text-strong);text-decoration:none}.svchead h3 a:hover{color:var(--link)}
+.svcstate{margin-left:auto;font:500 12px/15px var(--mono);letter-spacing:-.24px;white-space:nowrap}
+.svcwhat{margin:4px 0 14px;font-size:13px;line-height:18px;color:var(--text-subtle)}
+.facts{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0}.facts div{min-width:0}
+.facts dt{font:400 12px/15px var(--mono);letter-spacing:-.24px;color:var(--text-subtle)}
+.facts dd{margin:3px 0 0;font-size:16px;line-height:22px;font-weight:500;letter-spacing:-.3px;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.facts dd.t-minor{color:var(--warning-text)}.facts dd.t-major{color:var(--danger-text)}.facts dd.t-active{color:var(--info-text)}
+.svcbar{min-width:0;padding-top:2px}.svcbar .tlfoot{margin-top:6px}
+.keyrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px;font:400 12px/15px var(--mono);letter-spacing:-.24px;color:var(--text-subtle)}
+.keyrow span{display:inline-flex;align-items:center;gap:6px}.keyrow .mark{width:3px;height:12px}.keyrow .mark.none{background:var(--fill)}
+.keyrow .plus{width:auto;height:auto;margin:0 0 0 auto;padding:2px 6px;gap:4px;display:inline-flex;font:inherit;color:var(--text)}
+.svc .issues{grid-column:1/-1}
 .plus{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-right:-4px;padding:0;border:0;border-radius:4px;background:none;color:var(--text-subtle);cursor:pointer;transition:color .1s,background-color .1s}
 .plus:hover{background:var(--fill);color:var(--text)}.plus svg{width:14px;height:14px;transition:transform .1s}.plus[aria-expanded=true] svg{transform:rotate(45deg)}
 .icon{width:16px;height:16px;flex:none}
-.icon.operational{color:var(--text-inactive)}.icon.degraded{color:var(--minor)}.icon.offline{color:var(--outage)}.icon.progress{color:var(--info)}
+.icon.operational{color:var(--ok)}.icon.degraded{color:var(--minor)}.icon.offline{color:var(--outage)}.icon.progress{color:var(--info)}
 .tlwrap{overflow:hidden}.tl{display:block;width:100%;height:20px}
 .tltrack{width:300%;margin-left:-200%}.d90{display:none}@media(min-width:640px){.tltrack{width:100%;margin-left:0}.d90{display:inline}.d30{display:none}}
 .tl .ok{fill:var(--ok)}.tl .minor{fill:var(--minor)}.tl .major{fill:var(--major)}.tl .outage{fill:var(--outage)}.tl .active{fill:var(--info)}.tl .none{fill:var(--fill)}
@@ -262,7 +273,7 @@ export const loginPage = (failed: boolean) => shell("Sign in · Fridgely control
 
 // ---------- pieces ----------
 
-function timeline(history: DayMark[], label: string) {
+function timeline(history: DayMark[], label: string, legend?: Partial<Record<Level, string>>, extra?: H) {
   // Paint the most common state with a repeating pattern, then draw a rect only for the days that differ.
   const counts = new Map<Level, number>();
   for (const mark of history) counts.set(mark.level, (counts.get(mark.level) ?? 0) + 1);
@@ -274,35 +285,41 @@ function timeline(history: DayMark[], label: string) {
   });
   bars += `<rect class="cur" width="3" height="16" rx="1"/>`;
   const problems = history.filter((m) => m.level === "major" || m.level === "minor").length;
-  const known = history.filter((m) => m.level !== "none").length;
-  const summary = !known ? "No data yet" : problems ? `${problems} day${problems === 1 ? "" : "s"} with problems` : "No problems recorded";
   return html`<div class="tlwrap"><div class="tltrack"><svg class="tl" viewBox="0 0 ${width} 16" preserveAspectRatio="none" role="img"
     aria-label="${DAYS}-day history for ${label}: ${problems} day${problems === 1 ? "" : "s"} with problems"
     data-end="${history.at(-1)?.date ?? ""}" data-notes="${JSON.stringify(history.map((m) => m.note))}">${raw(bars)}</svg></div></div>
-    <div class="tlfoot"><span><span class="d90">${DAYS} days ago</span><span class="d30">30 days ago</span></span>
-      <span>${summary}</span><span>Today</span></div>`;
+    <div class="tlfoot"><span><span class="d90">${DAYS} days ago</span><span class="d30">30 days ago</span></span><span>Today</span></div>
+    ${legend ? html`<div class="keyrow" aria-label="What the colors mean">${LEVELS.filter((level) => legend[level]).map((level) =>
+      html`<span><i class="mark ${level}"></i>${legend[level]}</span>`)}${extra ?? ""}</div>` : ""}`;
 }
 
+const LEVELS: Level[] = ["ok", "minor", "major", "active", "none"];
+const STATUS_WORD: Record<Service["status"], [string, string]> = {
+  operational: ["Operational", "t-ok"], degraded: ["Degraded", "t-minor"], offline: ["Failing", "t-major"], progress: ["Building", "t-active"] };
+
+/** One status track as a band: name, status, what the bar measures and its own numbers, beside its bar and color key. */
 function serviceRow(service: Service) {
-  const name = html`${ICON[service.status]}<span>${service.name}</span>`;
-  const tone = service.status === "operational" ? "" : service.status === "degraded" ? "t-minor" : service.status === "offline" ? "t-major" : "t-active";
+  const [word, tone] = STATUS_WORD[service.status];
   const panel = nextId();
-  const problems = service.history.filter((m) => m.level === "major" || m.level === "minor").reverse().slice(0, 8);
-  return html`<div><div class="rowtop">
-      ${service.link ? html`<a href="${service.link}" target="_blank" rel="noopener">${name}</a>`
-        : service.anchor ? html`<a href="#${service.anchor}">${name}</a>` : html`<span class="name">${name}</span>`}
-      <span class="state ${tone}">${service.detail}</span>
-      <button class="plus" type="button" aria-expanded="false" aria-controls="${panel}" aria-label="Days with problems for ${service.name}">${ICON.plus}</button></div>
-    ${timeline(service.history, service.name)}
-    <div class="issues" id="${panel}" hidden>${problems.length
-      ? html`<ul>${problems.map((m) => html`<li><i class="mark ${m.level}"></i><span class="eyebrow">${shortDate(m.date)}</span><span>${m.note}</span></li>`)}</ul>`
-      : html`<p>No days with problems in the last ${DAYS} days.</p>`}</div></div>`;
+  const problems = service.history.filter((m) => m.level === "major" || m.level === "minor").reverse();
+  const facts = service.facts;
+  const title = service.link ? html`<a href="${service.link}" target="_blank" rel="noopener">${service.name}</a>`
+    : service.anchor ? html`<a href="#${service.anchor}">${service.name}</a>` : service.name;
+  const toggle = problems.length ? html`<button class="plus" type="button" aria-expanded="false" aria-controls="${panel}">${ICON.plus}List ${problems.length} problem day${problems.length === 1 ? "" : "s"}</button>` : undefined;
+  return html`<div class="svc">
+    <div class="svcinfo"><div class="svchead">${ICON[service.status]}<h3>${title}</h3><span class="svcstate ${tone}">${word}</span></div>
+      <p class="svcwhat">${service.measures}</p>
+      <dl class="facts">${facts.map((f) => html`<div><dt>${f.label}</dt><dd class="${f.tone ? `t-${f.tone}` : ""}">${f.value}</dd></div>`)}</dl></div>
+    <div class="svcbar">${timeline(service.history, service.name, service.legend, toggle)}</div>
+    ${problems.length ? html`<div class="issues" id="${panel}" hidden><ul>${problems.slice(0, 8).map((m) =>
+      html`<li><i class="mark ${m.level}"></i><span class="eyebrow">${shortDate(m.date)}</span><span>${m.note}</span></li>`)}</ul></div>` : ""}
+  </div>`;
 }
 
 function groupBlock(group: Group) {
   return html`<details open><summary>${ICON.chevron}<h2>${group.name}</h2>
     <span class="eyebrow">${group.services.length} service${group.services.length === 1 ? "" : "s"} · ${group.source}</span>
-    <button class="plus" type="button" data-all aria-expanded="false" aria-label="Days with problems for every ${group.name} service">${ICON.plus}</button></summary>
+    <button class="plus" type="button" data-all aria-expanded="false" aria-label="List problem days for every ${group.name} service">${ICON.plus}</button></summary>
     <div class="rows">${group.services.map(serviceRow)}</div></details>`;
 }
 
@@ -537,10 +554,10 @@ export function dashboard(d: Collected) {
 
   <div class="status ${banner.tone}">${banner.icon}<div><h2>${banner.title}</h2><p>${banner.text}</p></div></div>
   <div class="stats" role="group" aria-label="Service status">
-    ${counter("Operational", o.operational, "", "#services")}
-    ${counter("Degraded", o.degraded, o.degraded ? "t-minor" : "", "#services")}
-    ${counter("Offline", o.offline, o.offline ? "t-major" : "", "#services")}
-    ${counter("In progress", o.progress, o.progress ? "t-active" : "", "#live")}
+    ${counter("Services operational", o.operational, "", "#services")}
+    ${counter("Services degraded", o.degraded, o.degraded ? "t-minor" : "", "#services")}
+    ${counter("Services failing", o.offline, o.offline ? "t-major" : "", "#services")}
+    ${counter("Builds running", o.progress, o.progress ? "t-active" : "", "#live")}
   </div>
 
   <section class="block" id="live"><div class="sechead"><h2 class="section-title">Live builds</h2>
@@ -548,7 +565,7 @@ export function dashboard(d: Collected) {
     <div id="live-body" data-running="${running.map((r) => r.id).join(",")}">${liveSection(d)}</div></section>
 
   <section class="block" id="services"><div class="sechead"><h2 class="section-title">Services</h2>
-    <span class="eyebrow">Hover a day for details · + lists the days with problems<span data-daystart></span></span></div>
+    <span class="eyebrow">Hover a day for its numbers<span data-daystart></span></span></div>
     <div class="groups">${d.groups.map(groupBlock)}</div></section>
 
   <section class="block" id="builds"><div class="sechead"><h2 class="section-title">Builds</h2>

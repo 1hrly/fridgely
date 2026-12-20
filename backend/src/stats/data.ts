@@ -9,7 +9,11 @@ export const DAYS = 90;
 export type Level = "ok" | "minor" | "major" | "active" | "none";
 export type Status = "operational" | "degraded" | "offline" | "progress";
 export type DayMark = { date: string; level: Level; note: string };
-export type Service = { name: string; status: Status; detail: string; history: DayMark[]; link?: string; anchor?: string };
+/** A labelled number shown beside a service's bar. */
+export type Fact = { label: string; value: string; tone?: "minor" | "major" | "active" };
+/** One status track: what its bar measures, its own numbers, and what each day color means for it. */
+export type Service = { name: string; status: Status; measures: string; facts: Fact[]; legend: Partial<Record<Level, string>>;
+  history: DayMark[]; link?: string; anchor?: string };
 export type Group = { name: string; source: string; services: Service[] };
 
 const isoDay = (offset: number) => new Date(Date.now() - offset * 86400_000).toISOString().slice(0, 10);
@@ -116,9 +120,14 @@ function workflowService(stats: WorkflowStats, runs: Run[], now: number): Servic
   const running = stats.running[0];
   const last = stats.lastFinished;
   const status: Status = running ? "progress" : !last ? "operational" : last.conclusion === "success" ? "operational" : "offline";
-  const detail = running
-    ? `${running.status === "in_progress" ? "Building" : "Queued"} · ${formatDuration(now - running.started_at)}${stats.median ? ` of ~${formatDuration(stats.median)}` : ""}`
-    : last ? `${last.conclusion === "success" ? "Passed" : "Failed"} ${ago(now, last.updated_at)} · ${formatDuration(runDuration(last))}` : "No runs yet";
+  const decided = stats.succeeded + stats.failed;
+  const facts: Fact[] = [
+    running ? { label: "Now", value: `${running.status === "in_progress" ? "Building" : "Queued"} for ${formatDuration(now - running.started_at)}`, tone: "active" }
+      : { label: "Last build", value: last ? `${last.conclusion === "success" ? "Passed" : "Failed"} ${ago(now, last.updated_at)}` : "None yet",
+          tone: last && last.conclusion !== "success" ? "major" : undefined },
+    { label: running ? "Usually takes" : "Last build took", value: running ? formatDuration(stats.median) : last ? formatDuration(runDuration(last)) : "—" },
+    { label: `Passed · ${DAYS} d`, value: decided ? `${stats.succeeded} of ${decided} (${Math.round((stats.succeeded / decided) * 100)}%)` : "—" },
+  ];
   const history = dayList().map((date) => {
     const today = mine.filter((run) => dayOf(run.created_at) === date);
     const done = today.filter((run) => run.status === "completed" && !["cancelled", "skipped", "stale"].includes(run.conclusion ?? ""));
@@ -130,7 +139,9 @@ function workflowService(stats: WorkflowStats, runs: Run[], now: number): Servic
       (failed.length ? `, ${failed.length} failed` : "") + (today.length - done.length ? `, ${today.length - done.length} cancelled or running` : "");
     return { date, level, note };
   });
-  return { name: `${stats.workflow} workflow`, status, detail, history, anchor: "builds" };
+  return { name: `${stats.workflow} workflow`, status, facts, history, anchor: "builds",
+    measures: `Builds per day of the ${stats.workflow} workflow on GitHub Actions`,
+    legend: { ok: "All passed", minor: "A build failed, a later one passed", major: "Day ended on a failed build", active: "Building now", none: "No builds" } };
 }
 
 export function services(d: Base): Group[] {
@@ -138,13 +149,16 @@ export function services(d: Base): Group[] {
   const days = dayList();
 
   // API: Cloudflare's error counts when connected, plus our own record of unhandled 500s.
+  const errorsKeptFrom = dayList(30)[0];
   const apiHistory = days.map((date): DayMark => {
     const traffic = cf?.daily.find((row) => row.date === date);
     const ours = d.days.find((row) => row.day === date)?.apiErrors ?? 0;
     const rate = traffic && traffic.requests ? traffic.errors / traffic.requests : 0;
-    const level: Level = !traffic && !ours ? (cf ? "none" : "ok") : rate > 0.05 || ours >= 20 ? "major" : rate > 0.01 || ours > 0 ? "minor" : "ok";
+    // The hourly job deletes logged errors after 30 days, so older days without Cloudflare data are unknown, not clean.
+    const kept = date >= errorsKeptFrom;
+    const level: Level = !traffic && !ours ? (cf || !kept ? "none" : "ok") : rate > 0.05 || ours >= 20 ? "major" : rate > 0.01 || ours > 0 ? "minor" : "ok";
     const note = traffic ? `${traffic.requests.toLocaleString("en")} requests, ${traffic.errors} errors` + (ours ? `, ${ours} unhandled` : "")
-      : ours ? `${ours} unhandled error${ours === 1 ? "" : "s"}` : cf ? "No traffic" : "No errors recorded";
+      : ours ? `${ours} unhandled error${ours === 1 ? "" : "s"}` : cf ? "No traffic" : kept ? "No errors" : "Errors are kept for 30 days";
     return { date, level, note };
   });
   const errorRate = cf?.hourly.length ? cf.hourly.reduce((s, h) => s + h.errors, 0) / Math.max(1, cf.hourly.reduce((s, h) => s + h.requests, 0)) : 0;
@@ -179,32 +193,74 @@ export function services(d: Base): Group[] {
   });
   const siteToday = cf?.zone.find((z) => z.date === days.at(-1));
 
+  const today = days.at(-1)!;
+  const needsToken: Fact = { label: "Data", value: "Needs a Cloudflare token" };
+  const requests = cf?.hourly.reduce((sum, h) => sum + h.requests, 0) ?? 0;
+  const d1Today = cf?.d1.find((r) => r.date === today);
+  const cronToday = d.cronDays.find((r) => r.day === today);
+  const cronFailed = d.cronDays.reduce((sum, r) => sum + (r.failed ?? 0), 0);
+  const count = (n: number) => n.toLocaleString("en");
+  const errorTone = (n: number) => (n >= 20 ? "major" : n > 0 ? "minor" : undefined);
+
   return [
     { name: "Backend", source: "Cloudflare Workers", services: [
       { name: "API", status: apiStatus, anchor: "traffic", history: apiHistory,
-        detail: apiStatus === "operational" ? "Operational" : `${d.totals.errors_day} server errors in 24 h` },
+        measures: cf ? "Server errors per day at api.1hrl.com: Cloudflare's error count plus errors the Worker logged"
+          : "Server errors per day at api.1hrl.com that the Worker logged",
+        legend: { ok: "No errors", minor: "Some errors", major: "20+ errors or over 5% of requests", none: cf ? "No traffic" : "No data (errors are kept 30 days)" },
+        facts: [
+          { label: "Server errors · 24 h", value: count(d.totals.errors_day), tone: errorTone(d.totals.errors_day) },
+          cf ? { label: "Requests · 24 h", value: count(requests) } : { label: "Last error", value: d.errors[0] ? ago(d.now, d.errors[0].at) : "None recorded" },
+          ...(cf ? [{ label: "Error rate · 24 h", value: `${(errorRate * 100).toFixed(errorRate && errorRate < 0.001 ? 2 : 1)}%`, tone: errorRate > 0.05 ? "major" as const : errorRate > 0.01 ? "minor" as const : undefined }] : []),
+        ] },
       { name: "Database", status: d.dbMs > 750 ? "degraded" : "operational", anchor: "traffic",
-        detail: `Operational · ${d.dbMs} ms`, history: days.map((date) => {
+        measures: "Reads and writes per day on the D1 database; the status comes from a test query when this page loads",
+        legend: { ok: "Queries ran", none: cf ? "No query data" : "No data without a Cloudflare token" },
+        facts: [
+          { label: "Test query now", value: `${d.dbMs} ms`, tone: d.dbMs > 750 ? "minor" : undefined },
+          ...(cf ? [{ label: "Reads today", value: d1Today ? count(d1Today.reads) : "0" }, { label: "Writes today", value: d1Today ? count(d1Today.writes) : "0" }] : [needsToken]),
+        ], history: days.map((date) => {
           const row = cf?.d1.find((r) => r.date === date);
-          return { date, level: row ? "ok" : cf ? "none" : "ok", note: row ? `${row.reads} reads, ${row.writes} writes` : "No query data" };
+          return { date, level: row ? "ok" : "none", note: row ? `${row.reads.toLocaleString("en")} reads, ${row.writes.toLocaleString("en")} writes` : "No query data" };
         }) },
       { name: "Hourly job", anchor: "overview", history: cronHistory,
         status: cronAge === undefined || cronAge < 2 * 3600 ? "operational" : cronAge < 6 * 3600 ? "degraded" : "offline",
-        detail: d.cron ? `Ran ${ago(d.now, d.cron.at)}` : "Waiting for first run" },
+        measures: "Runs per day of the background job that sends fridge check-ins and clears old data (24 a day expected)",
+        legend: { ok: "Every run happened", minor: "Some runs missing", major: "A run failed", none: "Not recorded yet" },
+        facts: [
+          { label: "Last run", value: d.cron ? ago(d.now, d.cron.at) : "Not yet", tone: cronAge !== undefined && cronAge >= 2 * 3600 ? "minor" : undefined },
+          { label: "Runs today", value: `${cronToday?.runs ?? 0} of ${new Date().getUTCHours() + 1}` },
+          { label: `Failed runs · ${DAYS} d`, value: count(cronFailed), tone: cronFailed ? "major" : undefined },
+        ] },
       { name: "Website 1hrl.com", status: "operational", link: "https://1hrl.com", history: siteHistory,
-        detail: siteToday ? `${siteToday.visitors} visitors today` : "Operational" },
+        measures: "Visitors per day on 1hrl.com, from Cloudflare analytics",
+        legend: { ok: "Had visitors", none: cf ? "No visitors" : "No data without a Cloudflare token" },
+        facts: cf ? [{ label: "Visitors today", value: count(siteToday?.visitors ?? 0) }, { label: "Page views today", value: count(siteToday?.pageViews ?? 0) }] : [needsToken] },
     ] },
     { name: "Builds", source: "GitHub Actions", services: d.workflows.length
       ? d.workflows.map((stats) => workflowService(stats, d.runs, d.now))
-      : [{ name: "GitHub Actions", status: "operational", detail: "Waiting for the first build", history: days.map((date) => ({ date, level: "none" as Level, note: "No builds" })), anchor: "builds" }] },
+      : [{ name: "GitHub Actions", status: "operational", measures: "Builds per day on GitHub Actions", legend: { none: "No builds" },
+          facts: [{ label: "Last build", value: "Waiting for the first build" }],
+          history: days.map((date) => ({ date, level: "none" as Level, note: "No builds" })), anchor: "builds" }] },
     { name: "Delivery", source: "Cloudflare deployments", services: [
       { name: "Production deploys", status: "operational", anchor: "deploys", history: deployHistory,
-        detail: latest ? `${latest.number ? "v" + latest.number + " · " : ""}${ago(d.now, latest.at)}` : cf ? "No deployments" : "Connect Cloudflare" },
+        measures: "New versions of the Worker put live per day",
+        legend: { ok: "Deployed", none: cf ? "No deployment" : "No data without a Cloudflare token" },
+        facts: cf ? [{ label: "Last deploy", value: latest ? ago(d.now, latest.at) : "None" }, ...(latest?.number ? [{ label: "Version", value: `v${latest.number}` }] : []),
+          { label: `Deploys · ${DAYS} d`, value: count(cf.deployments.length) }] : [needsToken] },
     ] },
     { name: "iPhone app", source: "Apple MetricKit", services: [
-      { name: "Crash reporting", anchor: "crashes", history: appHistory,
+      { name: "App stability", anchor: "crashes", history: appHistory,
         status: crashFree === undefined || crashFree >= 0.995 ? "operational" : crashFree >= 0.98 ? "degraded" : "offline",
-        detail: crashFree === undefined ? "No data yet" : `${(crashFree * 100).toFixed(crashFree === 1 ? 0 : 1)}% crash-free` },
+        measures: "Crashes and hangs per day that iPhones report to Apple, sent on to us",
+        legend: { ok: "Used, no problems", minor: "Hangs", major: "Crashes", none: "No app activity" },
+        facts: [
+          { label: "Crash-free · 7 d", value: crashFree === undefined ? "No data" : `${(crashFree * 100).toFixed(crashFree === 1 ? 0 : 1)}%`,
+            tone: crashFree !== undefined && crashFree < 0.98 ? "major" : crashFree !== undefined && crashFree < 0.995 ? "minor" : undefined },
+          { label: "Crashes · 24 h", value: count(d.totals.crashes_day), tone: d.totals.crashes_day ? "major" : undefined },
+          { label: "Hangs · 24 h", value: count(d.totals.hangs_day), tone: d.totals.hangs_day ? "minor" : undefined },
+          { label: "Phones · 7 d", value: count(d.totals.week) },
+        ] },
     ] },
   ];
 }

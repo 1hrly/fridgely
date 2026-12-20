@@ -73,6 +73,16 @@ describe("stats.1hrl.com", () => {
       expect(bar).toContain('patternUnits="userSpaceOnUse"');
       expect((bar.match(/<rect /g) ?? []).length).toBeLessThan(90);
     }
+
+    // Every status track says what its bar measures, carries its own numbers and explains its colors.
+    const tracks = body.match(/<div class="svc">[\s\S]*?<div class="svcbar">[\s\S]*?aria-label="What the colors mean"/g) ?? [];
+    expect(tracks.length).toBe(bars.length);
+    for (const track of tracks) {
+      expect(track).toMatch(/<p class="svcwhat">[^<]{20,}<\/p>/);
+      expect(track).toMatch(/<dl class="facts"><div><dt>/);
+    }
+    expect(body).toContain("Server errors · 24 h");
+    expect(body).toContain("Crash-free · 7 d");
   });
 
   it("serves its fonts with a year-long cache and nothing else from that path", async () => {
