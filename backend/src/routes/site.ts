@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { html } from "hono/html";
 import type { AppEnv } from "../types";
@@ -5,6 +6,7 @@ import { information } from "./review";
 
 // 1hrl.com: public homepage plus the privacy and support pages the App Store links to.
 export const site = new Hono<AppEnv>();
+site.use(Sentry.honoMiddleware(site));
 
 site.use("*", async (c, next) => {
   const url = new URL(c.req.url);

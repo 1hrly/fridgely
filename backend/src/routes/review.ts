@@ -75,6 +75,9 @@ information.get("/privacy", (c) => c.html(page("Privacy Policy", html`
   <p>To find and fix crashes, the app sends Apple's crash, hang and performance reports (MetricKit) and counts once a day
   that it was opened. These include a random install ID created by the app, the app and iOS versions and the device model.
   They are not linked to your account and contain no groceries, photos or messages. We delete them after 90 days.</p>
+  <p>We also use Sentry to diagnose crashes, errors and slow operations in the app and its online services.
+  Diagnostics can include stack traces, app and device versions, diagnostic identifiers, timing and technical logs.
+  We do not enable screen recording or send chat transcripts, photos or grocery lists to Sentry.</p>
   <h2>Reports, support and deletion</h2>
   <p>We use reports, the reported content and associated account identifiers to investigate safety concerns.
   Support uses the email and message you submit to respond. We clear inbox records after 30 days.

@@ -129,6 +129,14 @@ The Worker needs migrations through `0005_guest_usage.sql`. Existing scoped sess
 - Backend pull requests and pushes to `main` run typechecking, tests and a packaging dry run. Set the **repository Actions secret** `CLOUDFLARE_API_TOKEN` to enable deployment. Scope the token to the Fridgely account with Workers Scripts and D1 edit access. Do not use a Wrangler login token. Without the secret, pushes run checks only.
 - After checks pass, backend pushes to `main` and manual **Backend** runs on `main` apply pending remote migrations and deploy. Use backward-compatible migrations: a failed deployment does not undo an applied migration.
 
+### Sentry
+
+Use the separate projects `1-horizon-line/fridgely-server` and `1-horizon-line/fridgely-ios`. Set the server DSN in the Worker secret `SENTRY_DSN` before deploying. For local monitoring set it in `backend/.dev.vars`, or leave it blank to disable reporting. The iOS workflow reads the repository Actions secret `SENTRY_IOS_DSN` and passes it to the app through Info.plist. A DSN is visible in a distributed app. Never use a Sentry authentication token in either field.
+
+Errors and fixed diagnostic logs are enabled when configured. Tracing samples all development and preview requests and 10% in production. Unit and UI tests run without reporting. For preview crashes, download the matching `Fridgely-Symbols` artifact within one day and run `sentry debug-file upload 1-horizon-line/fridgely-ios <extracted-directory>`. For TestFlight use the archive's dSYMs. A different build's symbols cannot decode an earlier crash.
+
+For a deployed Worker, download the matching Backend run's `Worker-Symbols` artifact within one day. Run `SENTRY_ORG=1-horizon-line SENTRY_PROJECT=fridgely-server sentry sourcemap upload --release <full-deployed-commit-sha> <extracted-directory>`. The workflow uses the commit SHA as the production release. Uploading requires a signed-in CLI.
+
 ## iOS
 
 ### Personal kitchen

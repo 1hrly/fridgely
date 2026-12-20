@@ -49,7 +49,7 @@ unset ASC_PRIVATE_KEY DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD APP_STOR
 
 xcodebuild -project Fridgely.xcodeproj -scheme Fridgely -configuration Release \
   -destination 'generic/platform=iOS' -onlyUsePackageVersionsFromResolvedFile \
-  -archivePath "$work/Fridgely.xcarchive" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+  SENTRY_IOS_DSN="${SENTRY_IOS_DSN:-}" -archivePath "$work/Fridgely.xcarchive" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
   CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
   CODE_SIGN_IDENTITY="Apple Distribution" FRIDGELY_APP_PROFILE="$uuid" FRIDGELY_WIDGET_PROFILE="$widget_uuid" archive
 

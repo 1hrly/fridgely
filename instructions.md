@@ -33,6 +33,11 @@ The owner has already signed in to everything below on this Mac. **Before tellin
 
 Use Wrangler for the Worker (it has `wrangler.jsonc`). Use the `cf` profile `onehrl` only for zone and DNS work. Wrangler's own login cannot attach custom domains, so a local `wrangler deploy` that adds routes needs `CLOUDFLARE_API_TOKEN` set from the `onehrl` profile's token. Never change the Google Workspace MX, SPF, DKIM (`google._domainkey`) or site-verification records: they carry r@1hrl.com mail.
 
+## Sentry monitoring
+
+- Use the authenticated Sentry CLI with explicit projects `1-horizon-line/fridgely-ios` and `1-horizon-line/fridgely-server`. See README for DSN setup and symbol uploads. Keep IP scrubbing enabled on both projects and DSNs out of git. Upload the matching Worker source map and iOS dSYMs from the build artifacts as described in README. Never put a Sentry auth token in the app or Worker.
+- Preserve the independent MetricKit and stats dashboard workflow. Keep Session Replay, AI payload capture and automatic console log forwarding off. Use fixed log strings and strip request details, user data and span attributes in the Worker. Verify with `backend/test/monitoring.spec.ts` and keep the App health notice in sync. Production samples 10% of traces, development and preview 100%. Verify with synthetic data only, using the paired phone and local Worker. Check the matching issue, log and trace in Sentry.
+
 ## iPhone development
 
 - Use the owner's physical iPhone 15 Pro only. **Never launch a simulator.** **Never require local Xcode for testing or ask the owner to install it.** Test directly on the paired phone in real time using the cloud-built preview, devicectl, in-app diagnostics and app-window captures. Extend the on-device checks when coverage is missing. Named XCTest cases describe scenarios to verify. GitHub Actions builds the native SwiftUI app and compiles the UI tests; compilation is not a test run. The GitHub repo is **public** so Actions minutes are free: never commit secrets, keys, signing files, personal data or private docs. Pushes build iOS only on `iphone-preview` and cancel superseded runs; build `main` or TestFlight by hand with workflow_dispatch.

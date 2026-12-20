@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		F10000000000000000000093 /* FridgelyWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F10000000000000000000092 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000091 /* Lottie */; };
+		F100000000000000000000A2 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = F100000000000000000000A1 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -17,6 +18,11 @@
 			repositoryURL = "https://github.com/airbnb/lottie-spm.git";
 			requirement = {kind = exactVersion; version = 4.6.1; };
 		};
+		F100000000000000000000A0 /* sentry-cocoa */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {kind = exactVersion; version = 9.37.1; };
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -24,6 +30,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000090 /* lottie-spm */;
 			productName = Lottie;
+		};
+		F100000000000000000000A1 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F100000000000000000000A0 /* sentry-cocoa */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 
@@ -82,6 +93,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F10000000000000000000092 /* Lottie in Frameworks */,
+				F100000000000000000000A2 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -166,6 +178,7 @@
 			name = Fridgely;
 			packageProductDependencies = (
 				F10000000000000000000091 /* Lottie */,
+				F100000000000000000000A1 /* Sentry */,
 			);
 			productName = Fridgely;
 			productReference = F10000000000000000000001 /* Fridgely.app */;
@@ -221,6 +234,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F10000000000000000000090 /* lottie-spm */,
+				F100000000000000000000A0 /* sentry-cocoa */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000031 /* Products */;

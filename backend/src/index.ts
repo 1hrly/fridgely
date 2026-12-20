@@ -1,3 +1,5 @@
+import { monitoring } from "./monitoring";
+import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { requireAuth } from "./middleware/auth";
 import { assistant } from "./routes/assistant";
@@ -19,6 +21,7 @@ import { runCheckins } from "./scheduler";
 import type { AppEnv } from "./types";
 
 export const app = new Hono<AppEnv>();
+app.use(Sentry.honoMiddleware(app));
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", information);
@@ -52,7 +55,7 @@ const heartbeat = (env: Env, ok: boolean, detail: string) => env.DB.batch([
   env.DB.prepare("INSERT INTO cron_runs (at, ok, detail) VALUES (unixepoch(), ?, ?)").bind(ok ? 1 : 0, detail),
 ]);
 
-export default {
+const worker = {
   // stats.1hrl.com is the private health dashboard, 1hrl.com the public homepage; anything else is the API.
   fetch(request, env, ctx) {
     const host = new URL(request.url).hostname;
@@ -81,6 +84,9 @@ export default {
       throw error;
     }
     await heartbeat(env, true, `Sent ${sent} check-ins`);
+    Sentry.logger.info("Hourly check-ins completed");
     console.log(JSON.stringify({ event: "checkins.done", sent }));
   },
 } satisfies ExportedHandler<Env>;
+
+export default Sentry.withSentry(monitoring, worker);

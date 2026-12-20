@@ -3,6 +3,7 @@
   "name": "fridgely-api",
   "account_id": "20796cd3a0f5eb63e56d87b9224ad76b",
   "main": "src/index.ts",
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "workers_dev": true,
   "routes": [
     { "pattern": "1hrl.com", "custom_domain": true },
@@ -46,6 +47,6 @@
     "EXPIRY_WINDOW_DAYS": "2"
   },
   "secrets": {
-    "required": ["JWT_SECRET", "MISTRAL_API_KEY"]
+    "required": ["JWT_SECRET", "MISTRAL_API_KEY", "SENTRY_DSN"]
   }
 }

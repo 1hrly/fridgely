@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Context } from "hono";
@@ -11,6 +12,7 @@ import type { AppEnv } from "../types";
 
 // stats.1hrl.com: private control panel. Password is the STATS_PASSWORD Worker secret.
 export const stats = new Hono<AppEnv>();
+stats.use(Sentry.honoMiddleware(stats));
 
 const COOKIE = "fridgely_stats";
 const cookieKey = (env: Env) => env.JWT_SECRET + ":stats";

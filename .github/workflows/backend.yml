@@ -73,7 +73,13 @@ jobs:
             exit 1
           fi
           npm run db:migrate:remote
-          npm run deploy
+          npm run deploy -- --outdir .wrangler/release --upload-source-maps --var "SENTRY_RELEASE:$GITHUB_SHA"
+      - name: Save matching Worker bundle for Sentry
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Worker-Symbols
+          path: backend/.wrangler/release/
+          retention-days: 1
       - name: Verify the public API
         shell: bash
         run: |
