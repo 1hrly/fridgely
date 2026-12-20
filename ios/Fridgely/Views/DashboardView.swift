@@ -477,7 +477,7 @@ struct DashboardView: View {
     }
 
     @ViewBuilder private var scanTools: some View {
-        DashboardIntro(mascot: .fridgeLens, title: "Scan your fridge",
+        DashboardIntro(mascot: .fridgeAim, title: "Scan your fridge",
                        detail: "Take a photo or choose one from your library. Review the items before adding them.")
         Button { assistantMode = .scan } label: {
             Label("Scan fridge", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)

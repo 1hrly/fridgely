@@ -424,3 +424,56 @@ const catcher=torso({t:145,look:0,gaze:settle([0,-9],[3,8]),
     ...carry(g("Shopping",{},groceries,basket),[105,245,44],[293,251,-31],
         {a:[211,277],pos:k(impact.keys.map(([t,[x,y]])=>[t,[211+x,277+y]])),r:settle(0,1)})});
 scene("Catch",at("Dashboard",140,280,0,30,step,catcher));
+
+// The same camera stays in Sprig's hands as the phone steadies.
+const shutter=[b(127,202,37,20,7,red),b(168,196,57,28,9,plum),
+    b(99,214,192,99,20,plum),b(99,225,192,51,7,lilac),
+    b(246,232,22,13,4,cream),dot(195,261,54,cream),dot(195,261,45,navy)];
+for (const locked of [false,true]) {
+    const lensMotion=locked?{}:{pos:k([[0,[-9,0]],[44,[8,-6]],[112,[5,7]],[168,[-9,0]]])};
+    const glass=g("Optical focus",lensMotion,dot(195,261,30,locked?pine:sky),
+        locked?badgeCheck(195,261,69,cream):[dot(186,249,9,cream),dot(206,269,5,blue)]);
+    character(locked?"Steady":"Aim",wide,{look:0,mood:locked?"grin":"smile",
+        lean:locked?{r:0}:tilt(200,263,4),peek:locked?0:-6,
+        ...carry([shutter,glass],[110,262,22],[282,262,-26],locked?{}:sway(195,260,-4,8))},
+        locked?[spark(334,123,95,18),spark(355,88,46,29,sky)]:[]);
+}
+const bulb=[pop("Glow",193,249,k([[0,[100,100]],[36,[110,110]],[84,[98,98]],[168,[100,100]]]),
+    dot(193,249,52,sun),dot(193,249,39,"#FFE98D"),
+    l("M184 294L174 246L193 261L213 246L202 294",cream,9)),
+    b(165,289,56,31,11,navy),b(165,295,56,7,3,blue),
+    [-90,-60,60,90].map(a=>rot("Ray",193,249,a,l("M193 167V182",sun,10)))];
+character("Brighten",wide,{r:-3,up:6,look:0,mood:"oh",
+    ...carry(bulb,[142,271,24],[244,271,-25],{pos:move(0,0,0,-7,38)})},[spark(62,144,80,34)]);
+
+const sweep=(distance)=>k([[0,[0,0]],[84,[distance,0]],[168,[0,0]]]);
+const shelf=[b(99,203,191,107,16,navy),b(109,212,171,87,10,cream),
+    berry(143,256,8,78),b(184,236,29,41,6,sky),b(189,228,19,10,3,navy),
+    b(184,249,29,17,2,blue),dot(246,257,21,sun),e(252,234,11,5,pine),
+    b(121,279,148,6,3,lilac),
+    g("Shelf sweep",{pos:sweep(135)},b(122,210,9,90,4,plum),b(124,213,4,84,2,petal))];
+character("ShelfScan",still,{up:6,look:-7,gaze:sweep(14),
+    ...carry(shelf,[104,263,26],[285,263,-26])});
+const tally=[clipped,[0,1,2].map(i=>g("Checked grocery",{pos:move(0,0,4,0,16+15*i)},
+    badgeCheck(160,236+i*27,38,pine),b(182,232+i*27,45-i*5,8,4,lilac)))];
+character("Tally",still,{r:4,look:-4,peek:7,up:6,
+    ...carry(tally,[126,261,27],[256,261,-27],sway(190,264,-6,6))});
+const barcode=[b(100,210,187,103,12,plum),b(110,219,167,83,7,cream),
+    [7,3,9,4,4,8,3,7,4,8,3].map((w,i)=>b(130+i*12,229,w,62,1,ink)),
+    g("Label reader",{pos:k([[0,[0,0]],[84,[0,57]],[168,[0,0]]])},b(119,228,149,7,3,red))];
+character("StoreCheck",step,{r:-4,up:7,peek:-8,...carry(barcode,[105,267,28],[287,267,-28],sway(195,260,3,-5))});
+
+const journal=[b(119,198,151,127,15,scarlet),b(119,192,151,125,15,red),
+    b(138,202,121,104,9,cream),[220,249,278].map(y=>b(112,y,32,10,5,navy)),
+    dot(199,254,40,blue),dot(199,254,32,cream),berry(199,255,8,72),
+    rot("Bookmark",238,200,nod(0,-13,25),p("M226 198H250V241L238 230L226 241Z",sun))];
+character("Diary",together,{r:4,mood:"wink",up:6,...carry(journal,[124,265,25],[262,265,-25],sway(194,262,-6,10))});
+const favorites=[rot("Back recipe",195,299,nod(-14,-9,33),b(123,205,144,110,12,sky)),
+    rot("Middle recipe",195,299,nod(14,10,33),b(123,205,144,110,12,sun)),
+    b(122,212,146,109,12,plum),b(132,222,126,89,7,cream),
+    pop("Favorite",195,266,k([[0,[100,100]],[24,[122,122]],[40,[95,95]],[57,[100,100]],[168,[100,100]]]),heart(195,265,0,49))];
+character("Favorites",skip,{r:-3,mood:"joy",...carry(favorites,[126,268,22],[264,268,-22])},[spark(333,133,92,29)]);
+const scale=[b(121,248,149,73,16,sky),b(140,259,111,48,12,cream),
+    dot(195,293,7,navy),rot("Weight",195,293,k([[0,-33],[32,42],[51,12],[78,24],[168,-33]]),l("M195 293V269",red,7)),
+    g("Weigh", {pos:move(0,0,0,9,32)},berry(173,221,-24,81),berry(217,219,21,90),b(106,234,178,15,7,navy))];
+character("Portion",wide,{up:7,look:0,peek:6,...carry(scale,[126,279,24],[265,279,-25])});

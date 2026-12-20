@@ -569,7 +569,7 @@ struct AssistantView: View {
 
     private func generation(_ activity: Activity) -> some View {
         VStack(spacing: 16) {
-            FridgeMark(image: mode.mascot, looping: true).frame(height: 144)
+            FridgeMark(image: mode == .plate ? .fridgePortion : mode.mascot, looping: true).frame(height: 144)
             KitLoading(label: activity.label, kind: .generation)
                 .accessibilityIdentifier("assistantGenerating")
             Group {
