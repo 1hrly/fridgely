@@ -21,7 +21,7 @@ struct PreviewScreenCheck: View {
     @State private var current = "Preparing"
     private let screens = ["Dashboard", "Morning", "Noon", "Evening", "Night", "Profile", "Kitchen", "Inventory", "Add", "Edit", "Shelves",
                            "Amount", "Pulse", "DailyEditor", "Guide", "Sources", "Chat", "Consent",
-                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Scanning", "ScanMiss", "ScanMatch", "Loading",
+                           "Recipes", "Cook", "Diary", "Plate", "Saved", "Shopping", "Store", "Sample", "Demo", "Scanning", "ScanMiss", "ScanMatch", "ScanStocked", "Loading",
                            "Avatar", "AvatarProfile", "AvatarDashboard"]
 
     var body: some View {
@@ -111,9 +111,10 @@ struct PreviewScreenCheck: View {
             case "Store": StoreCheckView(profile: profile)
             case "Sample": SampleFridgeView(profile: nil)
             case "Demo": DemoScanView()
-            case "Scanning", "ScanMiss", "ScanMatch":
+            case "Scanning", "ScanMiss", "ScanMatch", "ScanStocked":
                 NavigationStack {
-                    ScanFeedback(stage: current == "Scanning" ? .scanning : current == "ScanMiss" ? .missed : .matched(2),
+                    ScanFeedback(stage: current == "Scanning" ? .scanning : current == "ScanMiss" ? .missed
+                                 : current == "ScanStocked" ? .stocked(["Bananas", "Cabbage", "Cucumbers", "Oranges"]) : .matched(2),
                                  image: UIImage(resource: current == "ScanMiss" ? .fridgePlate : .demoFridge),
                                  review: {}, retry: {})
                         .fridgeBackground()
@@ -291,7 +292,7 @@ struct PreviewScreenCheck: View {
             let iconChecks = ProcessInfo.processInfo.arguments.contains("-iconCheck")
                 ? stride(from: 0, to: samples.count, by: 48).map { "Icons-\($0)" } : []
             let checks = ProcessInfo.processInfo.arguments.contains("-layoutCheck")
-                ? ["Scanning", "ScanMiss", "ScanMatch", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
+                ? ["Scanning", "ScanMiss", "ScanMatch", "ScanStocked", "Cook", "Profile", "Pulse", "Plate", "Inventory", "Sample", "Shopping"] : tour + screens
             let welcomeOnly = ProcessInfo.processInfo.arguments.contains("-welcomeCheck")
             let scanMotion = ProcessInfo.processInfo.arguments.contains("-scanMotionCheck")
             let shelvesOnly = ProcessInfo.processInfo.arguments.contains("-shelfCheck")

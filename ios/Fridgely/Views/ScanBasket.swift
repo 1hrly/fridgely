@@ -4,6 +4,7 @@ import SwiftUI
 struct ScanBasket: View {
     let image: UIImage
     let edits: [AssistantUpdate.Edit]
+    var stocked: [String] = []
     let review: () -> Void
     @State private var start = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,6 +65,10 @@ struct ScanBasket: View {
                 Text("Fridge scanned!").font(FridgeType.title)
                 Text(edits.count == 1 ? "1 grocery ready to review" : "\(edits.count) groceries ready to review")
                     .font(FridgeType.body).foregroundStyle(Palette.dusk)
+                if !stocked.isEmpty {
+                    Text(stocked.count == 1 ? "1 more is already in your fridge" : "\(stocked.count) more are already in your fridge")
+                        .font(FridgeType.detail).foregroundStyle(Palette.dusk)
+                }
             }
             .padding(DS.screenPadding)
         }
@@ -121,6 +126,7 @@ struct ScanBasket: View {
 struct ScanGrid: View {
     let image: UIImage
     let edits: [AssistantUpdate.Edit]
+    var stocked: [String] = []
     let skipped: Set<String>
     let toggle: (String) -> Void
     let dateLabel: (AssistantUpdate.Edit) -> String?
@@ -167,6 +173,7 @@ struct ScanGrid: View {
                     }
                 }
             }
+            if !stocked.isEmpty { AlreadyStocked(names: stocked) }
             FreshnessNotice()
         }
         .foregroundStyle(Palette.ink)
@@ -224,6 +231,14 @@ struct ScanGrid: View {
             } else {
                 Text(amount).font(FridgeType.label.monospacedDigit()).foregroundStyle(Palette.violetFill).frame(minHeight: 44)
             }
+            if let twin = edit.possibleMatch {
+                Text(selected ? "Adding as new, not your \(twin)" : "Maybe your \(twin)? Tick to add as new")
+                    .font(FridgeType.caption).foregroundStyle(Palette.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 6).padding(.vertical, 6).frame(maxWidth: .infinity)
+                    .background(KitToken.orange25, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.bottom, 4)
+            }
             if edit.after?.expiresAt != nil, let date = dateLabel(edit) {
                 Text(date).font(FridgeType.caption).foregroundStyle(Palette.dusk).padding(.bottom, 6)
             }
@@ -246,5 +261,27 @@ struct ScanGrid: View {
         }
         .accessibilityLabel((delta < 0 ? "Decrease " : "Increase ") + (edit.after?.food.name ?? "quantity"))
         .disabled(!(1...1_000_000).contains(value + delta))
+    }
+}
+
+// Groceries the scan recognized but left alone because they're already on the list.
+struct AlreadyStocked: View {
+    let names: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Already in your fridge", fridgeIcon: .kitCheckCircle)
+                .font(FridgeType.label).foregroundStyle(Palette.ink)
+            Text(names.formatted(.list(type: .and)))
+                .font(FridgeType.body).foregroundStyle(Palette.dusk)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Recognized in your photo. Nothing changes for these.")
+                .font(FridgeType.caption).foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DS.cardPadding)
+        .background(.white, in: RoundedRectangle(cornerRadius: 21))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("alreadyStocked")
     }
 }
