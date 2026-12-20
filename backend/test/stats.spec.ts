@@ -85,6 +85,20 @@ describe("stats.1hrl.com", () => {
     expect(body).toContain("Crash-free · 7 d");
   });
 
+  it("counts the hourly job's due runs only from the first one recorded", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const run = (path: string, init?: RequestInit) => statsApp.request("https://stats.1hrl.com" + path, init, withPassword);
+    // Logging starts mid-day: one run this hour is all that was due, not one for every hour since midnight.
+    await env.DB.prepare("INSERT INTO cron_runs (at, ok) VALUES (?, 1)").bind(Math.floor(Date.now() / 3_600_000) * 3600 + 5).run();
+    const login = await run("/login", {
+      method: "POST", body: new URLSearchParams({ password: "correct horse" }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    const body = await (await run("/", { headers: { Cookie: (login.headers.get("Set-Cookie") ?? "").split(";")[0] } })).text();
+    expect(body).toContain("<dt>Runs today</dt><dd class=\"\">1 of 1 due</dd>");
+    expect(body).toMatch(/1 run(&quot;|")/);
+    expect(body).not.toMatch(/\d+ missing/);
+  });
+
   it("serves its fonts with a year-long cache and nothing else from that path", async () => {
     const { FONT_VERSION } = await import("../src/stats/fonts");
     const font = await stats(`/fonts/${FONT_VERSION}/geist.woff2`);

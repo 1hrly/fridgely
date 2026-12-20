@@ -63,7 +63,7 @@ async function gather(env: Env) {
     env.DB.prepare("SELECT method, path, message, at FROM api_errors ORDER BY at DESC LIMIT 20"),
     env.DB.prepare("SELECT date(at, 'unixepoch') AS day, count(*) AS n FROM api_errors WHERE at >= unixepoch(date('now', ?)) GROUP BY day").bind(since),
     env.DB.prepare("SELECT at, detail FROM heartbeats WHERE name = 'cron'"),
-    env.DB.prepare(`SELECT date(at, 'unixepoch') AS day, count(*) AS runs, sum(ok = 0) AS failed FROM cron_runs
+    env.DB.prepare(`SELECT date(at, 'unixepoch') AS day, count(*) AS runs, sum(ok = 0) AS failed, min(at) AS first FROM cron_runs
       WHERE at >= unixepoch(date('now', ?)) GROUP BY day`).bind(since),
   ]);
   const [github, cloudflare] = await Promise.all([loadGithub(env.DB, DAYS), loadCloudflare(env)]);
@@ -88,7 +88,7 @@ async function gather(env: Env) {
     versions: versions.results as { app_version: string; installs: number }[],
     errors: errors.results as { method: string; path: string; message: string; at: number }[],
     cron: cron.results[0] as { at: number; detail: string } | undefined,
-    cronDays: cronDays.results as { day: string; runs: number; failed: number }[],
+    cronDays: cronDays.results as { day: string; runs: number; failed: number; first: number }[],
     runs: github.runs,
     commits: github.commits,
     workflows,
@@ -165,12 +165,22 @@ export function services(d: Base): Group[] {
   const apiStatus: Status = d.totals.errors_day >= 20 || errorRate > 0.05 ? "offline" : d.totals.errors_day > 0 || errorRate > 0.01 ? "degraded" : "operational";
 
   const cronAge = d.cron ? d.now - d.cron.at : undefined;
+  // The job fires on every hour. Count the hours it was due on a day, starting no earlier than the first run ever
+  // recorded (logging began after the job did) and leaving out the hour under way, whose run may not have finished.
+  const recordedFrom = Math.min(...d.cronDays.map((r) => r.first));
+  const expectedRuns = (date: string) => {
+    const dayStart = Date.parse(date + "T00:00:00Z") / 1000;
+    const from = Math.max(dayStart, Math.floor(recordedFrom / 3600) * 3600);
+    const to = Math.min(dayStart + 86400, Math.floor(d.now / 3600) * 3600);
+    return Math.max(0, Math.round((to - from) / 3600));
+  };
   const cronHistory = days.map((date): DayMark => {
     const row = d.cronDays.find((r) => r.day === date);
     if (!row) return { date, level: "none", note: "Not recorded" };
-    const expected = date === days.at(-1) ? new Date().getUTCHours() + 1 : 24;
-    const level: Level = row.failed ? "major" : row.runs + 1 < expected ? "minor" : "ok";
-    return { date, level, note: `${row.runs} runs` + (row.failed ? `, ${row.failed} failed` : "") };
+    const expected = expectedRuns(date);
+    const level: Level = row.failed ? "major" : row.runs < expected ? "minor" : "ok";
+    return { date, level, note: `${row.runs} run${row.runs === 1 ? "" : "s"}` + (row.runs < expected ? `, ${expected - row.runs} missing` : "")
+      + (row.failed ? `, ${row.failed} failed` : "") };
   });
 
   const deployHistory = days.map((date): DayMark => {
@@ -229,7 +239,7 @@ export function services(d: Base): Group[] {
         legend: { ok: "Every run happened", minor: "Some runs missing", major: "A run failed", none: "Not recorded yet" },
         facts: [
           { label: "Last run", value: d.cron ? ago(d.now, d.cron.at) : "Not yet", tone: cronAge !== undefined && cronAge >= 2 * 3600 ? "minor" : undefined },
-          { label: "Runs today", value: `${cronToday?.runs ?? 0} of ${new Date().getUTCHours() + 1}` },
+          { label: "Runs today", value: `${cronToday?.runs ?? 0} of ${Math.max(expectedRuns(today), cronToday?.runs ?? 0)} due` },
           { label: `Failed runs · ${DAYS} d`, value: count(cronFailed), tone: cronFailed ? "major" : undefined },
         ] },
       { name: "Website 1hrl.com", status: "operational", link: "https://1hrl.com", history: siteHistory,
