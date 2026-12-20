@@ -4,17 +4,34 @@ struct KitchenPreferences: View {
     @Binding var kitchen: Kitchen
 
     var body: some View {
+        KitchenPortions(kitchen: $kitchen)
+        LabeledContent("Diet") {
+            Picker("Diet", selection: $kitchen.diet) {
+                ForEach(Diet.allCases, id: \.self) { Text($0.rawValue) }
+            }.kitSelectControl().labelsHidden()
+        }
+    }
+}
+
+struct KitchenPortions: View {
+    @Binding var kitchen: Kitchen
+
+    var body: some View {
         KitStepper("Cooking for \(kitchen.people)", value: $kitchen.people, in: 1...24)
         LabeledContent("Goal") {
             Picker("Goal", selection: $kitchen.goal) {
                 ForEach(KitchenGoal.allCases, id: \.self) { Text($0.rawValue) }
             }.kitSelectControl().labelsHidden()
         }
-        LabeledContent("Diet") {
-            Picker("Diet", selection: $kitchen.diet) {
-                ForEach(Diet.allCases, id: \.self) { Text($0.rawValue) }
-            }.kitSelectControl().labelsHidden()
-        }
+    }
+}
+
+struct KitchenSkill: View {
+    @Binding var kitchen: Kitchen
+
+    var body: some View {
+        KitRadioGroup(title: "Skill", selection: $kitchen.confident,
+                      options: [("Beginner", false), ("Confident", true)])
     }
 }
 

@@ -91,8 +91,7 @@ struct KitchenSettingsView: View {
                 TextField("Your name (optional)", text: $name)
                     .kitInput()
                 KitchenPreferences(kitchen: $kitchen)
-                KitRadioGroup(title: "Skill", selection: $kitchen.confident,
-                              options: [("Beginner", false), ("Confident", true)])
+                KitchenSkill(kitchen: $kitchen)
             }
             Section {
                 FoodListField(title: "Allergies or exclusions", values: $kitchen.avoid)

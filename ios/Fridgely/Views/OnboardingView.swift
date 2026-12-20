@@ -3,13 +3,13 @@ import SwiftUI
 
 struct OnboardingView: View {
     enum Step: CaseIterable {
-        case welcome, scan, track, name, age, gender, checkin, notifications, done
+        case welcome, scan, track, name, age, gender, portions, food, cooking, checkin, notifications, done
 
         var progressColor: Color {
             switch self {
-            case .scan, .name: Palette.blue
-            case .track, .gender: Palette.cherry
-            case .age, .notifications: Color(hex: 0xD87000)
+            case .scan, .name, .portions: Palette.blue
+            case .track, .gender, .food: Palette.cherry
+            case .age, .cooking, .notifications: Color(hex: 0xD87000)
             case .welcome, .checkin, .done: .accentColor
             }
         }
@@ -34,6 +34,7 @@ struct OnboardingView: View {
     @State private var age = 25
     @State private var gender: Gender?
     @State private var kitchen = Kitchen()
+    @State private var skippedKitchen = false
     @State private var checkinHour = 18
     @State private var wantsReminders = false
     @State private var isRequesting = false
@@ -61,7 +62,7 @@ struct OnboardingView: View {
     // Follow the sun through setup, then let the user's check-in set the light.
     private var landscapeHour: Int? {
         switch step {
-        case .welcome, .scan, .track, .name, .age, .gender: nil
+        case .welcome, .scan, .track, .name, .age, .gender, .portions, .food, .cooking: nil
         case .checkin, .notifications, .done: checkinHour
         }
     }
@@ -180,7 +181,13 @@ struct OnboardingView: View {
             .disabled(!canAdvance)
             .accessibilityLabel(primaryTitle)
             .accessibilityIdentifier("primaryButton")
-            if step == .notifications {
+            if step == .portions && kitchen.avoid.validFoodList {
+                Button("Skip remaining kitchen questions") {
+                    skippedKitchen = true
+                    go(to: .checkin)
+                }
+                .buttonStyle(KitButtonStyle(variant: .ghost))
+            } else if step == .notifications {
                 Button("Not now") { go(to: .done) }
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .disabled(isRequesting)
@@ -195,6 +202,7 @@ struct OnboardingView: View {
         switch step {
         case .name: !trimmedName.isEmpty
         case .gender: gender != nil
+        case .food: kitchen.avoid.validFoodList
         case .notifications: !isRequesting
         default: true
         }
@@ -223,12 +231,15 @@ struct OnboardingView: View {
 
     private func goBack() {
         guard position > 0 else { return }
-        go(to: steps[position - 1])
+        go(to: step == .checkin && skippedKitchen ? .portions : steps[position - 1])
     }
 
     private func advance() {
         guard canAdvance else { return }
         switch step {
+        case .portions:
+            skippedKitchen = false
+            go(to: .food)
         case .notifications:
             if replay { go(to: .done); return }
             Haptics.tap()
@@ -288,6 +299,33 @@ struct OnboardingView: View {
             OnboardingAgeView(name: trimmedName, age: $age)
         case .gender:
             OnboardingGenderView(gender: $gender)
+        case .portions:
+            KitchenQuestion(title: "Who are you cooking for?",
+                            message: "Dinner Deck uses your usual number of servings and meal goal.",
+                            mascot: .fridgePancakes) {
+                KitchenPortions(kitchen: $kitchen)
+            }
+        case .food:
+            KitchenQuestion(title: "Any food preferences?",
+                            message: "Choose a diet and tell us which ingredients to leave out of meal ideas.",
+                            mascot: .fridgePencil) {
+                KitRadioGroup(title: "Diet", selection: $kitchen.diet,
+                              options: Diet.allCases.map { ($0.rawValue, $0) })
+                FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
+                Text("Always check ingredients. Filters can’t verify labels or cross-contact.")
+                    .font(FridgeType.detail)
+                    .foregroundStyle(Palette.muted)
+            }
+        case .cooking:
+            KitchenQuestion(title: "How do you cook?",
+                            message: "We'll match recipes to your experience and the tools you have.",
+                            mascot: .fridgeChef) {
+                KitchenSkill(kitchen: $kitchen)
+                Divider()
+                Text("Appliances").font(FridgeType.label)
+                KitchenAppliances(kitchen: $kitchen)
+                    .frame(minHeight: DS.rowHeight)
+            }
         case .checkin:
             CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time", isOnboarding: true) { EmptyView() }
         case .notifications:

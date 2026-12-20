@@ -7,10 +7,15 @@ struct OnboardingCompletionView: View {
     let checkinHour: Int
     @Binding var kitchen: Kitchen
 
+    private var mealSummary: String {
+        let diet = kitchen.diet == .any ? "" : " " + kitchen.diet.rawValue.lowercased()
+        return "\(kitchen.goal.rawValue)\(diet) meals for \(kitchen.people). You can adjust your preferences in My kitchen."
+    }
+
     var body: some View {
         OnboardingPage(
             title: "You're all set, \(name)!",
-            message: "Start with one thing in your fridge. We'll help you keep track of the rest."
+            message: mealSummary
         ) {
             GroceryArt(mascot: .fridgeChampion)
         } accessory: {
