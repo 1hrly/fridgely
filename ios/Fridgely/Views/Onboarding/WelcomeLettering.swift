@@ -78,10 +78,10 @@ private struct Greeting: Identifiable {
     // Above the first line, beside the second and under the third, so every
     // bubble peeks out from behind the headline without covering its words.
     static let all = [
-        Greeting(word: "Welcome!", tone: .violet, x: 0.15, y: -0.02, scale: 0.3, tilt: -6, trailingTail: false, delay: 0),
+        Greeting(word: "Welcome!", tone: .violet, x: 0.15, y: -0.08, scale: 0.3, tilt: -6, trailingTail: false, delay: 0),
         Greeting(word: "Hi!", tone: .cherry, x: 1.01, y: 0.43, scale: 0.28, tilt: 8, trailingTail: true, delay: 0.15),
-        Greeting(word: "Hola", tone: .blue, x: 0.06, y: 1.05, scale: 0.28, tilt: 5, trailingTail: false, delay: 0.3),
-        Greeting(word: "Namaste", tone: .white, x: 0.7, y: 1.08, scale: 0.28, tilt: -5, trailingTail: true, delay: 0.45),
+        Greeting(word: "Hola", tone: .blue, x: 0.06, y: 1.08, scale: 0.28, tilt: 5, trailingTail: false, delay: 0.3),
+        Greeting(word: "Namaste", tone: .white, x: 0.7, y: 1.1, scale: 0.28, tilt: -5, trailingTail: true, delay: 0.45),
     ]
 }
 
@@ -119,10 +119,10 @@ private struct GreetingBubble: View {
             .padding(.vertical, font * 0.45)
             .padding(.bottom, tail)
             .background {
-                BubbleBody(tone: greeting.tone, tail: tail, trailing: greeting.trailingTail, depth: font * 0.22)
+                // Depth comes from layers, not a perspective transform, which
+                // stalled app-window captures on the iPhone.
+                BubbleBody(tone: greeting.tone, tail: tail, trailing: greeting.trailingTail, depth: font * 0.26)
             }
-            // Turn each bubble slightly toward the headline for depth.
-            .rotation3DEffect(.degrees(greeting.trailingTail ? -16 : 16), axis: (x: 0.15, y: 1, z: 0), perspective: 0.6)
             .rotationEffect(.degrees(greeting.tilt + (lifted ? 1.5 : -1.5)))
             .offset(y: lifted ? -font * 0.2 : font * 0.2)
             .scaleEffect(visible || reduceMotion ? 1 : 0.55)
