@@ -134,7 +134,11 @@ struct PreviewScreenCheck: View {
     // Sample full 2.8 second loops, including swaps in the same mounted picker.
     private func captureMotion(in folder: URL) async throws {
         let clock = ContinuousClock()
-        for name in ["welcome", "age", "track", "gender", "portions", "food", "cooking", "done", "Motion"] {
+        // The default cooking fixture uses the whisk. Combine the two checks
+        // to select Confident and hold it through the reaction and two tosses.
+        let chef = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
+        let scenes = chef ? ["cooking"] : ["welcome", "age", "track", "gender", "portions", "food", "cooking", "done", "Motion"]
+        for name in scenes {
             current = name
             try await Task.sleep(for: .milliseconds(450))
             guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
@@ -144,15 +148,18 @@ struct PreviewScreenCheck: View {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            if chef {
+                NotificationCenter.default.post(name: InteractionCheck.press, object: 1)
+            }
             for hour in name == "Motion" ? [8, 12, 18, 22] : [0] {
                 motionHour = hour
                 let start = clock.now
-                for frame in 0..<40 {
+                for frame in 0..<(chef ? 80 : 40) {
                     try await clock.sleep(until: start.advanced(by: .milliseconds(85 * frame)))
                     let image = renderer.image { _ in
                         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
                     }
-                    let file = "\(name)-\(hour)-\(String(format: "%02d", frame)).png"
+                    let file = "\(chef ? "Chef" : name)-\(hour)-\(String(format: "%02d", frame)).png"
                     try image.pngData()?.write(to: folder.appending(path: file))
                 }
             }
