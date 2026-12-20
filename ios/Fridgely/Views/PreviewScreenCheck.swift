@@ -11,6 +11,8 @@ struct PreviewScreenCheck: View {
                                         unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
                                               unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
+    @State private var produceItem: FridgeItem?
+    @State private var produceEdits: [AssistantUpdate.Edit] = []
     @State private var sliderFraction = 1.0
     @State private var keyboardTarget: CGFloat?
     @State private var showingInspector = false
@@ -58,7 +60,7 @@ struct PreviewScreenCheck: View {
                 CheckinEditorView(checkinHour: $motionHour, remindersEnabled: .constant(false),
                                   smartTiming: .constant(false), learnedTime: "6 PM")
             case "Catch", "StockedCatch": DashboardView(profile: profile, catching: true)
-            case "GuestScan", "GuestPhoto", "GuestChat": AssistantView(profile: profile, mode: current == "GuestChat" ? .ask : .scan)
+            case "Basket", "GuestScan", "GuestPhoto", "GuestChat": AssistantView(profile: profile, mode: current == "GuestChat" ? .ask : .scan)
             case "Interactions": DashboardView(profile: profile)
             case "Dashboard", "EmptyDashboard": DashboardView(profile: profile)
             case "Morning", "Noon", "Evening", "Night":
@@ -77,6 +79,11 @@ struct PreviewScreenCheck: View {
             case "Inventory": NavigationStack { InventoryView() }
             case "Add": ItemEditorView()
             case "Edit": ItemEditorView(item: item)
+            case "ProduceReview": ProduceCheckReview(edits: produceEdits, skipped: []).padding()
+            case "ProducePulse":
+                if let produceItem { FridgePulseView(profile: profile, items: [item, produceItem]) }
+            case "ProduceDetail":
+                if let produceItem { ShelfInspector(item: produceItem, profile: profile) { _ in } }
             case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
             case "LargeShelves": NavigationStack { FridgeShelves(profile: profile) }.dynamicTypeSize(.accessibility1)
             case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
@@ -228,6 +235,30 @@ struct PreviewScreenCheck: View {
                 current = "Fruit check complete"
                 return
             }
+            if ProcessInfo.processInfo.arguments.contains("-shelfLifeCheck") {
+                // Offline: installs the cached or bundled FoodKeeper table, never the network refresh.
+                ShelfLifeStore.shared.load()
+                let now = Date.now
+                let engine = KitchenCalculationEngine(catalog: .standard)
+                let names = ["White eggs", "Brown eggs", "Egg whites", "Red peppers", "Green beans", "White fish", "Fish", "Salmon"]
+                let rows = ["name,row,fridgeHours"] + names.map { name in
+                    let food = AssistantFood(name: name, category: nil, quantity: 1, unit: nil, expiry: nil)
+                    var batch = InventoryBatch.make(id: name, food: food, label: nil, previous: nil, now: now)
+                    batch.zone = .fridge
+                    let row = ShelfLifeStore.shared.food(named: name).map { "#\($0.id) \($0.name)" } ?? "none"
+                    let remaining = engine.life(batch, now: now, calendar: .current).remainingHours
+                    return [name, row.replacingOccurrences(of: ",", with: ";"), remaining.map { String(Int($0)) } ?? "unknown"]
+                        .joined(separator: ",")
+                }
+                try rows.joined(separator: "\n").write(to: folder.appending(path: "ShelfLife.csv"), atomically: true, encoding: .utf8)
+                current = "Shelf life check complete"
+                return
+            }
+            if ProcessInfo.processInfo.arguments.contains("-basketCheck") {
+                profile.aiConsentVersion = AIConsent.version
+                current = "Basket"
+                return
+            }
             if let check = APIClient.guestCheck {
                 profile.aiConsentVersion = AIConsent.version
                 current = check
@@ -282,7 +313,14 @@ struct PreviewScreenCheck: View {
                 try context.save()
                 KitchenStore.shared.perform(.reserve(yogurt), in: context)
             }
-            let sequence = shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
+            let produceOnly = ProcessInfo.processInfo.arguments.contains("-produceCheck")
+            if produceOnly {
+                let result = try ProduceCheckDiagnostic.run(in: context, profile: profile)
+                produceItem = result.item
+                produceEdits = result.edits
+                try result.log.write(to: folder.appending(path: "Produce.txt"), atomically: true, encoding: .utf8)
+            }
+            let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             let reactions = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
             for name in reactions ? ["portions", "food", "cooking", "notifications"] : sequence {

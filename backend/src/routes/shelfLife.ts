@@ -17,7 +17,8 @@ shelfLife.get("/shelf-life", async (c) => {
   const { results } = await c.env.DB.prepare("SELECT * FROM shelf_life ORDER BY id").all<Row>();
   const version = String(results.reduce((latest, row) => Math.max(latest, row.imported_at), 0));
   const etag = `"${version}-${results.length}"`;
-  const headers = { ETag: etag, "Cache-Control": "public, max-age=3600" };
+  // Never let clients cache an empty table: a phone once replayed the pre-import answer for an hour.
+  const headers = { ETag: etag, "Cache-Control": results.length ? "public, max-age=3600" : "no-store" };
   if (c.req.header("If-None-Match") === etag) return c.body(null, 304, headers);
   return c.json({
     version,

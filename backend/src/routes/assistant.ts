@@ -46,6 +46,7 @@ const scanInput = context.extend({
   includeBounds: z.boolean().optional(),
   includeRipeness: z.boolean().optional(),
   checkFridge: z.boolean().optional(),
+  includeProduceChecks: z.boolean().optional(),
 });
 const plate = z.strictObject({
   detected: z.boolean(),
@@ -169,6 +170,21 @@ const fridgeScan = z.strictObject({
   scene: z.enum(["shelves", "door_bin", "drawer", "other"]),
   groceries: z.array(observation).max(20),
 });
+const concern = z.enum(["bruised", "crushed", "trapped", "moisture"]);
+const inspectedScan = fridgeScan.extend({
+  groceries: z.array(observation.extend({ concern: concern.nullable() })).max(20),
+});
+const inspectedFormat = {
+  type: "json_schema",
+  json_schema: { name: "produce_check", strict: true, schema: z.toJSONSchema(inspectedScan, { target: "draft-7" }) },
+};
+const inspectionInstructions = `
+For fresh fruits and vegetables (Produce) inspect each group for one clearly visible concern.
+Use bruised for localized bruising, crushed for visibly flattened or split flesh, trapped for produce visibly
+wedged under pressure between objects, moisture for liquid visibly pooling around or leaking from produce.
+Ordinary overlap, close spacing, shadows, natural markings or condensation alone are insufficient.
+Use null for other groceries, normal appearance, hidden surfaces or uncertainty. Keep concern independent
+of ripeness. Do not infer damage beyond what is visible or change counts, names or dates based on concern.`;
 // Only send reasoning controls to model families that support them.
 function fridgeEffort(model: string) {
   if (model.startsWith("mistral-large")) return { reasoning_effort: "low" };
@@ -300,18 +316,19 @@ assistant.on("POST", ["/assistant", "/scans"], bodyLimit({
     const locate = data.includeBounds === true;
     const score = locate && data.includeRipeness === true;
     const check = score && data.checkFridge === true;
+    const inspect = check && data.includeProduceChecks === true;
     const body = {
       model: check ? c.env.FRIDGE_MODEL : model,
-      prompt_cache_key: check ? "fridgely-fridge-v8" : score ? "fridgely-produce-v3" : locate ? "fridgely-located-v1" : "fridgely-scan-v1",
+      prompt_cache_key: inspect ? "fridgely-inspect-v1" : check ? "fridgely-fridge-v8" : score ? "fridgely-produce-v3" : locate ? "fridgely-located-v1" : "fridgely-scan-v1",
       messages: [
-        { role: "system", content: check ? fridgeInstructions : score ? scoredInstructions : locate ? locatedInstructions : scanInstructions },
+        { role: "system", content: inspect ? fridgeInstructions + inspectionInstructions : check ? fridgeInstructions : score ? scoredInstructions : locate ? locatedInstructions : scanInstructions },
         { role: "user", content: [
           { type: "text", text: `Today is ${data.today}. What groceries can you see?` },
           { type: "image_url", image_url: `data:image/jpeg;base64,${data.photo}` },
         ] },
       ],
       temperature: 0, max_tokens: locate ? 2600 : 1400,
-      response_format: check ? fridgeFormat : score ? scoredFormat : locate ? locatedFormat : responseFormat,
+      response_format: inspect ? inspectedFormat : check ? fridgeFormat : score ? scoredFormat : locate ? locatedFormat : responseFormat,
     };
     if (check) {
       // Both reads run concurrently, with the same guardrails and output moderation.
@@ -319,7 +336,7 @@ assistant.on("POST", ["/assistant", "/scans"], bodyLimit({
       // The primary read tries xAI first and falls back to FRIDGE_MODEL; the counter stays on Mistral.
       const read = (model: string, timeoutMs: number, xai?: false) => structuredResponse(c,
         { ...body, model, ...fridgeEffort(model) },
-        fridgeScan, observation => observation, { timeoutMs, xai });
+        inspect ? inspectedScan : fridgeScan, observation => observation, { timeoutMs, xai });
       const [primary, counter] = await Promise.all([
         read(c.env.FRIDGE_MODEL, 12_000), read(c.env.COUNT_MODEL, 5_500, false),
       ]);
@@ -347,10 +364,29 @@ assistant.on("POST", ["/assistant", "/scans"], bodyLimit({
         message: "Review the groceries found in your photo.", checkinHour: -1, actions,
       }, true, undefined, data.includeActivity);
       if (!result) return c.json({ error: "ambiguous_change" }, 422);
+      // Resolve only the retained read. Never use the counter to infer damage or overwrite stock.
+      const concerns = new Map<string, z.infer<typeof concern>>();
+      if (inspect) {
+        for (const food of groceries) {
+          if (food.category !== "Produce" || !identifiableFood(food.name) || !("concern" in food)) continue;
+          const reason = concern.safeParse(food.concern);
+          if (reason.success) concerns.set(groceryKey(food.name), reason.data);
+        }
+      }
       const changes = result.changes.map(change => ({
         ...change, alternateCount: change.item ? alternatives.get(groceryKey(change.item.name)) : undefined,
+        produceConcern: change.item?.category === "Produce" ? concerns.get(groceryKey(change.item.name)) : undefined,
       }));
-      return c.json({ ...result, changes, fridgeDetected: true });
+      // A unique repeat can propose a check, never a second purchase or a new expiry.
+      for (const [key, produceConcern] of concerns) {
+        const matches = data.inventory.flatMap((item, i) => groceryKey(item.name) === key ? [i] : []);
+        if (matches.length !== 1) continue;
+        const index = matches[0], item = data.inventory[index];
+        if (item.category && item.category !== "Produce") continue;
+        changes.push({ index, item, produceConcern, alternateCount: undefined });
+      }
+      return c.json({ ...result, changes, fridgeDetected: true,
+        message: changes.length ? "Review the groceries found in your photo." : result.message });
     }
     return structuredResponse(c, body, score ? scoredScan : locate ? locatedScan : plan,
       proposal => applyPlan(data.inventory, proposal, true, undefined, data.includeActivity));

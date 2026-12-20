@@ -44,10 +44,16 @@ describe("shelf life", () => {
     expect(() => parseFoodKeeper({})).toThrow(/Product/);
   });
 
+  it("never lets clients cache an empty table", async () => {
+    const response = await exports.default.fetch("http://api/shelf-life");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("serves imported rows publicly with an ETag", async () => {
     await env.DB.exec(shelfLifeSql(parseFoodKeeper(fixture), "USDA FSIS FoodKeeper"));
     const response = await exports.default.fetch("http://api/shelf-life");
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
     const body = await response.json<{ source: { fridgeC: number }; foods: { name: string; fridge: unknown }[] }>();
     expect(body.source.fridgeC).toBe(4);
     expect(body.foods.map(food => food.name)).toEqual(["Bananas", "Milk", "Honey"]);

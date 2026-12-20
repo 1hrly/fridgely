@@ -149,12 +149,13 @@ nonisolated struct APIClient: Sendable {
             let includeActivity = true
             let includeBounds = true
             let includeRipeness = true
+            let includeProduceChecks: Bool
             let checkFridge: Bool
         }
         #if DEBUG
         if let fixture = Self.scanFixture { return try decoder.decode(AssistantPlan.self, from: fixture) }
         #endif
-        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory, checkFridge: checkFridge)
+        let input = Input(today: Date.now.formatted(AssistantFood.dateFormat), photo: photo, inventory: inventory, includeProduceChecks: checkFridge, checkFridge: checkFridge)
         return try await assistantPost("v1/scans", body: JSONEncoder().encode(input))
     }
 

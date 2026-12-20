@@ -32,8 +32,13 @@ async function optimize(sub: string, body: object = { today, inventory: stock })
   });
 }
 
-function completion(value: object) {
-  return Response.json({ choices: [{ message: { content: JSON.stringify({ recipes: [value] }) } }] });
+function completion(...values: object[]) {
+  return Response.json({ choices: [{ message: { content: JSON.stringify({ recipes: values }) } }] });
+}
+
+// An invalid reply is retried once, so a rejection needs two invalid replies.
+function twice(mock: ReturnType<typeof vi.fn>, value: object) {
+  mock.mockImplementationOnce(() => completion(value)).mockImplementationOnce(() => completion(value));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -50,13 +55,30 @@ describe("recipes", () => {
     expect(await (await optimize("deck", { ...body, kitchen: { ...body.kitchen, required: [0] } })).json()).toEqual({ recipes: [] });
     expect(mock).not.toHaveBeenCalled();
     for (const invalid of [{ ingredients: [eggs] }, { minutes: 13 }]) {
-      mock.mockImplementationOnce(() => completion({ ...tailored, ...invalid }));
+      twice(mock, { ...tailored, ...invalid });
       expect((await optimize("deck", body)).status).toBe(422);
     }
+    expect(JSON.parse(JSON.parse(String(mock.mock.calls[0][1].body)).messages[1].content).mustUse)
+      .toEqual([{ index: 1, name: "Eggs" }, { index: 2, name: "Spinach" }]);
     mock.mockImplementationOnce(() => completion(dish));
     expect((await optimize("deck", body)).status).toBe(502);
     mock.mockImplementationOnce(() => completion(tailored));
     expect(await (await optimize("deck", body)).json()).toEqual({ recipes: [dish] });
+  });
+
+  it("keeps the valid ideas when one breaks a rule and retries once when none fit the selected groceries", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const body = { today, inventory: stock, kitchen: { ...kitchen, required: [1, 2] } };
+    const missing = { ...tailored, title: "Plain eggs", ingredients: [eggs] };
+    mock.mockImplementationOnce(() => completion(missing, tailored));
+    expect(await (await optimize("partial", body)).json()).toEqual({ recipes: [tailored] });
+    expect(mock).toHaveBeenCalledOnce();
+    mock.mockImplementationOnce(() => completion(missing)).mockImplementationOnce(() => completion(tailored));
+    expect(await (await optimize("retry", body)).json()).toEqual({ recipes: [tailored] });
+    const retry = JSON.parse(String(mock.mock.calls[2][1].body)).messages;
+    expect(retry).toHaveLength(3);
+    expect(retry[2].content).toContain("Eggs (index 1), Spinach (index 2)");
   });
 
   it("uses an allowlisted brief, preserves indices after exclusions and varies the cache with the craving", async () => {
@@ -92,14 +114,14 @@ describe("recipes", () => {
     const body = { today, inventory: stock, kitchen };
     for (const invalid of [{ servings: 1 }, { equipment: ["Oven"] }, { steps: ["Bake until set."] },
       { steps: ["Stir in peanuts."] }, { pantry: ["Soy sauce"] }, { steps: ["Blend until smooth."] }]) {
-      mock.mockImplementationOnce(() => completion({ ...tailored, ...invalid }));
+      twice(mock, { ...tailored, ...invalid });
       expect((await optimize("constraints", body)).status).toBe(422);
     }
-    mock.mockImplementationOnce(() => completion(tailored));
+    twice(mock, tailored);
     expect((await optimize("constraints", { ...body, kitchen: { ...kitchen, energy: "5-min assembly" } })).status).toBe(422);
     mock.mockImplementationOnce(() => completion(tailored));
     expect((await optimize("constraints", body)).status).toBe(200);
-    expect(mock).toHaveBeenCalledTimes(8);
+    expect(mock).toHaveBeenCalledTimes(15);
   });
 
   it("keeps cloud groceries private and skips inference on empty, expired or malformed stock", async () => {
@@ -138,7 +160,7 @@ describe("recipes", () => {
       [eggs, eggs], [{ ...eggs, index: 0, name: "Expired milk" }], [{ ...eggs, index: 22 }],
       [{ ...eggs, quantity: 0.5 }], [{ ...eggs, quantity: 7 }], [{ ...eggs, name: "Bread" }], [{ ...spinach, unit: "kg" }],
     ]) {
-      mock.mockImplementationOnce(() => completion({ ...recipe, ingredients }));
+      twice(mock, { ...recipe, ingredients });
       expect((await optimize("unsafe")).status).toBe(422);
     }
     mock.mockImplementationOnce(() => completion({ ...recipe, actions: [] }));

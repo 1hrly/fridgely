@@ -75,6 +75,33 @@ describe("fridge assistant", () => {
     expect(mock).toHaveBeenCalledTimes(9);
   });
 
+  it("limits early checks to visible produce and never restocks a repeat", async () => {
+    const mock = vi.fn();
+    mockMistral(mock);
+    const scan = { today: request.today, photo: "/9j/2Q==", includeBounds: true, includeRipeness: true,
+      checkFridge: true, includeProduceChecks: true };
+    const tomato = { name: "Tomato", category: "Produce", count: 4, expiry: "", box: null, ripe: null, concern: "trapped" };
+    const stock = { name: "Tomatoes", category: "Produce", quantity: 2, expiry: eggs.expiry };
+    const groceries = [tomato, { ...tomato, name: "Peaches", concern: "bruised" },
+      { ...tomato, name: "Lettuce", concern: "crushed" }, { ...tomato, name: "Carrots", concern: "moisture" },
+      { ...tomato, name: "Eggs", category: "Dairy" }, { ...tomato, name: "Grapes", concern: null }];
+    mock.mockImplementation(() => recognized({ scene: "drawer", groceries }));
+    const response = await post("scans", { ...scan, inventory: [stock] });
+    const result = await response.json() as { changes: object[] };
+    expect(result.changes).toMatchObject([
+      { produceConcern: "bruised" }, { produceConcern: "crushed" }, { produceConcern: "moisture" },
+      { item: { name: "Eggs" } }, { item: { name: "Grapes" } }, { index: 0, item: stock, produceConcern: "trapped" },
+    ]);
+    expect(result.changes[3]).not.toHaveProperty("produceConcern");
+    expect(result.changes[4]).not.toHaveProperty("produceConcern");
+    expect(result.changes[5]).not.toHaveProperty("activity");
+    expect(JSON.parse(mock.mock.calls[0][1].body).messages[0].content).toContain("wedged");
+    mock.mockImplementation(() => recognized({ scene: "drawer", groceries: [tomato] }));
+    expect(await (await post("scans", { ...scan, inventory: [stock, stock] })).json()).toMatchObject({ changes: [] });
+    mock.mockImplementation(() => recognized({ scene: "drawer", groceries: [{ ...tomato, concern: "unsafe" }] }));
+    expect((await post("scans", { ...scan, inventory: [] })).status).toBe(502);
+  });
+
   it("returns visible counts and scales compact observations without inventing invalid markers", async () => {
     const mock = vi.fn();
     mockMistral(mock);

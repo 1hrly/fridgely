@@ -32,7 +32,7 @@ not how much remains. Never exceed the available amount. Use whole numbers for w
 Use edible ingredients only. Include safe internal temperatures for meat, poultry, fish and eggs.
 Never guarantee safety or allergen absence. If unsure or no meal is possible, return an empty recipes array.`;
 
-function suggest(c: Context<AppEnv>, raw: unknown, ids?: string[]) {
+async function suggest(c: Context<AppEnv>, raw: unknown, ids?: string[]) {
   c.header("Cache-Control", "private, no-store");
   const parsed = input.safeParse(raw);
   if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
@@ -49,31 +49,40 @@ function suggest(c: Context<AppEnv>, raw: unknown, ids?: string[]) {
     return c.json({ recipes: [] });
   }
   if (!c.env.MISTRAL_API_KEY || !c.env.TEXT_MODEL) return c.json({ error: "assistant_unavailable" }, 503);
-  const body = {
+  // Name the selected groceries so the model does not have to resolve bare indices.
+  const mustUse = required.length ? available.filter((item) => required.includes(item.index)).map(({ index, name }) => ({ index, name })) : undefined;
+  const request = (reminder?: string) => ({
     model: c.env.TEXT_MODEL,
     prompt_cache_key: profile ? "fridgely-kitchen-v1" : "fridgely-recipes-v1",
     messages: [
       { role: "system", content: `${instructions}\n${profile ? kitchenInstructions : "Use only available groceries, water, salt and pepper."}` },
-      { role: "user", content: JSON.stringify({ today, available, kitchen: profile }) },
+      { role: "user", content: JSON.stringify({ today, available, kitchen: profile, mustUse }) },
+      ...(reminder ? [{ role: "user", content: reminder }] : []),
     ],
     temperature: 0,
     max_tokens: 2000,
     response_format: profile ? tailoredFormat : responseFormat,
-  };
+  });
   const schema: z.ZodType<z.infer<typeof suggestions>> = profile ? tailored : suggestions;
-  return structuredResponse(c, body, schema, (proposal) => {
-    for (const recipe of proposal.recipes) {
-      if (!validPortions(available, recipe.ingredients, required)) return null;
-    }
-    if (rules && !tailored.parse(proposal).recipes.every(rules.fits)) return null;
-    if (estimate && profile) return { recipes: proposal.recipes.map((recipe) => ({
+  // Drop individual recipes that break a rule instead of rejecting the whole reply.
+  const resolve = (proposal: z.infer<typeof suggestions>) => {
+    const valid = proposal.recipes.filter((recipe) => validPortions(available, recipe.ingredients, required) &&
+      (!rules || rules.fits(tailored.shape.recipes.element.parse(recipe))));
+    if (proposal.recipes.length && !valid.length) return null;
+    if (estimate && profile) return { recipes: valid.map((recipe) => ({
       ...recipe, nutrition: nutrition(recipe.ingredients, profile.people),
     })) };
-    if (!ids) return proposal;
-    return { recipes: proposal.recipes.map((recipe) => ({
+    if (!ids) return { recipes: valid };
+    return { recipes: valid.map((recipe) => ({
       ...recipe, ingredients: recipe.ingredients.map((i) => ({ ...i, itemId: ids[i.index] })),
     })) };
-  });
+  };
+  const first = await structuredResponse(c, request(), schema, resolve);
+  if (first.status !== 422) return first;
+  // Every idea broke a rule: ask once more, spelling out the selected groceries.
+  const names = mustUse?.map((item) => `${item.name} (index ${item.index})`).join(", ");
+  return structuredResponse(c, request(`Your previous ideas broke the rules. Return only meals that follow every rule${
+    names ? ` and use ALL of: ${names}` : ""}. Copy index, name and unit exactly and never exceed available amounts.`), schema, resolve);
 }
 
 recipes.post("/optimize", bodyLimit({
