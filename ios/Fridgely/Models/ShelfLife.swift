@@ -163,11 +163,32 @@ nonisolated final class ShelfLifeStore: Sendable {
     var table: ShelfLifeTable? { state.withLock { $0.table } }
     func food(named name: String) -> ShelfLifeTable.Food? { state.withLock { $0.index }?.food(named: name) }
 
-    /// Loads the cached copy and installs it for the calculation engine.
+    private let status = URL.applicationSupportDirectory.appending(path: "ShelfLife.status")
+
+    /// Installs the last download, or the copy bundled with the app so dates work on first launch and offline.
     func load() {
-        guard let data = try? Data(contentsOf: file),
-              let table = try? JSONDecoder().decode(ShelfLifeTable.self, from: data) else { return }
-        install(table, etag: nil)
+        let bundled = Bundle.main.url(forResource: "ShelfLifeSnapshot", withExtension: "json")
+        for url in [file, bundled].compactMap({ $0 }) {
+            guard let data = try? Data(contentsOf: url),
+                  let table = try? JSONDecoder().decode(ShelfLifeTable.self, from: data), !table.foods.isEmpty else { continue }
+            install(table, etag: nil)
+            record("loaded \(url.lastPathComponent) version \(table.version), \(table.foods.count) foods")
+            return
+        }
+        record("no cached or bundled table")
+    }
+
+    /// One line per attempt, readable from the app container with devicectl. Never contains personal data.
+    private func record(_ line: String) {
+        let entry = "\(Date.now.ISO8601Format()) \(line)\n"
+        try? FileManager.default.createDirectory(at: status.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: status) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(entry.utf8))
+        } else {
+            try? Data(entry.utf8).write(to: status, options: .atomic)
+        }
     }
 
     /// Returns true when a newer table was installed, so callers can recalculate dates.
@@ -175,16 +196,37 @@ nonisolated final class ShelfLifeStore: Sendable {
     func refresh(now: Date = .now) async -> Bool {
         let (etag, due) = state.withLock { s in (s.etag, s.checked.map { now.timeIntervalSince($0) > 86_400 } ?? true) }
         guard due else { return false }
+        record("refresh: requesting")
         var request = URLRequest(url: APIClient.baseURL.appending(path: "shelf-life"))
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
-        guard case let (data, response)? = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse else { return false }
+        let data: Data, http: HTTPURLResponse
+        do {
+            let (body, response) = try await URLSession.shared.data(for: request)
+            guard let response = response as? HTTPURLResponse else { record("refresh: not an HTTP response"); return false }
+            data = body
+            http = response
+        } catch {
+            record("refresh: request failed \(error.localizedDescription)")
+            return false
+        }
         state.withLock { $0.checked = now }
-        guard http.statusCode == 200, let table = try? JSONDecoder().decode(ShelfLifeTable.self, from: data),
-              !table.foods.isEmpty else { return false }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: file, options: .atomic)
+        guard http.statusCode == 200 else { record("refresh: HTTP \(http.statusCode)"); return false }
+        let table: ShelfLifeTable
+        do {
+            table = try JSONDecoder().decode(ShelfLifeTable.self, from: data)
+        } catch {
+            record("refresh: decode failed \(error)")
+            return false
+        }
+        guard !table.foods.isEmpty else { record("refresh: empty table"); return false }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: file, options: .atomic)
+        } catch {
+            record("refresh: save failed \(error.localizedDescription)")
+        }
         install(table, etag: http.value(forHTTPHeaderField: "ETag"))
+        record("refresh: installed version \(table.version), \(table.foods.count) foods")
         return true
     }
 
