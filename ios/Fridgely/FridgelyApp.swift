@@ -45,6 +45,9 @@ struct FridgelyApp: App {
         // A lock-screen action can launch the app without ever creating a window.
         if (try? context.fetchCount(FetchDescriptor<UserProfile>())) ?? 0 > 0 {
             KitchenStore.shared.perform(.bootstrap, in: context)
+        } else {
+            // The welcome screen plays the opening before the soundtrack loop starts.
+            AppMusic.shared.expectOpening()
         }
         if !isUITesting, process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
             #if IPHONE_PREVIEW
@@ -86,6 +89,7 @@ struct FridgelyApp: App {
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            AppMusic.shared.setActive(phase == .active)
             if phase == .active {
                 if let container { KitchenStore.shared.refresh(in: container.mainContext) }
                 Task { await NotificationManager.shared.refresh() }

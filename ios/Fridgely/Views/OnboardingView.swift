@@ -72,17 +72,24 @@ struct OnboardingView: View {
             if step != .welcome && step != .done {
                 progress
             } else if replay {
-                closePreview.frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: DS.inset) {
+                    MusicToggle()
+                    closePreview
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             } else if step == .welcome {
-                Button("Skip tour", action: finish)
-                    .buttonStyle(KitButtonStyle(variant: .ghost))
-                    .background(Palette.ivory, in: Capsule())
-                    .opacity(stage == 5 ? 1 : 0)
-                    .allowsHitTesting(stage == 5)
-                    .accessibilityHidden(stage != 5)
-                    .frame(height: DS.headerHeight)
-                    .padding(.trailing, DS.screenPadding)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: DS.inset) {
+                    MusicToggle()
+                    Button("Skip tour", action: finish)
+                        .buttonStyle(KitButtonStyle(variant: .ghost))
+                        .background(Palette.ivory, in: Capsule())
+                        .opacity(stage == 5 ? 1 : 0)
+                        .allowsHitTesting(stage == 5)
+                        .accessibilityHidden(stage != 5)
+                }
+                .frame(height: DS.headerHeight)
+                .padding(.trailing, DS.screenPadding)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             ZStack {
                 page
@@ -101,6 +108,7 @@ struct OnboardingView: View {
         .foregroundStyle(Palette.ink)
         .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding, intro: stage)
         .task {
+            if step == .welcome { AppMusic.shared.playOpening() }
             guard stage == 0 else { intro = 5; return }
             let start = ContinuousClock.now
             for (index, delay) in [40, 380, 890, 1990, 2950].enumerated() {
@@ -175,8 +183,8 @@ struct OnboardingView: View {
             .padding(.vertical, 5)
             .background(Palette.surface.opacity(0.9), in: Capsule())
             Spacer(minLength: 0)
+            MusicToggle()
             if replay { closePreview }
-            else { Color.clear.frame(width: 44, height: 44) }
         }
         .padding(.leading, DS.screenPadding)
         .padding(.trailing, replay ? 0 : DS.screenPadding)

@@ -80,11 +80,14 @@ struct DashboardView: View {
                                    pageOffset: pageOffset) {
                         DashboardGuide(items: items.filter { $0.frozenAt == nil }, checkinTime: profile.checkinTimeLabel, open: openShortcut)
                     } trailing: {
-                        Button { isShowingProfile = true } label: {
-                            ProfileAvatar(profile: profile)
+                        HStack(spacing: DS.inset) {
+                            MusicToggle()
+                            Button { isShowingProfile = true } label: {
+                                ProfileAvatar(profile: profile)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Profile")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Profile")
                     } content: {
                         switch section {
                         case .fridge: home

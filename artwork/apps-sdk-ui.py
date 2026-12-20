@@ -18,7 +18,8 @@ ICONS = """
 ArrowUpLg Plus Minus Search X XCircleFilled Camera ImageSquarePictureLibrary Copy
 InfoCircle Check Warning CheckCircle ChevronRight ArrowLeft ArrowRight DotsHorizontal
 Help Regenerate ArrowRotateCcw Undo Trash Edit Lock Bell NotificationOffBell Clock
-Calendar Chat Sparkles BookOpen User Share SquareCheckboxUnchecked
+Calendar Chat Sparkles BookOpen User Share SquareCheckboxUnchecked SoundOnReadOutLoudSpeaker
+SoundOffSpeaker
 """.split()
 COLORS = """
 gray-0 gray-50 gray-75 gray-100 gray-150 gray-200 gray-500 gray-900 gray-1000
