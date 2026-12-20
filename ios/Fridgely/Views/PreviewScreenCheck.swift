@@ -204,7 +204,7 @@ struct PreviewScreenCheck: View {
         guard current == "Preparing" else { return }
         context.insert(profile)
         let dashboardOnly = ProcessInfo.processInfo.arguments.contains("-dashboardCheck")
-        if !dashboardOnly && !InteractionCheck.enabled { context.insert(item) }
+        if !dashboardOnly && !InteractionCheck.enabled && APIClient.guestCheck != "GuestPhoto" { context.insert(item) }
         do {
             try context.save()
             KitchenStore.shared.perform(.bootstrap, in: context)
