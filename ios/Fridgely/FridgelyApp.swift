@@ -1,3 +1,4 @@
+import Sentry
 import SwiftData
 import SwiftUI
 
@@ -9,6 +10,42 @@ struct FridgelyApp: App {
     init() {
         let process = ProcessInfo.processInfo
         let isUITesting = process.arguments.contains("-uiTesting")
+        #if IPHONE_PREVIEW
+        let verifyMonitoring = isUITesting && process.arguments.contains("-sentryCheck")
+        #else
+        let verifyMonitoring = false
+        #endif
+        if (!isUITesting || verifyMonitoring),
+           let dsn = Bundle.main.object(forInfoDictionaryKey: "SentryDSN") as? String,
+           dsn.hasPrefix("https://") {
+            SentrySDK.start { options in
+                options.dsn = dsn
+                options.sendDefaultPii = false
+                options.enableAutoBreadcrumbTracking = false
+                options.enableNetworkTracking = false
+                options.maxBreadcrumbs = 0
+                #if IPHONE_PREVIEW
+                options.environment = "preview"
+                options.tracesSampleRate = 1
+                #elseif DEBUG
+                options.environment = "development"
+                options.tracesSampleRate = 1
+                #else
+                options.environment = "production"
+                options.tracesSampleRate = 0.1
+                #endif
+            }
+            SentrySDK.logger.info("Fridgely started")
+            #if IPHONE_PREVIEW
+            if verifyMonitoring {
+                let trace = SentrySDK.startTransaction(name: "Preview verification", operation: "app.check")
+                SentrySDK.capture(error: NSError(domain: "Fridgely", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Sentry test error iOS \(Int(Date().timeIntervalSince1970))"
+                ]))
+                trace.finish()
+            }
+            #endif
+        }
         // Adding a widget App Group must not redirect an existing private SwiftData store.
         var config = ModelConfiguration(isStoredInMemoryOnly: isUITesting, groupContainer: .none)
         #if IPHONE_PREVIEW

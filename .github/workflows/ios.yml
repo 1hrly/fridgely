@@ -28,9 +28,10 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 25
     env:
+      SENTRY_IOS_DSN: ${{ secrets.SENTRY_IOS_DSN }}
       IPHONE_PREVIEW: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/iphone-preview') || (github.event_name == 'workflow_dispatch' && !inputs.testflight) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,14 +42,14 @@ jobs:
           xcodebuild -project Fridgely.xcodeproj -scheme Fridgely \
             -destination 'generic/platform=iOS' -onlyUsePackageVersionsFromResolvedFile \
             -derivedDataPath "$RUNNER_TEMP/ios-build" \
-            CODE_SIGNING_ALLOWED=NO build-for-testing
+            SENTRY_IOS_DSN="$SENTRY_IOS_DSN" CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Compile the release configuration
         if: env.IPHONE_PREVIEW != 'true'
         run: |
           xcodebuild -project Fridgely.xcodeproj -scheme Fridgely -configuration Release \
             -destination 'generic/platform=iOS' -onlyUsePackageVersionsFromResolvedFile \
             -derivedDataPath "$RUNNER_TEMP/ios-build" \
-            CODE_SIGNING_ALLOWED=NO build
+            SENTRY_IOS_DSN="$SENTRY_IOS_DSN" CODE_SIGNING_ALLOWED=NO build
       - name: Package tester iPhone preview for local signing
         if: env.IPHONE_PREVIEW == 'true'
         run: |
@@ -59,7 +60,7 @@ jobs:
             FRIDGELY_APP_ID=com.fridgely.app.preview \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             INFOPLIST_KEY_CFBundleDisplayName="Fridgely Preview" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGN_ENTITLEMENTS= build
+            SENTRY_IOS_DSN="$SENTRY_IOS_DSN" CODE_SIGNING_ALLOWED=NO CODE_SIGN_ENTITLEMENTS= build
           app="$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/Fridgely.app"
           test -x "$app/Fridgely"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.fridgely.app.preview
@@ -78,6 +79,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.IPHONE_PREVIEW == 'true'
+        with:
+          name: Fridgely-Symbols
+          path: ${{ runner.temp }}/ios-build/Build/Products/Release-iphoneos/Fridgely.app.dSYM
+          retention-days: 1
+
   testflight:
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.testflight
@@ -91,6 +99,7 @@ jobs:
           persist-credentials: false
       - name: Sign archive and upload to App Store Connect
         env:
+          SENTRY_IOS_DSN: ${{ secrets.SENTRY_IOS_DSN }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
