@@ -87,16 +87,16 @@ struct KitchenArt: View {
                 if previous.people != current.people {
                     respond(pose(for: .portions), "Table for \(current.people)!")
                 } else if previous.goal != current.goal {
-                    respond(.fridgeChampion, current.goal.rawValue)
+                    respond(.fridgeGoal, current.goal.rawValue)
                 } else if previous.diet != current.diet {
                     respond(pose(for: .food), current.diet == .any ? "Open menu!" : current.diet.rawValue)
                 } else if previous.avoid.count != current.avoid.count {
-                    respond(.fridgeAutograph, current.avoid.isEmpty ? "List clear!" : "\(current.avoid.count) to avoid")
+                    respond(.fridgeAvoid, current.avoid.isEmpty ? "List clear!" : "\(current.avoid.count) to avoid")
                 } else if previous.confident != current.confident {
                     respond(pose(for: .cooking), current.confident ? "Yes, chef!" : "Step by step!")
                 } else if let tool = current.equipment.symmetricDifference(previous.equipment).first {
                     let added = current.equipment.contains(tool)
-                    respond(added ? .fridgeChef : .fridgePencil, added ? "\(tool.rawValue)!" : "No \(tool.rawValue.lowercased())")
+                    respond(added ? .fridgeEquip : .fridgeStow, added ? "\(tool.rawValue)!" : "No \(tool.rawValue.lowercased())")
                 }
             }
             .task(id: reaction?.id) {
@@ -107,6 +107,6 @@ struct KitchenArt: View {
     }
 
     private func respond(_ pose: ImageResource, _ line: String) {
-        reaction = Reaction(pose: pose, line: line)
+        reaction = Reaction(pose: scene == .done ? .fridgeReviewed : pose, line: line)
     }
 }

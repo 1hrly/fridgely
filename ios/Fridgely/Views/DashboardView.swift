@@ -480,7 +480,7 @@ struct DashboardView: View {
     }
 
     @ViewBuilder private var scanTools: some View {
-        DashboardIntro(mascot: .fridgeAim, title: "Scan your fridge",
+        DashboardIntro(mascot: .fridgeGallery, title: "Scan your fridge",
                        detail: "Take a photo or choose one from your library. Review the items before adding them.")
         Button { assistantMode = .scan } label: {
             Label("Scan fridge", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
@@ -503,7 +503,7 @@ struct DashboardView: View {
                            detail: "Find recipes using what’s in your fridge, or pick a craving below.")
             dinnerDeck
         } else {
-            DashboardIntro(mascot: .fridgeDeck, title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.")
+            DashboardIntro(mascot: .fridgeHungry, title: "Dinner Deck", detail: "Add groceries to get recipes for what you have.")
         }
         NavigationLink { SavedMealsView(profile: profile) } label: {
             Label("Saved recipes", fridgeIcon: .kitSparkles).frame(maxWidth: .infinity)

@@ -8,12 +8,21 @@ struct AssistantView: View {
         case ask, scan, recipes, plate
         var id: String { rawValue }
 
-        var mascot: ImageResource {
+        var generationMascot: ImageResource {
             switch self {
-            case .ask: .fridgeAssistant
-            case .scan: .fridgeLens
-            case .recipes: .fridgeDeck
-            case .plate: .fridgePlate
+            case .ask: .fridgeSend
+            case .scan: .fridgeReadPhoto
+            case .recipes: .fridgeSimmer
+            case .plate: .fridgePortion
+            }
+        }
+
+        var accessMascot: ImageResource {
+            switch self {
+            case .ask: .fridgeConnect
+            case .scan: .fridgeOpenShelf
+            case .recipes: .fridgeMenu
+            case .plate: .fridgeCutlery
             }
         }
     }
@@ -639,7 +648,7 @@ struct AssistantView: View {
 
     private func generation(_ activity: Activity) -> some View {
         VStack(spacing: 16) {
-            FridgeMark(image: mode == .plate ? .fridgePortion : mode.mascot, looping: true).frame(height: 144)
+            FridgeMark(image: mode.generationMascot, looping: true).frame(height: 144)
             KitLoading(label: activity.label, kind: .generation)
                 .accessibilityIdentifier("assistantGenerating")
             Group {
@@ -703,7 +712,7 @@ struct AssistantView: View {
 
     private func assistantHeading(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: DS.itemSpacing) {
-            FridgeMark(image: mode.mascot)
+            FridgeMark(image: mode.accessMascot)
                 .frame(width: 76, height: 76)
             Text(title).fridgeHeading(FridgeType.heading)
         }

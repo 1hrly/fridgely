@@ -7,12 +7,45 @@ const app = path.resolve(__dirname, "../../ios/Fridgely");
 const views = path.join(app, "Views");
 const size = 160;
 
+// Count app assignments, excluding the playback registry, the scan fixture's
+// mock photo and the Ask tab's icon comparison and entrance order.
+function checkAssignments(files) {
+    const source = fs.readdirSync(app, {recursive:true})
+        .filter(file => file.endsWith(".swift"))
+        .map(file => fs.readFileSync(path.join(app, file), "utf8"))
+        .join("\n")
+        .replace(/\.fridge\w+: "Fridge\w+",/g, "")
+        .replace('current == "ScanMiss" ? .fridgePlate', "")
+        .replace("icon == .fridgeAssistant", "")
+        .replace(".iconRecipes, .fridgeAssistant]", "");
+    const stills = new Map();
+    for (const file of files) {
+        const name = path.basename(file, ".json");
+        const still = fs.readFileSync(path.join(app, "Assets.xcassets", "Mascots", name+".imageset", name+".svg"), "utf8");
+        assert(!stills.has(still), `${name} duplicates ${stills.get(still)}`);
+        stills.set(still, name);
+        if (name === "FridgeCatch") continue; // Direct one-shot playback.
+        const resource = "fridge" + name.slice(6);
+        const uses = source.match(new RegExp("\\." + resource + "\\b", "g")) ?? [];
+        assert.equal(uses.length, 1, `${name} must have exactly one app assignment`);
+    }
+}
+
 // Strip props, clothing and faces so they cannot bridge a gap at a wrist or ankle.
 function skeleton(shape) {
     if (["Grip", "Wave", "Sneaker", "Shell"].includes(shape.nm)) return true;
     if (shape.nm === "Stroke") return shape.it.some(item => item.ty === "st" && item.w.k === 18);
     if (shape.ty !== "gr") return shape.ty === "tr";
     shape.it = shape.it.filter(skeleton);
+    return shape.it.some(item => item.ty !== "tr");
+}
+
+// Preserve the torso and pan transforms but render only the tossed food.
+// The chef's mouth ends above the artboard midpoint.
+function vegetables(shape) {
+    if (shape.nm === "Sauté" || shape.ty === "tr") return true;
+    if (shape.ty !== "gr") return false;
+    shape.it = shape.it.filter(vegetables);
     return shape.it.some(item => item.ty !== "tr");
 }
 
@@ -41,6 +74,7 @@ async function check() {
         alphaType:kit.AlphaType.Unpremul, colorSpace:kit.ColorSpace.SRGB};
     const mark = fs.readFileSync(path.join(views, "FridgeMark.swift"), "utf8");
     const files = fs.readdirSync(path.join(app, "Animations")).filter(f => /^Fridge.*\.json$/.test(f));
+    checkAssignments(files);
     let frames = 0;
     for (const file of files) {
         const name = path.basename(file, ".json");
@@ -58,6 +92,11 @@ async function check() {
             Array.isArray(value) ? value.filter(item => !groups.includes(item.nm)) : value);
         const passes = {art:[data, null], body:[rig, 1],
             arms:[without("Shell", "Stride"), 2], legs:[without("Cabinet"), 2]};
+        if (name === "FridgeChef") {
+            const food = JSON.parse(data);
+            for (const layer of food.layers) layer.shapes = layer.shapes.filter(vegetables);
+            passes.food = [JSON.stringify(food), null];
+        }
         for (const [part, [source, expected]] of Object.entries(passes)) {
             const animation = kit.MakeAnimation(source);
             let restingSoles;
@@ -67,6 +106,11 @@ async function check() {
                 animation.render(canvas, kit.LTRBRect(0, 0, size, size));
                 const pixels = canvas.readPixels(0, 0, format);
                 const label = `${name} ${part} frame ${frame}`;
+                if (part === "food") {
+                    const top = pixels.findIndex((value, i) => i % 4 === 3 && value >= 128);
+                    assert(top >= 4 * size * (size / 2), label + ": missing food or overlap with face");
+                    continue;
+                }
                 if (!expected) assert(pixels[4 * (size * size * (name === "FridgeCatch" ? 0.85 : 0.5) + size / 2) + 3], `${label}: empty`);
                 for (let i = 0; i < size; i++) {
                     const top = 4 * i + 3, left = 4 * size * i + 3;

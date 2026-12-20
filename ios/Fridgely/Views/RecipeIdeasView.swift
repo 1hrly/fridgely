@@ -20,7 +20,7 @@ struct RecipeIdeasView: View {
 
     var body: some View {
         if options.isEmpty {
-            KitEmptyMessage(title: "No more matches", detail: "Try a different craving or add a few more groceries.", mascot: .fridgeDeck)
+            KitEmptyMessage(title: "No more matches", detail: "Try a different craving or add a few more groceries.", mascot: .fridgeRemix)
         }
         if recovery { Label("Protein picks first after today's workout", fridgeIcon: .kitSparkles) }
         if let weather {

@@ -153,11 +153,21 @@ const toque=rot("Toque",145,93,nod(-12,-8,41),
     p("M86 71C34 70 41 7 91 22C102 -7 152 -5 162 20C199 -2 228 48 189 67V101Q141 116 86 103Z","#96BEEF"),
     p("M85 60C42 56 48 11 92 22Q113 -8 139 10C163 34 193 14 193 42Q192 58 166 59V94H85Z","#D5EAFE"));
 const scarf=[p("M99 207Q157 222 269 207L270 226Q179 246 99 220Z",red),p("M258 211Q299 220 311 275Q261 270 258 211Z",scarlet),p("M258 215Q244 255 263 285Q295 248 258 215Z",red)];
-const pan=g("Flip berries",sway(73,295,3,-13,40),l("M130 270L47 306",ink,16),p("M106 252H281Q280 289 217 289H157Q122 290 106 252Z",ink),
-    g("Toss",{pos:k([[0,[0,0]],[26,[0,0]],[40,[-6,-4]],[61,[-3,-35]],[80,[0,0]],[168,[0,0]]])},
-    b(139,233,108,19,10,"#EE9141"),berry(228,223,-18,57)));
-character("Chef",step,{r:4,look:-2,up:5,dy:13,leaves:greenLeaf(210,86,10,98),head:toque,back:[hipR,l("M122 219Q35 218 68 297",ink,18)],
-    front:[g("Knotted",{pos:[0,-6]},scarf),g("Cook",{pos:[-5,2]},pan),fist(68,297,34)]});
+// Both hands, handles and skillet move together. Only the vegetables
+// leave the rim, returning to their starting positions before the next dip.
+const skillet=[
+    l("M100 272H290",ink,16),e(195,272,81,17,navy),
+    [red,leaf,sun,green,red].map((color,i)=>{
+        const x=137+i*29, t=32+i*3;
+        return g("Sauté",{pos:k([[0,[x,268]],[t,[x,268],[.32,.67,.67,1]],
+            [t+17,[x+6,221+i%2*15],[.33,0,.67,.33]],[t+34,[x,268]],[168,[x,268]]]),
+            r:nod(i*30,160,t+18)},b(-13,-9,26,18,8,color));
+    }),
+    p("M114 270Q195 288 276 270Q270 318 195 318Q120 318 114 270Z",ink),
+    l("M139 291Q153 302 184 303",edge,6)];
+character("Chef",wide,{look:1,up:7,dy:11,leaves:greenLeaf(210,86,10,98),head:toque,
+    ...carry(skillet,[99,272,25],[291,272,-25],
+        {pos:k([[0,[0,0]],[23,[0,6]],[37,[0,-9]],[68,[0,5]],[88,[0,0]],[168,[0,0]]])})});
 const cakes=[b(111,308,181,13,6,sky),b(126,281,152,28,14,"#DE742B"),b(135,261,148,27,13,sun),b(130,243,148,24,12,"#E68A39"),
     p("M131 255Q129 240 152 240H261Q279 240 278 254C277 273 254 251 252 265C252 298 229 293 229 266Q226 254 204 266C187 272 177 271 169 260Q141 272 131 255Z",cream),
     berry(174,227,-12,76),berry(226,231,24,84)];
@@ -527,3 +537,107 @@ const broccoli=at("Broccoli",191,262,16,100,
 character("BroccoliHug",still,{r:5,mood:"laugh",
     ...carry(broccoli,[146,287,30],[224,288,-26],sway(192,270,-4,11,30))},
     [rot("Love greens",62,137,nod(-9,12),heart(62,137,0,37))]);
+
+// A shared grip rig keeps the wrists attached to each custom prop.
+function present(name,feet,pose,prop,width=76,y=266,motion=sway(195,y,-3,7),extras=[]) {
+    character(name,feet,{up:5,...pose,...carry(prop,[195-width,y,24],[195+width,y,-24],motion)},extras);
+}
+const lift=(height,t=35)=>({pos:move(0,0,0,-height,t)});
+const plusSign=(x,y,color)=>[l(`M${x-17} ${y}h34`,color,10),l(`M${x} ${y-17}v34`,color,10)];
+const glints=[spark(340,116,87,29),spark(55,151,66,44,sky)];
+const spinach=(x,y,r,s)=>at("Spinach",x,y,r,s,
+    rot("Rustle",0,0,nod(0,9),p("M0 0C-83 -39 -29 -97 0 -91C34 -99 74 -40 0 0Z",green),
+        l("M0 8V-57",pine,7),l("M0 -27L-17 -44",pine,6)));
+
+// Tour and kitchen reactions
+present("Berries",skip,{mood:"grin",r:4},[
+    berry(146,245,-21,104),berry(199,246,8,92),berry(249,248,24,95),
+    b(113,257,164,57,15,sky),b(106,251,178,16,8,navy),
+    [144,169,194,219,244].map(x=>b(x,275,10,25,5,blue))],83,274,lift(12),glints);
+present("Goal",wide,{mood:"joy"},[dot(195,260,67,scarlet),dot(195,260,50,cream),dot(195,260,33,red),
+    dot(195,260,15,cream),g("Bullseye",{pos:move(0,0,22,-22)},l("M195 260L266 189",navy,9),
+    p("M241 215V190L268 165V189L291 190L267 214Z",sky))],62);
+present("Avoid",together,{r:-5,look:-5},[clipped,tomato,rot("Exclude",194,253,nod(-6,10),l("M154 286L233 220",plum,12))],67);
+const pot=[l("M102 260H288",ink,13),b(118,238,154,80,21,red),b(129,249,132,12,6,petal)];
+const lid=[b(178,204,34,23,10,ink),b(114,222,162,17,8,scarlet)];
+present("Equip",step,{mood:"wink"},[pot,g("Lid",lift(17),lid),badgeCheck(195,286,68,cream)],91,260);
+present("Stow",still,{look:-7},[rot("Spatula",162,275,nod(-18,12),b(155,219,14,80,7,ink),b(140,186,44,63,10,sun)),
+    rot("Spoon",227,276,nod(19,-14),b(221,210,12,80,6,scarlet),e(227,210,21,30,red)),
+    b(132,248,126,76,16,plum),b(125,242,140,20,9,lilac)],63,278,lift(6));
+present("Half",step,{r:3},[dot(195,260,65,navy),dot(195,260,53,cream),
+    rot("Half portion",195,260,nod(0,-18),p("M195 207A53 53 0 0 1 195 313Z",green))],62);
+present("One",skip,{mood:"wink"},[spinach(195,301,0,111),b(155,287,80,21,8,sun)],41,280,lift(8));
+present("Finished",wide,{mood:"laugh"},[e(195,263,89,60,sky),e(195,258,83,56,cream),
+    e(195,258,62,40,blue),badgeCheck(195,258,87,navy)],85,269,lift(10),glints);
+present("Keep",still,{r:-3},[b(117,221,156,99,20,blue),spinach(197,302,-29,83),spinach(193,302,27,85),
+    b(108,212,174,22,10,navy),heart(195,266,0,31)],76);
+present("Compost",together,{mood:"oops"},[g("Drop",lift(32),spinach(195,271,34,65)),
+    p("M122 244H268L254 321H136Z",pine),b(115,232,160,19,9,edge),
+    greenLeaf(195,304,0,49)],67,270);
+
+// Inventory, shopping and recipe discovery
+present("Repair",together,{mood:"oops"},[b(122,224,146,89,13,red),b(111,216,168,38,12,scarlet),
+    l("M162 216V200H228V216",ink,11),rot("Aid",195,263,nod(0,12),plusSign(195,263,cream))],73);
+present("Find",still,{look:8,mood:"oh"},[b(103,227,184,72,32,plum),b(114,237,162,52,24,cream),
+    g("Search", {pos:sweep(67)},dot(159,256,17,navy),dot(159,256,10,blue),l("M171 268L184 281",navy,9))],90);
+const crate=[b(105,230,180,86,13,"#CF6827"),[234,276].map(y=>b(101,y,188,31,7,sun))];
+present("FirstItem",step,{mood:"grin"},[crate,dot(195,270,34,pine),plusSign(195,270,cream)],88,268,lift(10));
+present("Seedling",together,{look:-6},[greenLeaf(194,259,0,86),p("M135 260H255L241 320H149Z",scarlet),
+    b(126,249,138,26,9,red)],61,273,lift(5));
+present("NoRush",still,{mood:"sleep"},[b(137,201,116,16,8,plum),b(137,305,116,16,8,plum),
+    p("M146 217H244Q244 248 201 261Q244 271 244 305H146Q146 271 189 261Q146 248 146 217Z",blue),
+    p("M161 305L195 276L229 305Z",sun),dot(195,262,5,sun)],48,240);
+present("AllClear",skip,{mood:"joy"},[rot("Seal",195,261,nod(-5,16),
+    Array.from({length:10},(_,i)=>rot("Petal",195,261,i*36,dot(195,210,19,edge)))),
+    dot(195,261,53,pine),badgeCheck(195,261,113,cream)],65,265,lift(10),glints);
+present("Market",wide,{mood:"grin"},[l("M164 238V221C164 184 226 184 226 221V238",ink,9),
+    b(121,224,148,99,9,sun),b(133,224,13,99,5,"#EE9141"),greenLeaf(198,302,0,70)],71);
+present("Hungry",together,{mood:"oh"},[e(195,278,96,37,navy),e(195,271,96,36,blue),e(195,269,71,25,cream),
+    g("Waiting",lift(14),[167,195,223].map(x=>dot(x,253,8,plum)))],89,275);
+present("Remix",step,{mood:"wink"},[b(112,213,166,104,26,plum),
+    [0,180].map(angle=>rot("Swap",195,265,angle,g("Slide",{pos:move(0,0,10,0)},
+        l("M148 246H230L215 231",cream,10),l("M230 246L215 261",cream,10))))],80);
+present("Simmer",still,{mood:"grin"},[pot,g("Rattle",sway(195,230,0,13),lid),
+    [158,195,232].map((x,i)=>g("Steam",lift(8,23+12*i),l(`M${x} 224q-10 -10 0 -24`,cream,7)))],90,262,lift(5));
+
+// Photo selection, analysis and review
+const snapshot=[b(122,197,146,125,9,navy),b(129,204,132,110,5,cream),b(138,213,114,79,4,blue)];
+present("Gallery",skip,{r:4},[rot("Photo stack",195,269,nod(-15,-10),b(119,209,141,107,7,red)),
+    snapshot,dot(219,235,13,sun),p("M138 292V274L170 240L206 276L230 255L252 277V292Z",pine)],72);
+present("Frame",wide,{look:0},[tomato,rot("Focus",195,265,nod(0,5),
+    [0,90,180,270].map(a=>rot("Corner",195,265,a,l("M132 250V202H171",plum,13))))],62,249,lift(2));
+present("Retry",together,{mood:"oops"},[shutter,dot(195,261,47,scarlet),
+    rot("Retry",195,261,nod(0,-60),l("M218 249A26 26 0 1 0 219 274",cream,9),l("M219 231V251H201",cream,9))],90);
+present("Uncertain",still,{mood:"oh",look:-6},[snapshot,l("M174 241C174 210 227 216 214 242Q195 252 195 261",plum,11),dot(195,279,6,plum)],72);
+present("Stocked",step,{mood:"grin"},[crate,berry(149,228,-12,75),spinach(230,256,25,76),
+    b(102,250,186,58,9,sun),dot(195,273,36,pine),badgeCheck(195,273,81,cream)],88,271,lift(6));
+present("EmptyScan",wide,{mood:"joy"},[b(104,207,182,109,11,pine),b(116,217,158,87,8,cream),
+    b(120,258,150,8,4,edge),spark(158,237,65,25),spark(222,283,72,49,sky)],88,262,lift(9),glints);
+present("Enlarge",step,{look:7},[snapshot,berry(195,255,0,94),g("Zoom",{pos:sweep(28)},
+    dot(219,271,33,plum),plusSign(219,271,cream))],72);
+present("Gather",skip,{mood:"laugh"},[g("Collect",lift(23),berry(152,247,-17,82),dot(221,243,26,sun)),
+    p("M97 250H293L269 320H121Z",plum),b(94,243,202,18,8,lilac),
+    [142,168,194,220,246].map(x=>b(x,269,10,35,5,lilac))],90,262);
+present("ReadPhoto",still,{gaze:sweep(9),look:-5},[phone,viewfinder,berry(166,254,0,76),dot(226,256,21,sun)],89);
+
+// Chat, guide and assistant access
+character("Hello",skip,{r:4,mood:"grin",back:[wave,hip],head:headphones},glints);
+present("Example",step,{mood:"wink"},[b(110,210,170,95,34,plum),p("M147 291L138 329L191 302Z",plum),
+    [163,195,227].map((x,i)=>g("Egg",lift(8,25+i*12),e(x,259,14,20,cream)))],82);
+present("Send",still,{look:6},[rot("Plane",195,261,nod(-4,9),
+    p("M100 249L291 201L239 318L181 281L161 314L151 269Z",sky),
+    p("M151 269L291 201L181 281L161 314Z",blue))],74,252);
+present("Connect",together,{r:-4},[b(119,214,152,94,21,navy),
+    [0,180].map(a=>rot("Link",195,261,a,g("Join",{pos:move(0,0,-14,0)},
+        l("M182 237H160A24 24 0 0 0 160 285H182",cream,11)))),
+    l("M165 261H225",sun,11)],74);
+present("OpenShelf",wide,{look:6},[b(130,199,130,127,13,sky),b(141,210,108,103,7,cream),
+    tomato,b(144,288,100,6,3,blue),g("Door",{a:[133,257],scale:k([[0,[100,100]],[44,[32,100]],[99,[100,100]],[168,[100,100]]])},
+        b(105,199,40,127,9,navy),b(112,230,9,43,4,blue))],68);
+present("Menu",step,{mood:"grin"},[b(122,204,146,117,10,plum),b(132,213,126,99,6,cream),
+    berry(163,257,8,74),[233,253,273].map((y,i)=>g("Course",{pos:move(0,0,8,0,20+i*15)},b(196,y,39,8,4,plum)))],70);
+present("Cutlery",still,{mood:"joy"},[rot("Fork",156,268,nod(-9,15),b(149,229,14,84,7,plum),
+    b(132,225,48,21,9,plum),[132,151,170].map(x=>b(x,192,10,40,5,plum))),
+    rot("Spoon",234,268,nod(9,-15),b(227,230,14,83,7,sky),e(234,219,25,32,sky))],39,269,lift(4));
+present("Reviewed",skip,{mood:"joy"},[b(115,208,160,107,16,plum),b(129,219,132,85,8,cream),
+    heart(165,262,-12,34),badgeCheck(226,262,78,pine)],78,264,lift(10),glints);

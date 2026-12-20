@@ -127,7 +127,7 @@ struct GroceryListView: View {
                                        rates: KitchenStore.shared.snapshot.rates)
         List {
             if groceries.isEmpty {
-                DashboardIntro(mascot: .fridgeList, title: "Your list is empty",
+                DashboardIntro(mascot: .fridgeMarket, title: "Your list is empty",
                                detail: "Type a grocery and tap Add, or choose a suggestion.")
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)

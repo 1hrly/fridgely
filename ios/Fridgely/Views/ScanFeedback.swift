@@ -17,8 +17,11 @@ struct ScanFeedback: View {
         var mascot: ImageResource {
             switch self {
             case .scanning: .fridgeShelfScan
-            case .missed, .unconfirmed: .fridgeScanMiss
-            case .matched, .stocked: .fridgeScanMatch
+            case .missed: .fridgeScanMiss
+            case .unconfirmed: .fridgeUncertain
+            case .matched(0): .fridgeEmptyScan
+            case .matched: .fridgeScanMatch
+            case .stocked: .fridgeStocked
             }
         }
 

@@ -32,7 +32,6 @@ struct ChatTranscript: View {
     private func reply(_ turn: ChatTurn, at index: Int) -> some View {
         VStack(alignment: .leading, spacing: DS.small) {
             HStack(spacing: DS.small) {
-                FridgeMark(image: .fridgeAssistant).frame(width: 32, height: 32)
                 Text("Wherearound AI").font(FridgeType.label)
                 KitCopyButton(text: turn.answer)
                 ReportMenu(kind: "answer", content: index == history.indices.last ? latestResult ?? turn.answer : turn.answer)
@@ -71,7 +70,7 @@ struct ChatTranscript: View {
         let name = profile.name.split(whereSeparator: \.isWhitespace).first
         let kitchen = profile.kitchen
         return VStack(spacing: DS.itemSpacing) {
-            DashboardIntro(mascot: .fridgeAssistant, title: name.map { "Hi, \($0)!" } ?? "Hi there!",
+            DashboardIntro(mascot: .fridgeHello, title: name.map { "Hi, \($0)!" } ?? "Hi there!",
                            detail: "Ask about dinner, log forgotten groceries or update your kitchen settings.")
             FittingRow(spacing: 8) {
                 Text("Cooking for \(kitchen.people)").kitBadge(.discovery)
