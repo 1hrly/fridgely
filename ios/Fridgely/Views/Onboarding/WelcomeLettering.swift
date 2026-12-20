@@ -6,7 +6,7 @@ import SwiftUI
 struct WelcomeLettering: View {
     let visible: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 48
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 46
 
     var body: some View {
         // Shrink text and chips together on narrow phones and large text sizes.
@@ -23,10 +23,10 @@ struct WelcomeLettering: View {
     }
 
     private func headline(_ size: CGFloat) -> some View {
-        let chip = size * 1.15
+        let chip = size * 1.08
         let gap = size * 0.2
         let running = visible && !reduceMotion
-        return VStack(spacing: size * 0.08) {
+        return VStack(spacing: size * 0.04) {
             HStack(spacing: gap) {
                 Text("Use every")
                 CyclingGrocery(foods: CyclingGrocery.produce, side: chip, delay: 0, running: running)
@@ -37,15 +37,13 @@ struct WelcomeLettering: View {
             }
             HStack(spacing: gap) {
                 Text("goes bad.")
-                    .foregroundStyle(LinearGradient(colors: [Palette.watermelon, Color(hex: 0xF58A1F)],
-                                                    startPoint: .leading, endPoint: .trailing))
                 CyclingGrocery(foods: CyclingGrocery.fruit, side: chip, delay: 1.6, running: running)
             }
         }
-        .font(.system(size: size, weight: .heavy, design: .rounded))
-        .tracking(-size * 0.01)
-        .foregroundStyle(LinearGradient(colors: [Color(hex: 0x3A1D5C), Color(hex: 0x6B2E86)],
-                                        startPoint: .leading, endPoint: .trailing))
+        // The scaled metric above already accounts for Dynamic Type.
+        .font(.custom("PlusJakartaSans-Medium", fixedSize: size))
+        .tracking(-size * 0.04)
+        .foregroundStyle(Color(hex: 0x053D38)) // Sprig’s outline
         .lineLimit(1)
         .fixedSize()
     }
