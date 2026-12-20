@@ -172,3 +172,21 @@ export function jobEstimates(runs: Run[]) {
   }
   return new Map([...durations].map(([key, list]) => [key, median(list)!]));
 }
+
+export type StepPlan = { name: string; seconds: number };
+/** Usual steps of each job in order, with each step's median time over the last 10 successful runs of that job. */
+export function stepEstimates(runs: Run[]) {
+  const recent = new Map<string, Job[]>();
+  for (const run of runs) for (const job of run.jobs) {
+    if (job.conclusion !== "success" || job.steps.length < 2) continue;
+    const key = `${run.workflow}/${job.name}`;
+    const list = recent.get(key) ?? [];
+    if (list.length < 10) list.push(job);
+    recent.set(key, list);
+  }
+  const took = (step?: Step) => (step?.started_at != null && step.completed_at != null ? Math.max(0, step.completed_at - step.started_at) : undefined);
+  return new Map([...recent].map(([key, jobs]): [string, StepPlan[]] => [key, jobs[0].steps.map((step) => ({
+    name: step.name,
+    seconds: median(jobs.map((job) => took(job.steps.find((s) => s.name === step.name))).filter((v): v is number => v !== undefined)) ?? 0,
+  }))]));
+}

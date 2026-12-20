@@ -1,6 +1,6 @@
 import type { AppEnv } from "../types";
 import { type Cloudflare, loadCloudflare } from "./cloudflare";
-import { type Run, type WorkflowStats, jobEstimates, loadGithub, runDuration, workflowStats } from "./github";
+import { type Run, type WorkflowStats, jobEstimates, loadGithub, runDuration, stepEstimates, workflowStats } from "./github";
 
 export type Env = AppEnv["Bindings"] & { STATS_PASSWORD?: string; CF_STATS_TOKEN?: string; GITHUB_WEBHOOK_SECRET?: string };
 
@@ -89,6 +89,7 @@ async function gather(env: Env) {
     commits: github.commits,
     workflows,
     jobEstimates: jobEstimates(github.runs),
+    stepPlans: stepEstimates(github.runs),
     githubConnected: Boolean(env.GITHUB_WEBHOOK_SECRET) || github.runs.length > 0,
     cloudflare,
   };

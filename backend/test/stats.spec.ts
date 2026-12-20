@@ -198,13 +198,16 @@ describe("control panel: GitHub builds", () => {
     const page = await (await statsApp.request("https://stats.1hrl.com/", { headers: { Cookie: cookie } }, panelEnv)).text();
     expect(page).toContain("Live builds");
     expect(page).toContain("Build 20");
-    expect(page).toMatch(/~\dm \d\ds left/);
+    expect(page).toMatch(/Time left<\/span><span class="v" data-left>~\dm \d\ds</);
+    expect(page).toMatch(/<time datetime="[\d-]+T[\d:.]+Z" data-t="\d+" data-f="t">\d\d:\d\d UTC<\/time>/);
+    expect(page).not.toContain("of recorded days healthy");
     expect(page).toContain("Connect Cloudflare");
     expect(page).toContain("No update");
     const live = await statsApp.request("https://stats.1hrl.com/live", { headers: { Cookie: cookie } }, panelEnv);
     const body = await live.json<{ running: string; html: string }>();
     expect(body.running).toBe("20");
-    expect(body.html).toMatch(/Usual 4m \d\ds/);
+    expect(body.html).toMatch(/Usually takes 4m \d\ds/);
+    expect(body.html).toContain("Waiting for job details from GitHub.");
     expect((await statsApp.request("https://stats.1hrl.com/live", {}, panelEnv)).status).toBe(401);
   });
 });
@@ -216,5 +219,16 @@ describe("control panel: statistics", () => {
     expect(median([100, 200])).toBe(150);
     expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(9);
     expect(median([])).toBeUndefined();
+  });
+
+  it("estimates each step from recent successful jobs, in the order of the latest one", async () => {
+    const { stepEstimates } = await import("../src/stats/github");
+    const step = (name: string, start: number, seconds: number) => ({ name, status: "completed", conclusion: "success", started_at: start, completed_at: start + seconds });
+    const job = (id: number, compile: number, conclusion = "success") => ({ id, run_id: id, name: "build", status: "completed", conclusion, created_at: 0,
+      started_at: 0, completed_at: 10 + compile, runner: "", steps: [step("Set up job", 0, 2), step("Compile", 2, compile), step("Complete job", 2 + compile, 0)] });
+    const runOf = (id: number, compile: number, conclusion?: string) => ({ id, workflow: "iOS", title: "", branch: "main", sha: "", event: "push", actor: "",
+      status: "completed", conclusion: "success", attempt: 1, created_at: 0, started_at: 0, updated_at: 0, url: "", jobs: [job(id, compile, conclusion)] });
+    const plans = stepEstimates([runOf(1, 100), runOf(2, 200), runOf(3, 900, "failure"), runOf(4, 120)]);
+    expect(plans.get("iOS/build")).toEqual([{ name: "Set up job", seconds: 2 }, { name: "Compile", seconds: 120 }, { name: "Complete job", seconds: 0 }]);
   });
 });
