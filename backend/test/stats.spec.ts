@@ -67,6 +67,18 @@ describe("stats.1hrl.com", () => {
     expect(body).toContain("EXC_BREAKPOINT");
   });
 
+  it("accepts sign-in from its own page and rejects other sites", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const login = (headers: Record<string, string>) => statsApp.request("https://stats.1hrl.com/login", {
+      method: "POST", body: new URLSearchParams({ password: "correct horse" }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
+    }, { ...env, STATS_PASSWORD: "correct horse" });
+    // Chrome sends "Origin: null" for a form on a page that limits referrers.
+    expect((await login({ Origin: "null", "Sec-Fetch-Site": "same-origin" })).status).toBe(303);
+    expect((await login({ Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await login({ Origin: "https://evil.example" })).status).toBe(403);
+  });
+
   it("does not accept a stats cookie as an API token", async () => {
     const { sign } = await import("hono/jwt");
     const token = await sign({ sub: "u1", scope: "stats" }, env.JWT_SECRET + ":stats", "HS256");

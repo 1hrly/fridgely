@@ -6,6 +6,7 @@ import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
 import { jobEstimates, loadGithub, recordEvent, verifySignature, workflowStats } from "../stats/github";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
+import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
 
 // stats.1hrl.com: private control panel. Password is the STATS_PASSWORD Worker secret.
@@ -20,7 +21,7 @@ stats.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("X-Frame-Options", "DENY");
   c.header("X-Robots-Tag", "noindex, nofollow");
-  c.header("Referrer-Policy", "no-referrer");
+  c.header("Referrer-Policy", "same-origin");
 });
 
 // GitHub repository webhook: workflow_run, workflow_job and push events. Signed with GITHUB_WEBHOOK_SECRET.
@@ -59,8 +60,7 @@ stats.get("/login", (c) => {
 stats.post("/login", bodyLimit({ maxSize: 4096 }), async (c) => {
   const env = envOf(c);
   if (!env.STATS_PASSWORD) return c.html(setupPage(), 503);
-  const origin = c.req.header("Origin");
-  if (origin && origin !== new URL(c.req.url).origin) return c.text("Invalid origin", 403);
+  if (!fromThisSite(c)) return c.text("Invalid origin", 403);
   const ip = c.req.header("CF-Connecting-IP") ?? "local";
   if (!(await env.INBOX_LIMIT.limit({ key: `stats-login:${ip}` })).success) return c.text("Too many attempts. Wait a minute.", 429);
   const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));

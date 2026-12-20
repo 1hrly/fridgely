@@ -24,6 +24,16 @@ describe("review and privacy", () => {
       .toEqual({ content: "A private question" });
   });
 
+  it("accepts the support form from its own page and rejects other sites", async () => {
+    const post = (headers: Record<string, string>) => exports.default.fetch("https://api/support", {
+      method: "POST", body: new URLSearchParams({ email: "test@example.org", message: "Delete my data" }), headers,
+    });
+    // Chrome sends "Origin: null" for a form on a page that limits referrers.
+    expect((await post({ Origin: "null", "Sec-Fetch-Site": "same-origin" })).status).toBe(201);
+    expect((await post({ Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await post({ Origin: "https://evil.example" })).status).toBe(403);
+  });
+
   it("blocks unsafe or unmoderated results before caching or returning them", async () => {
     const token = await issueSession(env, "moderated", "assistant");
     const request = () => call(token, "assistant", "POST", { today: "2026-12-19", inventory: [], message: "Check stock" });

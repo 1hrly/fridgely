@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { html } from "hono/html";
 import { z } from "zod";
+import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
 
 export const reports = new Hono<AppEnv>();
@@ -25,7 +26,7 @@ reports.post("/", bodyLimit({ maxSize: 64_000, onError: (c) => c.json({ error: "
 
 const page = (title: string, body: ReturnType<typeof html>) => html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${title} | Fridgely</title>
+<meta name="referrer" content="same-origin"><title>${title} | Fridgely</title>
 <style>
 body{margin:0;color:#241f39;background:linear-gradient(#d8eaff,#fffcf7 26rem) no-repeat;
 font:1.05rem/1.6 "Avenir Next","Trebuchet MS",sans-serif}
@@ -94,8 +95,7 @@ information.get("/support", (c) => c.html(page("Contact Support", html`
   </form>`)));
 
 information.post("/support", bodyLimit({ maxSize: 28000 }), async (c) => {
-  const origin = c.req.header("Origin");
-  if (origin && origin !== new URL(c.req.url).origin) return c.text("Invalid origin", 403);
+  if (!fromThisSite(c)) return c.text("Invalid origin", 403);
   const limited = await c.env.INBOX_LIMIT.limit({ key: `support:${c.req.header("CF-Connecting-IP") ?? "local"}` });
   if (!limited.success) return c.text("Too many requests. Please try again in a minute.", 429);
   const input = z.strictObject({ email: z.email().max(254), message: z.string().trim().min(1).max(2000) })
