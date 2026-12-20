@@ -3,8 +3,10 @@ name: iOS
 on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
+  # macOS minutes bill at 10x. main is not built on push: the same code was
+  # already compiled on iphone-preview. Run this workflow by hand for main.
   push:
-    branches: [main, iphone-preview]
+    branches: [iphone-preview]
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
@@ -15,6 +17,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}-${{ inputs.testflight || false }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 defaults:
   run:

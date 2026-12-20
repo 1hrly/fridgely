@@ -38,10 +38,10 @@ struct ScanView: View {
                         if allowed && available { camera = true }
                     }
                 } label: {
-                    Label("Take a photo", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
+                    Label(plate ? "Take a photo" : "Start scanning", fridgeIcon: .kitCamera).frame(maxWidth: .infinity)
                 }.buttonStyle(KitButtonStyle())
             }
-            Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Wherearound AI will identify groceries and read visible dates. Check results before adding.")
+            Text(plate ? "Wherearound AI will match groceries and portions. Review before logging." : "Point at a shelf and hold still. The camera scans by itself, then Wherearound AI identifies groceries and reads visible dates. Check results before adding.")
                 .font(FridgeType.detail).foregroundStyle(Palette.muted)
             Button { picking = true } label: {
                 Label("Choose a photo", fridgeIcon: .kitImageSquarePictureLibrary).frame(maxWidth: .infinity)
@@ -60,7 +60,11 @@ struct ScanView: View {
         .onChange(of: phase) { if phase == .active { authorization = AVCaptureDevice.authorizationStatus(for: .video) } }
         .fullScreenCover(isPresented: $camera) {
             if available, authorization == .authorized {
-                CameraCapture(onCapture: onCapture).ignoresSafeArea()
+                if plate {
+                    CameraCapture(onCapture: onCapture).ignoresSafeArea()
+                } else {
+                    AutoCaptureCamera(onCapture: onCapture)
+                }
             } else {
                 Button("Camera unavailable. Go back") { camera = false }.buttonStyle(KitButtonStyle(variant: .ghost))
             }
