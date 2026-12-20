@@ -83,9 +83,28 @@ nonisolated struct ShelfLifeIndex: Sendable {
         self.keywords = keywords
     }
 
+    /// Regional and British names for foods FoodKeeper lists under US names. Each target was checked
+    /// against FoodKeeper v128. Only the same food: never a substitute with a different keeping time.
+    static let aliases: [String: String] = [
+        "coriander": "cilantro", "coriander leaves": "cilantro", "dhania": "cilantro",
+        "capsicum": "peppers", "shimla mirch": "peppers",
+        "curd": "yogurt", "dahi": "yogurt",
+        "brinjal": "eggplant", "aubergine": "eggplant", "baingan": "eggplant",
+        "ladyfinger": "okra", "lady finger": "okra", "ladies finger": "okra", "bhindi": "okra",
+        "courgette": "zucchini", "rocket": "arugula", "beetroot": "beets",
+        "prawn": "shrimp", "prawns": "shrimp", "palak": "spinach", "aloo": "potatoes",
+        "gobi": "cauliflower", "phool gobi": "cauliflower", "mooli": "radishes", "gajar": "carrots",
+        "kheera": "cucumbers", "mutton": "lamb", "scallion": "spring onions", "scallions": "spring onions",
+    ]
+
     func food(named name: String) -> ShelfLifeTable.Food? {
-        let full = Self.normalized(name)
+        var full = Self.normalized(name)
         guard !full.isEmpty else { return nil }
+        if let alias = Self.aliases[full] {
+            full = alias
+        } else if let last = full.split(separator: " ").last, let alias = Self.aliases[String(last)] {
+            full = String(full.dropLast(last.count)) + alias
+        }
         let query = full.split(separator: " ").map(String.init)
         let wantsProcessed = !Self.processedWords.isDisjoint(with: query)
         func score(_ entry: Entry, byName: Bool) -> Int {
@@ -136,11 +155,13 @@ nonisolated final class ShelfLifeStore: Sendable {
         var table: ShelfLifeTable?
         var etag: String?
         var checked: Date?
+        var index: ShelfLifeIndex?
     }
     private let state = Mutex(State())
     private let file = URL.applicationSupportDirectory.appending(path: "ShelfLife.json")
 
     var table: ShelfLifeTable? { state.withLock { $0.table } }
+    func food(named name: String) -> ShelfLifeTable.Food? { state.withLock { $0.index }?.food(named: name) }
 
     /// Loads the cached copy and installs it for the calculation engine.
     func load() {
@@ -169,7 +190,48 @@ nonisolated final class ShelfLifeStore: Sendable {
 
     private func install(_ table: ShelfLifeTable, etag: String?) {
         let index = ShelfLifeIndex(table)
-        state.withLock { $0.table = table; if let etag { $0.etag = etag } }
+        state.withLock { $0.table = table; $0.index = index; if let etag { $0.etag = etag } }
         StorageTimes.install { name, zone, opened in index.food(named: name)?.hours(in: zone, opened: opened) }
+    }
+}
+
+/// Plain-language storage times for one grocery: room temperature, fridge, opened and freezer.
+/// Whole fruit uses the hand-checked `FruitStorage` text; everything else uses FoodKeeper.
+nonisolated enum StorageGuide {
+    struct Guide: Sendable {
+        let text: String
+        let source: String
+    }
+
+    static func guide(for name: String) -> Guide? {
+        if let fruit = FruitStorage.match(name) {
+            // A processed or ambiguous fruit name gets no guide rather than a loose match.
+            return fruit.whole ? Guide(text: fruit.guidance, source: "USDA FoodKeeper v128, whole fruit") : nil
+        }
+        guard let food = ShelfLifeStore.shared.food(named: name) else { return nil }
+        let rows: [(String, ShelfLifeTable.Range?)] = [
+            ("Room temperature", food.pantry), ("Room temperature, opened", food.pantryOpened),
+            ("Fridge at 4 °C", food.fridge), ("Fridge, opened", food.fridgeOpened),
+            ("Freezer at -18 °C", food.freezer),
+        ]
+        let lines = rows.compactMap { place, range in range.map { "\(place) · \(duration($0))" } }
+        guard !lines.isEmpty else { return nil }
+        let text = ([lines.joined(separator: "\n")] + [food.tips].compactMap { $0 }).joined(separator: "\n")
+        let row = [food.name, food.subtitle].compactMap { $0 }.joined(separator: ", ")
+        return Guide(text: text, source: "USDA FoodKeeper · \(row)")
+    }
+
+    /// "3–5 days", "2 weeks", "8–12 months": the unit follows the longer end.
+    static func duration(_ range: ShelfLifeTable.Range) -> String {
+        let (size, unit): (Double, String) = switch range.max {
+        case ..<24: (1, "hour")
+        case ..<(14 * 24): (24, "day")
+        case ..<(60 * 24): (168, "week")
+        case ..<(730 * 24): (730.5, "month")
+        default: (8766, "year")
+        }
+        let low = max(1, Int((range.min / size).rounded())), high = max(low, Int((range.max / size).rounded()))
+        let count = low == high ? "\(low)" : "\(low)–\(high)"
+        return "\(count) \(unit)\(high == 1 ? "" : "s")"
     }
 }

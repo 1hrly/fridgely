@@ -101,6 +101,21 @@ struct ItemEditorView: View {
                     FreshnessNotice()
                 }
                 .listRowBackground(Palette.surface.opacity(0.86))
+                if let guide = StorageGuide.guide(for: trimmedName) {
+                    Section("How long it keeps") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(guide.text)
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(guide.source)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("storageGuide")
+                    }
+                    .listRowBackground(Palette.surface.opacity(0.86))
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: category) { Haptics.tick() }
