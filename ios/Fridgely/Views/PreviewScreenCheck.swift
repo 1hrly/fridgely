@@ -126,7 +126,7 @@ struct PreviewScreenCheck: View {
     // Sample full 2.8 second loops, including swaps in the same mounted picker.
     private func captureMotion(in folder: URL) async throws {
         let clock = ContinuousClock()
-        for name in ["welcome", "age", "track", "gender", "done", "Motion"] {
+        for name in ["welcome", "age", "track", "gender", "portions", "food", "cooking", "done", "Motion"] {
             current = name
             try await Task.sleep(for: .milliseconds(450))
             guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

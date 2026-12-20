@@ -302,13 +302,13 @@ struct OnboardingView: View {
         case .portions:
             KitchenQuestion(title: "Who are you cooking for?",
                             message: "Dinner Deck uses your usual number of servings and meal goal.",
-                            mascot: .fridgePancakes) {
+                            mascot: .fridgeServings) {
                 KitchenPortions(kitchen: $kitchen)
             }
         case .food:
             KitchenQuestion(title: "Any food preferences?",
                             message: "Choose a diet and tell us which ingredients to leave out of meal ideas.",
-                            mascot: .fridgePencil) {
+                            mascot: .fridgeCarrotHug) {
                 KitRadioGroup(title: "Diet", selection: $kitchen.diet,
                               options: Diet.allCases.map { ($0.rawValue, $0) })
                 FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
@@ -319,12 +319,12 @@ struct OnboardingView: View {
         case .cooking:
             KitchenQuestion(title: "How do you cook?",
                             message: "We'll match recipes to your experience and the tools you have.",
-                            mascot: .fridgeChef) {
+                            mascot: .fridgeWhisk) {
                 KitchenSkill(kitchen: $kitchen)
-                Divider()
                 Text("Appliances").font(FridgeType.label)
-                KitchenAppliances(kitchen: $kitchen)
-                    .frame(minHeight: DS.rowHeight)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: DS.cardPadding)], spacing: 0) {
+                    KitchenAppliances(kitchen: $kitchen)
+                }
             }
         case .checkin:
             CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time", isOnboarding: true) { EmptyView() }

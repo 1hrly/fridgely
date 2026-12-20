@@ -10,7 +10,7 @@ struct KitchenQuestion<Controls: View>: View {
         OnboardingPage(title: title, message: message, artHeight: 126) {
             GroceryArt(mascot: mascot)
         } accessory: {
-            VStack(alignment: .leading, spacing: DS.itemSpacing) {
+            VStack(alignment: .leading, spacing: 6) {
                 controls
             }
             .font(FridgeType.body)
@@ -18,5 +18,6 @@ struct KitchenQuestion<Controls: View>: View {
             .padding(DS.cardPadding)
             .softSurface()
         }
+        .clipped()
     }
 }
