@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct OnboardingCompletionView: View {
+    @EnvironmentObject private var intro: TourIntro
+    @State private var editing = false
     let name: String
     let age: Int
     let gender: Gender
@@ -46,7 +48,7 @@ struct OnboardingCompletionView: View {
                     .font(FridgeType.detail)
                     .foregroundStyle(TourType.ink)
                 Divider()
-                DisclosureGroup {
+                DisclosureGroup(isExpanded: $editing) {
                     VStack(alignment: .leading, spacing: DS.itemSpacing) {
                         KitchenPreferences(kitchen: $kitchen)
                         Text("Appliances").font(FridgeType.label)
@@ -62,6 +64,7 @@ struct OnboardingCompletionView: View {
                         .frame(minHeight: 44)
                 }
                 .tint(Palette.violetFill)
+                .onChange(of: editing) { intro.respond(editing ? "review" : "close", in: .routine) }
             }
             .padding(DS.cardPadding)
             .foregroundStyle(TourType.ink)

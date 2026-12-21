@@ -4,6 +4,7 @@ struct CheckinTimePicker<Settings: View>: View {
     @Binding var checkinHour: Int
     var title: LocalizedStringKey = "Daily check-in"
     var isOnboarding = false
+    var onReselect: ((Int) -> Void)? = nil
     @ViewBuilder let settings: () -> Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -86,6 +87,7 @@ struct CheckinTimePicker<Settings: View>: View {
         let selected = checkinHour == hour
         return Button {
             Haptics.tap()
+            if selected { onReselect?(hour) }
             withAnimation(reduceMotion ? nil : .snappy) { checkinHour = hour }
         } label: {
             Text(label).kitSegment(selected: selected)

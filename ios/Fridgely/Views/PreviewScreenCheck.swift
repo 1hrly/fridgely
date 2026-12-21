@@ -362,9 +362,9 @@ struct PreviewScreenCheck: View {
                 }
                 let delays: [Int]
                 if narration && name != "welcome" {
-                    delays = [360, 420, 1320] // thought, bend, settled chat bubble
+                    delays = [360, 420, 1320] // thought, bend, settled reader
                 } else if reactions {
-                    delays = [600, 650, 650, 650, 650, 1700]
+                    delays = [ProcessInfo.processInfo.arguments.contains("-liveTourReplies") ? 9500 : 600, 650, 650, 650, 650, 3300]
                 } else if scanMotion && name == "Scanning" {
                     delays = [400, 650, 650, 650]
                 } else if welcomeOnly {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Colors for the soft 3D chat bubbles on the welcome screen and the tour.
+/// Colors for the soft 3D chat bubbles on the welcome screen.
 struct BubbleTone {
     let top: Color   // lit upper face
     let face: Color  // lower face
@@ -12,8 +12,6 @@ struct BubbleTone {
     static let cherry = BubbleTone(top: Color(hex: 0xFFFAFA), face: Color(hex: 0xFFE8EA), side: Color(hex: 0xF3C3C9), ink: Color(hex: 0xC4545F))
     static let blue = BubbleTone(top: Color(hex: 0xF9FCFF), face: Color(hex: 0xE6F1FF), side: Color(hex: 0xBCD4F3), ink: Color(hex: 0x4F7EBB))
     static let white = BubbleTone(top: .white, face: Color(hex: 0xFDFBF7), side: Color(hex: 0xEDE3D3), ink: Color(hex: 0x5E7A75))
-    // Sprig's instructions on tour pages need full-strength text to stay readable.
-    static let note = BubbleTone(top: .white, face: Color(hex: 0xFDFBF7), side: Color(hex: 0xEDE3D3), ink: TourType.ink)
 }
 
 /// A chat bubble with thickness, a lit face and a glossy highlight. Depth

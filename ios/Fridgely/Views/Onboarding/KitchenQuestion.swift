@@ -30,16 +30,6 @@ struct KitchenQuestion<Controls: View>: View {
     }
 }
 
-// Reuse the prompt bubble for replies. Narrow screens and large reader
-// poses don't leave enough space for text beside the character.
-struct KitchenReply: PreferenceKey {
-    static var defaultValue: String? { nil }
-
-    static func reduce(value: inout String?, nextValue: () -> String?) {
-        value = nextValue() ?? value
-    }
-}
-
 struct KitchenArt: View {
     enum Scene { case portions, food, cooking, done }
 
@@ -51,7 +41,6 @@ struct KitchenArt: View {
     private struct Reaction: Identifiable {
         let id = UUID()
         let pose: ImageResource
-        let line: String
     }
 
     private func pose(for scene: Scene) -> ImageResource {
@@ -80,21 +69,20 @@ struct KitchenArt: View {
             } animation: { raised in
                 raised ? .easeOut(duration: 0.13) : .spring(duration: 0.3)
             }
-            .preference(key: KitchenReply.self, value: reaction?.line)
             .onChange(of: kitchen) { previous, current in
                 if previous.people != current.people {
-                    respond(pose(for: .portions), "Table for \(current.people)!")
+                    respond(pose(for: .portions))
                 } else if previous.goal != current.goal {
-                    respond(.fridgeGoal, current.goal.rawValue)
+                    respond(.fridgeGoal)
                 } else if previous.diet != current.diet {
-                    respond(pose(for: .food), current.diet == .any ? "Open menu!" : current.diet.rawValue)
+                    respond(pose(for: .food))
                 } else if previous.avoid.count != current.avoid.count {
-                    respond(.fridgeAvoid, current.avoid.isEmpty ? "List clear!" : "\(current.avoid.count) to avoid")
+                    respond(.fridgeAvoid)
                 } else if previous.confident != current.confident {
-                    respond(pose(for: .cooking), current.confident ? "Yes, chef!" : "Step by step!")
+                    respond(pose(for: .cooking))
                 } else if let tool = current.equipment.symmetricDifference(previous.equipment).first {
                     let added = current.equipment.contains(tool)
-                    respond(added ? .fridgeEquip : .fridgeStow, added ? "\(tool.rawValue)!" : "No \(tool.rawValue.lowercased())")
+                    respond(added ? .fridgeEquip : .fridgeStow)
                 }
             }
             .task(id: reaction?.id) {
@@ -104,7 +92,7 @@ struct KitchenArt: View {
             }
     }
 
-    private func respond(_ pose: ImageResource, _ line: String) {
-        reaction = Reaction(pose: scene == .done ? .fridgeReviewed : pose, line: line)
+    private func respond(_ pose: ImageResource) {
+        reaction = Reaction(pose: scene == .done ? .fridgeReviewed : pose)
     }
 }

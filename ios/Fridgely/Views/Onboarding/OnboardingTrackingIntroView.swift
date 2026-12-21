@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingTrackingIntroView: View {
+    @EnvironmentObject private var intro: TourIntro
     @State private var used = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,6 +40,7 @@ struct OnboardingTrackingIntroView: View {
             .padding(DS.cardPadding)
             .softSurface()
         }
+        .onChange(of: used) { intro.respond(used ? "used" : "undo", in: .profile) }
     }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The page title, the short instruction Sprig gives in its chat bubble and
+/// The page title, the instruction beneath it and
 /// the reading pose it introduces the page with. The line is shown as text
 /// only: Sprig never reads it aloud.
 struct TourPrompt {

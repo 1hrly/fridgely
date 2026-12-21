@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingNotificationsView: View {
+    @EnvironmentObject private var intro: TourIntro
     let checkinHour: Int
     let replay: Bool
 
@@ -48,6 +49,7 @@ struct OnboardingNotificationsView: View {
             .padding(DS.screenPadding)
             .softSurface()
         }
+        .onChange(of: reply) { intro.respond(reply?.rawValue ?? "reset", in: .routine) }
         #if IPHONE_PREVIEW
         .onReceive(NotificationCenter.default.publisher(for: InteractionCheck.press)) { note in
             guard ProcessInfo.processInfo.arguments.contains("-reactionCheck"),

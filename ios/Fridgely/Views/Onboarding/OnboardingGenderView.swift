@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingGenderView: View {
+    @EnvironmentObject private var intro: TourIntro
     @Binding var gender: Gender?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -12,6 +13,7 @@ struct OnboardingGenderView: View {
                 ForEach(Gender.allCases) { option in
                     let selected = gender == option
                     Button {
+                        intro.respond(option.rawValue, in: .profile)
                         withAnimation(reduceMotion ? nil : .snappy) { gender = option }
                     } label: {
                         HStack {

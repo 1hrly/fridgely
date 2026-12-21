@@ -28,9 +28,13 @@ struct KitchenPortions: View {
 
 struct KitchenSkill: View {
     @Binding var kitchen: Kitchen
+    var onReselect: (() -> Void)? = nil
 
     var body: some View {
-        KitRadioGroup(title: "Skill", selection: $kitchen.confident,
+        KitRadioGroup(title: "Skill", selection: Binding(get: { kitchen.confident }, set: { value in
+            if kitchen.confident == value { onReselect?() }
+            kitchen.confident = value
+        }),
                       options: [("Beginner", false), ("Confident", true)])
     }
 }

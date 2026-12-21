@@ -236,3 +236,13 @@ nonisolated struct APIClient: Sendable {
         return try decoder.decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data)
     }
 }
+
+extension APIClient {
+    func tourReplies(_ group: TourGroup, consent: TourConsent) async throws -> [String: [String]] {
+        struct Request: Encodable { let group: String; let consent: Int }
+        struct Response: Decodable { let replies: [String: [String]] }
+        let body = try JSONEncoder().encode(Request(group: group.rawValue, consent: consent.version))
+        let result: Response = try await send("POST", "guest/tour", body: body, contentType: "application/json")
+        return result.replies
+    }
+}

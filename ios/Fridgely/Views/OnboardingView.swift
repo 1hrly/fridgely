@@ -40,6 +40,8 @@ struct OnboardingView: View {
     @State private var wantsReminders = false
     @State private var isRequesting = false
     @State private var showSaveError = false
+    @State private var askForReplies = false
+    @State private var decidedReplies = false
     @State private var movingBack = false
 
     private var onFinish: (() -> Void)?
@@ -109,11 +111,34 @@ struct OnboardingView: View {
         .environmentObject(sprigIntro)
         .foregroundStyle(TourType.ink)
         .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .tour, intro: stage)
-        .onDisappear { sprigIntro.stop() }
-        .onChange(of: age) { sprigIntro.stop() }
-        .onChange(of: checkinHour) { sprigIntro.stop() }
-        .onChange(of: kitchen) { sprigIntro.stop() }
+        .onDisappear { sprigIntro.clear() }
+        .onChange(of: trimmedName.isEmpty) { sprigIntro.respond(trimmedName.isEmpty ? "clearName" : "name", in: .profile) }
+        .onChange(of: age) { sprigIntro.respond("age", in: .profile, settling: true) }
+        .onChange(of: checkinHour) { sprigIntro.checkin(checkinHour) }
+        .onChange(of: kitchen) { old, new in sprigIntro.kitchenChanged(old, new) }
+        .alert("Let Sprig react with Wherearound AI?", isPresented: $askForReplies) {
+            Button("Allow for this tour") {
+                sprigIntro.replies.consent = TourConsent()
+                sprigIntro.replies.prepare(.profile)
+                advance()
+            }
+            Button("Not Now", role: .cancel) { advance() }
+        } message: {
+            Text("Cloudflare asks a third-party AI provider for playful replies to all possible choices. Your answers stay on this iPhone. You can finish setup either way.")
+        }
         .task {
+            #if IPHONE_PREVIEW
+            let args = ProcessInfo.processInfo.arguments
+            if ["-uiTesting", "-screenCheck", "-reactionCheck", "-liveTourReplies"].allSatisfy(args.contains) {
+                sprigIntro.replies.consent = TourConsent()
+                switch step {
+                case .portions, .food: sprigIntro.replies.prepare(.meals)
+                case .cooking: sprigIntro.replies.prepare(.cooking)
+                case .notifications: sprigIntro.replies.prepare(.routine)
+                default: break
+                }
+            }
+            #endif
             if step == .welcome { AppMusic.shared.playOpening() }
             guard stage == 0 else { intro = 5; return }
             let start = ContinuousClock.now
@@ -216,10 +241,14 @@ struct OnboardingView: View {
                 Button("Skip remaining kitchen questions") {
                     skippedKitchen = true
                     go(to: .checkin)
+                    sprigIntro.respond("skip", in: .routine)
                 }
                 .buttonStyle(KitButtonStyle(variant: .ghost))
             } else if step == .notifications {
-                Button("Not now") { go(to: .done) }
+                Button("Not now") {
+                    go(to: .done)
+                    sprigIntro.respond("later", in: .routine)
+                }
                     .buttonStyle(KitButtonStyle(variant: .ghost))
                     .disabled(isRequesting)
             }
@@ -249,7 +278,7 @@ struct OnboardingView: View {
     }
 
     private func go(to next: Step) {
-        sprigIntro.stop()
+        sprigIntro.clear()
         movingBack = (steps.firstIndex(of: next) ?? 0) < position
         if next == .done {
             Haptics.notify(.success)
@@ -259,6 +288,14 @@ struct OnboardingView: View {
             Haptics.confirm()
         }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.37)) { step = next }
+        if !movingBack {
+            switch next {
+            case .age: sprigIntro.replies.prepare(.meals)
+            case .portions: sprigIntro.replies.prepare(.routine)
+            case .food: sprigIntro.replies.prepare(.cooking)
+            default: break
+            }
+        }
     }
 
     private func goBack() {
@@ -268,6 +305,11 @@ struct OnboardingView: View {
 
     private func advance() {
         guard canAdvance else { return }
+        if step == .welcome, !decidedReplies, !ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+            decidedReplies = true
+            askForReplies = true
+            return
+        }
         sprigIntro.stop()
         switch step {
         case .portions:
@@ -282,6 +324,7 @@ struct OnboardingView: View {
                 await NotificationManager.shared.requestAuthorization()
                 isRequesting = false
                 go(to: .done)
+                sprigIntro.respond("reminders", in: .routine)
             }
         case .done:
             finish()
@@ -338,7 +381,10 @@ struct OnboardingView: View {
             }
         case .food:
             KitchenQuestion(kitchen: kitchen, scene: .food) {
-                KitRadioGroup(title: "Diet", selection: $kitchen.diet,
+                KitRadioGroup(title: "Diet", selection: Binding(get: { kitchen.diet }, set: { value in
+                    if value == kitchen.diet { sprigIntro.respond(String(describing: value), in: .meals) }
+                    kitchen.diet = value
+                }),
                               options: Diet.allCases.map { ($0.rawValue, $0) })
                 FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
                 Text("Always check ingredients. Filters can’t verify labels or cross-contact.")
@@ -347,14 +393,16 @@ struct OnboardingView: View {
             }
         case .cooking:
             KitchenQuestion(kitchen: kitchen, scene: .cooking) {
-                KitchenSkill(kitchen: $kitchen)
+                KitchenSkill(kitchen: $kitchen) {
+                    sprigIntro.respond(kitchen.confident ? "confident" : "beginner", in: .cooking)
+                }
                 Text("Appliances").font(FridgeType.label)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: DS.cardPadding)], spacing: 0) {
                     KitchenAppliances(kitchen: $kitchen)
                 }
             }
         case .checkin:
-            CheckinTimePicker(checkinHour: $checkinHour, isOnboarding: true) { EmptyView() }
+            CheckinTimePicker(checkinHour: $checkinHour, isOnboarding: true, onReselect: sprigIntro.checkin) { EmptyView() }
         case .notifications:
             OnboardingNotificationsView(checkinHour: checkinHour, replay: replay)
         case .done:
