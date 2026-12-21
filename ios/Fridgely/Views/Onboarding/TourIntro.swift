@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Sprig's silent introduction on each tour page: it thinks and reads, looks
-/// up at frame 72, then mouths the line silently.
-/// There is no audio. Navigation and answers end it at once.
+/// Speech is derived from the visible line. Reading, waiting and dismissal
+/// never run the mouth loop, even when a request finishes after navigation.
 @MainActor
 final class TourIntro: ObservableObject {
     nonisolated enum Phase: Sendable { case reading, speaking, idle }
-    @Published private(set) var phase = Phase.idle
+    @Published private var reading = false
+    var phase: Phase {
+        if reply?.text != nil { return .speaking }
+        return reading ? .reading : .idle
+    }
     private var cue: Task<Void, Never>?
 
     @Published private(set) var reply: TourReply?
@@ -24,6 +27,7 @@ final class TourIntro: ObservableObject {
                 let line = await replies.next(key, in: group)
                 guard !Task.isCancelled else { return }
                 if let line {
+                    self?.stop()
                     self?.reply = TourReply(text: line)
                     try await Task.sleep(for: .seconds(3))
                 }
@@ -31,6 +35,24 @@ final class TourIntro: ObservableObject {
             } catch { return }
         }
     }
+
+    #if IPHONE_PREVIEW
+    // Replay one previously generated line in an isolated phone diagnostic.
+    // The file is supplied by the tester, never included in the app.
+    func checkTiming() async {
+        let file = FileManager.default.temporaryDirectory.appending(path: "TourLine.txt")
+        guard let text = try? String(contentsOf: file, encoding: .utf8), !text.isEmpty else { return }
+        do {
+            try await Task.sleep(for: .seconds(1.6))
+            clear()
+            reply = TourReply(text: nil)
+            try await Task.sleep(for: .seconds(1))
+            reply = TourReply(text: text)
+            try await Task.sleep(for: .seconds(3))
+            reply = nil
+        } catch { clear() }
+    }
+    #endif
 
     func clear() {
         stop()
@@ -40,13 +62,12 @@ final class TourIntro: ObservableObject {
 
     func start(reduceMotion: Bool) {
         stop()
-        phase = .reading
+        guard reply == nil else { return }
+        reading = true
         cue = Task { [weak self] in
             do {
                 // The reader looks up at frame 72 of a 60 fps clip.
                 try await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 1200))
-                self?.phase = .speaking
-                try await Task.sleep(for: .seconds(3.2))
                 self?.stop()
             } catch { return }
         }
@@ -55,7 +76,7 @@ final class TourIntro: ObservableObject {
     func stop() {
         cue?.cancel()
         cue = nil
-        if phase != .idle { phase = .idle }
+        if reading { reading = false }
     }
 }
 

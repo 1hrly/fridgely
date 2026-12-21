@@ -36,6 +36,7 @@ struct KitchenArt: View {
     let kitchen: Kitchen
     let scene: Scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var intro: TourIntro
     @State private var reaction: Reaction?
 
     private struct Reaction: Identifiable {
@@ -85,8 +86,8 @@ struct KitchenArt: View {
                     respond(added ? .fridgeEquip : .fridgeStow)
                 }
             }
-            .task(id: reaction?.id) {
-                guard reaction != nil else { return }
+            .task(id: intro.reply?.id ?? reaction?.id) {
+                guard reaction != nil, intro.reply == nil else { return }
                 do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
                 reaction = nil
             }

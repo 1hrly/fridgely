@@ -16,7 +16,7 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
             ScrollView {
                 TourLayout(height: proxy.size.height) {
                     artwork
-                        .environment(\.tourIntroduction, intro.phase == .idle ? nil :
+                        .environment(\.tourIntroduction, intro.phase == .idle || reduceMotion || voiceOver ? nil :
                             TourIntroduction(reader: prompt.reader, phase: intro.phase, answer: { [intro] in intro.stop() }))
                         .accessibilityHidden(true)
                     VStack(spacing: DS.small) {
@@ -43,6 +43,8 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
             if let reply = intro.reply {
                 Text(reply.text ?? "•••")
                     .font(FridgeType.label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(Palette.violetFill)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, DS.itemSpacing)

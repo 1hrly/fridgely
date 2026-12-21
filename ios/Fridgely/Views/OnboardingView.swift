@@ -129,6 +129,10 @@ struct OnboardingView: View {
         .task {
             #if IPHONE_PREVIEW
             let args = ProcessInfo.processInfo.arguments
+            if ["-uiTesting", "-screenCheck", "-replyTimingCheck"].allSatisfy(args.contains), step == .food {
+                await sprigIntro.checkTiming()
+                return
+            }
             if ["-uiTesting", "-screenCheck", "-reactionCheck", "-liveTourReplies"].allSatisfy(args.contains) {
                 sprigIntro.replies.consent = TourConsent()
                 switch step {

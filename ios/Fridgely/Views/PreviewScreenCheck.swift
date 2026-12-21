@@ -345,10 +345,11 @@ struct PreviewScreenCheck: View {
             }
             let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves", "ShelfNames", "ShelfAmount"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let timing = ProcessInfo.processInfo.arguments.contains("-replyTimingCheck")
             let narration = ProcessInfo.processInfo.arguments.contains("-tourCheck")
             let tourPages = OnboardingView.Step.allCases.map { String(describing: $0) }
             let reactions = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
-            for name in reactions ? ["portions", "food", "cooking", "notifications"] : narration ? tourPages : sequence {
+            for name in timing ? ["food"] : reactions ? ["portions", "food", "cooking", "notifications"] : narration ? tourPages : sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
                     try context.save()
@@ -361,7 +362,9 @@ struct PreviewScreenCheck: View {
                     current = name
                 }
                 let delays: [Int]
-                if narration && name != "welcome" {
+                if timing {
+                    delays = [700, 1250, 850, 150, 180, 680, 1150, 1100]
+                } else if narration && name != "welcome" {
                     delays = [360, 420, 1320] // thought, bend, settled reader
                 } else if reactions {
                     delays = [ProcessInfo.processInfo.arguments.contains("-liveTourReplies") ? 9500 : 600, 650, 650, 650, 650, 3300]
