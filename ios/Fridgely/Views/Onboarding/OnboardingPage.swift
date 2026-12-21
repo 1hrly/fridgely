@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 struct OnboardingPage<Artwork: View, Accessory: View>: View {
@@ -7,26 +6,25 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
     @ViewBuilder var artwork: Artwork
     @ViewBuilder var accessory: Accessory
 
-    @EnvironmentObject private var narrator: TourNarrator
+    @EnvironmentObject private var intro: TourIntro
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @AppStorage("fridgely.tourVoice") private var aloud = true
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 40
+    @State private var reply: String?
+    @State private var said = false
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 TourLayout(height: proxy.size.height) {
-                    bubble
+                    TourBubble(line: prompt.line, reply: reply, visible: said,
+                               floating: said && scenePhase == .active)
                     artwork
-                        .environment(\.tourIntroduction, narrator.phase == .idle ? nil :
-                            TourIntroduction(reader: prompt.reader, phase: narrator.phase, answer: { narrator.stop() }))
+                        .environment(\.tourIntroduction, intro.phase == .idle ? nil :
+                            TourIntroduction(reader: prompt.reader, phase: intro.phase, answer: { [intro] in intro.stop() }))
                         .accessibilityHidden(true)
                     Text(personalizedTitle ?? prompt.title)
-                        .font(TourType.headline(titleSize))
-                        .tracking(-titleSize * 0.035)
-                        .foregroundStyle(TourType.ink)
+                        .fridgeHeading(color: TourType.ink)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -41,54 +39,68 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
-        .onAppear { introduce() }
-        .onChange(of: scenePhase) { if scenePhase != .active { narrator.stop() } }
-        .onChange(of: voiceOver) { narrator.stop() }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in narrator.stop() }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.silenceSecondaryAudioHintNotification)) { _ in narrator.stop() }
+        .onPreferenceChange(KitchenReply.self) { reply = $0 }
+        .onAppear {
+            // VoiceOver reads the bubble right away instead of waiting for Sprig.
+            if voiceOver { said = true } else { intro.start(reduceMotion: reduceMotion) }
+        }
+        // The bubble pops in as Sprig looks up, or as soon as an answer cuts the
+        // reading short.
+        .onChange(of: intro.phase) { if intro.phase != .reading { said = true } }
+        .onChange(of: scenePhase) { if scenePhase != .active { intro.stop() } }
+        .onChange(of: voiceOver) { intro.stop() }
     }
+}
 
-    private func introduce() {
-        guard !voiceOver else { return }
-        narrator.introduce(prompt.script, aloud: aloud, reduceMotion: reduceMotion)
-    }
+/// Sprig's instruction as a soft 3D chat bubble, like the welcome greetings.
+/// It pops up from behind Sprig, floats gently and points down at it. Reduce
+/// Motion and inactive scenes keep it still.
+private struct TourBubble: View {
+    let line: String
+    let reply: String?
+    let visible: Bool
+    let floating: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lifted = false
 
-    private var bubble: some View {
-        HStack(spacing: DS.inset) {
-            Text(prompt.line)
-                .font(TourType.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(TourType.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !voiceOver {
-                Button {
-                    Haptics.tap()
-                    aloud.toggle()
-                    if aloud { introduce() } else { narrator.stop() }
-                } label: {
-                    FridgeIcon(aloud ? .kitSoundOnReadOutLoudSpeaker : .kitSoundOffSpeaker, size: 20)
-                }
-                .buttonStyle(KitButtonStyle(variant: .soft, tone: .discovery, uniform: true))
-                .accessibilityLabel("Sprig’s voice")
-                .accessibilityValue(aloud ? "On" : "Off")
-                .accessibilityIdentifier("tourVoice")
+    var body: some View {
+        let tail = DS.itemSpacing
+        // Keep the instruction's height when a short reply replaces it.
+        ZStack(alignment: .leading) {
+            Text(line)
+                .font(FridgeType.body)
+                .opacity(reply == nil ? 1 : 0)
+                .accessibilityHidden(reply != nil)
+            if let reply {
+                Text(reply).font(FridgeType.heading)
             }
         }
-        .padding(.leading, DS.cardPadding)
-        .padding(.trailing, DS.inset)
-        .padding(.vertical, DS.inset)
+        .lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(BubbleTone.note.ink)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: reply)
+        .padding(.horizontal, DS.cardPadding)
+        .padding(.vertical, DS.itemSpacing)
+        .padding(.bottom, tail)
         .background {
-            let shape = RoundedRectangle(cornerRadius: DS.cardRadius, style: .continuous)
-            ZStack {
-                shape.fill(Color(hex: 0xEDE3D3)).offset(y: 3)
-                shape.fill(LinearGradient(colors: [.white, Color(hex: 0xFDFBF7)], startPoint: .top, endPoint: .bottom))
-                Rectangle().fill(Color(hex: 0xFDFBF7))
-                    .frame(width: DS.screenPadding, height: DS.screenPadding)
-                    .rotationEffect(.degrees(45))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: DS.inset)
+            BubbleBody(tone: .note, tail: tail, centered: true, maxRadius: DS.cardRadius, depth: 3)
+        }
+        .frame(maxWidth: 340)
+        .rotationEffect(.degrees(reduceMotion ? 0 : (lifted ? -0.6 : -1.6)))
+        .offset(y: lifted ? -3 : 0)
+        .scaleEffect(visible || reduceMotion ? 1 : 0.55, anchor: .bottom)
+        .opacity(visible ? 1 : 0)
+        .animation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.4), value: visible)
+        .task(id: floating && !reduceMotion) {
+            guard floating, !reduceMotion else {
+                withAnimation(.easeOut(duration: 0.3)) { lifted = false }
+                return
             }
-            .shadow(color: TourType.ink.opacity(0.06), radius: DS.small, y: 3)
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                lifted = true
+            }
         }
         .padding(.horizontal, DS.inset)
     }

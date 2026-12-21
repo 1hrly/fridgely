@@ -30,15 +30,17 @@ struct ShelfPreview: View {
                 HStack(alignment: .top, spacing: DS.inset) {
                     ForEach(items.prefix(5)) { item in
                         Button { inspect(item) } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: DS.small) {
+                                // Space short names evenly, but let longer labels widen the button.
                                 ShelfArt(item: item, size: DS.rowHeight)
+                                    .containerRelativeFrame(.horizontal) { width, _ in
+                                        let count = CGFloat(min(5, max(1, items.count)))
+                                        return max(labelWidth, (width - DS.inset * (count - 1)) / count)
+                                    }
                                 Text(item.name).font(FridgeType.caption)
-                                    .gridTitle().multilineTextAlignment(.center)
+                                    .fixedSize()
                             }
-                            .containerRelativeFrame(.horizontal) { width, _ in
-                                let count = CGFloat(min(5, max(1, items.count)))
-                                return max(labelWidth, (width - DS.inset * (count - 1)) / count)
-                            }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(KitPressStyle())
                         .accessibilityLabel("Check \(item.name), \(item.expiryLabel)")
@@ -80,6 +82,29 @@ struct ShelfArt: View {
                 guard !reduceMotion, status == .expired else { return }
                 withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true }
             }
+    }
+}
+
+// Let a long name use the space above the amount instead of squeezing it beside the amount.
+private struct ShelfLine<Title: View, Details: View, Amount: View>: View {
+    @ViewBuilder var title: () -> Title
+    @ViewBuilder var details: () -> Details
+    @ViewBuilder var amount: () -> Amount
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            GroceryLine {
+                VStack(alignment: .leading, spacing: DS.small) {
+                    title().fixedSize()
+                    details()
+                }
+            } amount: { amount() }
+            VStack(alignment: .leading, spacing: DS.small) {
+                title().fixedSize(horizontal: false, vertical: true)
+                GroceryLine(details: details, amount: amount)
+            }
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -192,9 +217,10 @@ struct FridgeShelves: View {
             } label: {
                 HStack(spacing: DS.itemSpacing) {
                     ShelfArt(item: item, size: DS.chipHeight)
-                    GroceryLine {
+                    ShelfLine {
+                        Text(item.name).font(FridgeType.label)
+                    } details: {
                         VStack(alignment: .leading, spacing: DS.small) {
-                            Text(item.name).font(FridgeType.label)
                             Text(item.expiryLabel).font(FridgeType.caption)
                                 .foregroundStyle(item.freshness == .fresh ? Palette.muted : item.freshness.color)
                             if let concern = item.produceConcern {
@@ -367,25 +393,23 @@ struct ShelfInspector: View {
                 let left = remaining(food)
                 VStack(alignment: .leading, spacing: DS.sectionSpacing) {
                     VStack(spacing: DS.itemSpacing) {
-                        GroceryLine {
-                            HStack(spacing: DS.inset) {
-                                ShelfArt(item: item, size: DS.rowHeight)
-                                VStack(alignment: .leading, spacing: DS.small) {
-                                    Text(food.name).fridgeHeading(FridgeType.heading)
-                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                                    Text(item.expiryLabel).font(FridgeType.caption).foregroundStyle(item.freshness.color)
+                        HStack(spacing: DS.inset) {
+                            ShelfArt(item: item, size: DS.rowHeight)
+                            ShelfLine {
+                                Text(food.name).fridgeHeading(FridgeType.heading)
+                            } details: {
+                                Text(item.expiryLabel).font(FridgeType.caption).foregroundStyle(item.freshness.color)
+                            } amount: {
+                                VStack(alignment: .trailing, spacing: DS.small) {
+                                    Text([left.formatted(), food.unit, "left"].compactMap { $0 }.joined(separator: " "))
+                                        .font(FridgeType.heading).liveValue()
+                                        .animation(.snappy, value: left)
+                                    Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
+                                        .liveValue().font(FridgeType.caption).foregroundStyle(Palette.muted)
                                 }
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                                .frame(width: typeSize.isAccessibilitySize ? nil : DS.amountWidth + DS.rowHeight, alignment: .trailing)
                             }
-                        } amount: {
-                            VStack(alignment: .trailing, spacing: DS.small) {
-                                Text([left.formatted(), food.unit, "left"].compactMap { $0 }.joined(separator: " "))
-                                    .font(FridgeType.heading).liveValue()
-                                    .animation(.snappy, value: left)
-                                Text("\((original.batch.remainingFraction * left / amount).formatted(.percent.precision(.fractionLength(0)))) of original")
-                                    .liveValue().font(FridgeType.caption).foregroundStyle(Palette.muted)
-                            }
-                            .lineLimit(1).minimumScaleFactor(0.65)
-                            .frame(width: typeSize.isAccessibilitySize ? nil : DS.amountWidth + DS.rowHeight, alignment: .trailing)
                         }
                         Slider(value: $fraction, in: 0...1, step: whole ? 1 / min(100, amount) : 0.25)
                             .kitSlider()

@@ -21,12 +21,12 @@ struct OnboardingAgeView: View {
                     Spacer()
                     VStack(spacing: 0) {
                         Text("\(age)")
-                            .fridgeHeading(Font.system(.largeTitle, design: .rounded, weight: .heavy).monospacedDigit(), color: .accentColor)
+                            .fridgeHeading(FridgeType.hero.monospacedDigit(), color: .accentColor)
                             .lineLimit(1)
                             .minimumScaleFactor(0.55)
                             .contentTransition(.numericText())
                         Text("years old")
-                            .font(TourType.detail)
+                            .font(FridgeType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     .accessibilityElement(children: .ignore)

@@ -21,12 +21,22 @@ struct KitchenQuestion<Controls: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 controls
             }
-            .font(TourType.body)
+            .font(FridgeType.body)
             .tint(Palette.violetFill)
             .padding(DS.cardPadding)
             .softSurface()
         }
         .clipped()
+    }
+}
+
+// Reuse the prompt bubble for replies. Narrow screens and large reader
+// poses don't leave enough space for text beside the character.
+struct KitchenReply: PreferenceKey {
+    static var defaultValue: String? { nil }
+
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -70,26 +80,7 @@ struct KitchenArt: View {
             } animation: { raised in
                 raised ? .easeOut(duration: 0.13) : .spring(duration: 0.3)
             }
-            .overlay {
-                GeometryReader { proxy in
-                    let room = (proxy.size.width - proxy.size.height) / 2
-                    if let reaction, room >= 72 {
-                        Text(reaction.line)
-                            .font(TourType.label)
-                            .foregroundStyle(Palette.violetFill)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.75)
-                            .padding(8)
-                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: DS.innerRadius))
-                            .frame(width: room, height: proxy.size.height * 0.85)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .id(reaction.id)
-                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.82, anchor: .bottomLeading)))
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: reaction?.id)
-            }
+            .preference(key: KitchenReply.self, value: reaction?.line)
             .onChange(of: kitchen) { previous, current in
                 if previous.people != current.people {
                     respond(pose(for: .portions), "Table for \(current.people)!")

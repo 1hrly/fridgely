@@ -16,7 +16,7 @@ struct OnboardingNameView: View {
             HStack(spacing: DS.itemSpacing) {
                 KitAvatar(initials: initials, size: 40)
                 TextField("Your name", text: $name)
-                    .font(TourType.body)
+                    .font(FridgeType.body)
                     .textContentType(.givenName)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()

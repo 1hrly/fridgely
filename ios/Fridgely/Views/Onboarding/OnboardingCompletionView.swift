@@ -21,9 +21,9 @@ struct OnboardingCompletionView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(name)
-                            .font(TourType.heading)
+                            .font(FridgeType.heading)
                         Text("\(age) years old, \(gender.label)")
-                            .font(TourType.detail)
+                            .font(FridgeType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     Spacer()
@@ -32,7 +32,7 @@ struct OnboardingCompletionView: View {
                 }
                 LabeledContent {
                     Text(UserProfile.label(forHour: checkinHour))
-                        .font(TourType.label)
+                        .font(FridgeType.label)
                         .foregroundStyle(Color.accentColor)
                 } label: {
                     Label {
@@ -40,25 +40,25 @@ struct OnboardingCompletionView: View {
                     } icon: {
                         FridgeIcon(.kitClock).foregroundStyle(Palette.violetFill)
                     }
-                    .font(TourType.detail)
+                    .font(FridgeType.detail)
                 }
                 Text(mealSummary)
-                    .font(TourType.detail)
+                    .font(FridgeType.detail)
                     .foregroundStyle(TourType.ink)
                 Divider()
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: DS.itemSpacing) {
                         KitchenPreferences(kitchen: $kitchen)
-                        Text("Appliances").font(TourType.label)
+                        Text("Appliances").font(FridgeType.label)
                         KitchenAppliances(kitchen: $kitchen)
                         Text("You can change these anytime in Profile > My kitchen.")
-                            .font(TourType.detail)
+                            .font(FridgeType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     .padding(.top, 14)
                 } label: {
                     Label("Personalize my kitchen", fridgeIcon: .kitBookOpen)
-                        .font(TourType.label)
+                        .font(FridgeType.label)
                         .frame(minHeight: 44)
                 }
                 .tint(Palette.violetFill)

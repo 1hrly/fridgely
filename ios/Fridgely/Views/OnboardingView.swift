@@ -26,7 +26,7 @@ struct OnboardingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let replay: Bool
-    @StateObject private var narrator = TourNarrator()
+    @StateObject private var sprigIntro = TourIntro()
     @State private var step = Step.welcome
     @State private var intro = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -106,15 +106,13 @@ struct OnboardingView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer.opacity(stage == 5 ? 1 : 0).allowsHitTesting(stage == 5)
         }
-        .environmentObject(narrator)
-        .environment(\.tourTypography, true)
+        .environmentObject(sprigIntro)
         .foregroundStyle(TourType.ink)
-        .font(TourType.body)
         .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .tour, intro: stage)
-        .onDisappear { narrator.stop() }
-        .onChange(of: age) { narrator.stop() }
-        .onChange(of: checkinHour) { narrator.stop() }
-        .onChange(of: kitchen) { narrator.stop() }
+        .onDisappear { sprigIntro.stop() }
+        .onChange(of: age) { sprigIntro.stop() }
+        .onChange(of: checkinHour) { sprigIntro.stop() }
+        .onChange(of: kitchen) { sprigIntro.stop() }
         .task {
             if step == .welcome { AppMusic.shared.playOpening() }
             guard stage == 0 else { intro = 5; return }
@@ -165,7 +163,7 @@ struct OnboardingView: View {
     private var closePreview: some View {
         Button {
             Haptics.tap()
-            narrator.stop()
+            sprigIntro.stop()
             dismiss()
         } label: { FridgeIcon(.kitX) }
         .accessibilityLabel("Close preview")
@@ -185,7 +183,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
                     .accessibilityHidden(true)
-                Text("Step \(position) of \(count)").font(TourType.detail.monospacedDigit())
+                Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
                     .contentTransition(.numericText())
             }
             .padding(.horizontal, 10)
@@ -251,7 +249,7 @@ struct OnboardingView: View {
     }
 
     private func go(to next: Step) {
-        narrator.stop()
+        sprigIntro.stop()
         movingBack = (steps.firstIndex(of: next) ?? 0) < position
         if next == .done {
             Haptics.notify(.success)
@@ -270,7 +268,7 @@ struct OnboardingView: View {
 
     private func advance() {
         guard canAdvance else { return }
-        narrator.stop()
+        sprigIntro.stop()
         switch step {
         case .portions:
             skippedKitchen = false
@@ -344,13 +342,13 @@ struct OnboardingView: View {
                               options: Diet.allCases.map { ($0.rawValue, $0) })
                 FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
                 Text("Always check ingredients. Filters can’t verify labels or cross-contact.")
-                    .font(TourType.detail)
+                    .font(FridgeType.detail)
                     .foregroundStyle(Palette.muted)
             }
         case .cooking:
             KitchenQuestion(kitchen: kitchen, scene: .cooking) {
                 KitchenSkill(kitchen: $kitchen)
-                Text("Appliances").font(TourType.label)
+                Text("Appliances").font(FridgeType.label)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: DS.cardPadding)], spacing: 0) {
                     KitchenAppliances(kitchen: $kitchen)
                 }

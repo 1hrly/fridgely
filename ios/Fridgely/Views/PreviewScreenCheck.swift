@@ -12,6 +12,7 @@ struct PreviewScreenCheck: View {
     @State private var sliderItem = FridgeItem(id: UUID().uuidString, name: "Eggs", quantity: 100,
                                               unit: "pcs", expiresAt: Date.now.addingTimeInterval(86400))
     @State private var produceItem: FridgeItem?
+    @State private var shelfSamples: [FridgeItem] = []
     @State private var produceEdits: [AssistantUpdate.Edit] = []
     @State private var sliderFraction = 1.0
     @State private var keyboardTarget: CGFloat?
@@ -86,6 +87,18 @@ struct PreviewScreenCheck: View {
                 if let produceItem { ShelfInspector(item: produceItem, profile: profile) { _ in } }
             case "Shelves": NavigationStack { FridgeShelves(profile: profile) }
             case "LargeShelves": NavigationStack { FridgeShelves(profile: profile) }.dynamicTypeSize(.accessibility1)
+            case "ShelfNames":
+                VStack(spacing: DS.sectionSpacing) {
+                    ShelfPreview(items: shelfSamples, profile: profile, pulse: {}, inspect: { _ in })
+                    ShelfPreview(items: Array(shelfSamples.reversed()), profile: profile, pulse: {}, inspect: { _ in })
+                        .frame(width: 320 - 2 * DS.screenPadding)
+                    ShelfPreview(items: shelfSamples, profile: profile, pulse: {}, inspect: { _ in })
+                        .dynamicTypeSize(.accessibility1)
+                }
+                .padding(.horizontal, DS.screenPadding)
+                .fridgeBackground()
+            case "ShelfAmount":
+                if let sample = shelfSamples.last { ShelfInspector(item: sample, profile: profile) { _ in } }
             case "Amount": ShelfInspector(item: item, profile: profile) { _ in }
             case "Pulse": FridgePulseView(profile: profile, items: [item])
             case "DailyEditor":
@@ -314,10 +327,12 @@ struct PreviewScreenCheck: View {
                 } + [ExpiryText.relative(now.addingTimeInterval(3600), estimated: true, now: now)]
                 try labels.joined(separator: "\n").write(to: folder.appending(path: "Countdown.txt"), atomically: true, encoding: .utf8)
                 let yogurt = FridgeItem(id: UUID().uuidString, name: "Greek yogurt with honey", quantity: 500, unit: "g")
-                context.insert(yogurt)
-                context.insert(FridgeItem(id: UUID().uuidString, name: "Milk", quantity: 1, unit: "L"))
-                context.insert(FridgeItem(id: UUID().uuidString, name: "Strawberries", category: "Produce",
-                                           quantity: 250, unit: "g", expiresAt: Date.now.addingTimeInterval(-86400)))
+                let berries = FridgeItem(id: UUID().uuidString, name: "Strawberries", category: "Produce",
+                                        quantity: 250, unit: "g", expiresAt: Date.now.addingTimeInterval(-86400))
+                let vegetable = FridgeItem(id: UUID().uuidString, name: "Cauliflower", category: "Produce", quantity: 1, unit: "pcs")
+                let milk = FridgeItem(id: UUID().uuidString, name: "Milk", quantity: 1, unit: "L")
+                for sample in [yogurt, berries, vegetable, milk] { context.insert(sample) }
+                shelfSamples = [berries, vegetable, item, milk, yogurt]
                 try context.save()
                 KitchenStore.shared.perform(.reserve(yogurt), in: context)
             }
@@ -328,7 +343,7 @@ struct PreviewScreenCheck: View {
                 produceEdits = result.edits
                 try result.log.write(to: folder.appending(path: "Produce.txt"), atomically: true, encoding: .utf8)
             }
-            let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
+            let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves", "ShelfNames", "ShelfAmount"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
             let narration = ProcessInfo.processInfo.arguments.contains("-tourCheck")
             let tourPages = OnboardingView.Step.allCases.map { String(describing: $0) }
@@ -347,7 +362,7 @@ struct PreviewScreenCheck: View {
                 }
                 let delays: [Int]
                 if narration && name != "welcome" {
-                    delays = [360, 420, 960] // thought, bend, explanation
+                    delays = [360, 420, 1320] // thought, bend, settled chat bubble
                 } else if reactions {
                     delays = [600, 650, 650, 650, 650, 1700]
                 } else if scanMotion && name == "Scanning" {

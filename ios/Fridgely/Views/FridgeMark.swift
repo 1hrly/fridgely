@@ -26,7 +26,7 @@ struct FridgeMark: View {
     let image: ImageResource
     var grounded = false
     var looping = false
-    var introduction: TourNarrator.Phase = .idle
+    var introduction: TourIntro.Phase = .idle
 
     // The catalog supplies the stills. Lottie loads its JSON by bundle name.
     private static let clips: [ImageResource: String] = [

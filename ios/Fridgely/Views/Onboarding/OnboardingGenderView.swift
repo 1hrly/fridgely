@@ -16,7 +16,7 @@ struct OnboardingGenderView: View {
                     } label: {
                         HStack {
                             Text(option.label)
-                                .font(selected ? TourType.label : TourType.body)
+                                .font(selected ? FridgeType.label : FridgeType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
                             KitRadio(selected: selected)

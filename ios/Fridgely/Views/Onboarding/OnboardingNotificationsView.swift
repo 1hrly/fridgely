@@ -24,10 +24,10 @@ struct OnboardingNotificationsView: View {
             VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
                     Label("Fridgely", fridgeIcon: .kitBell, size: 24)
-                        .font(TourType.label)
+                        .font(FridgeType.label)
                     Spacer()
                     Text(UserProfile.label(forHour: checkinHour))
-                        .font(TourType.detail)
+                        .font(FridgeType.detail)
                         .foregroundStyle(Palette.muted)
                 }
                 Text("Try it out. Your spinach expires tomorrow. Do you still have it?")

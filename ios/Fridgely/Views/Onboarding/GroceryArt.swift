@@ -2,7 +2,7 @@ import SwiftUI
 
 nonisolated struct TourIntroduction: Sendable {
     let reader: ImageResource
-    let phase: TourNarrator.Phase
+    let phase: TourIntro.Phase
     let answer: @MainActor @Sendable () -> Void
 }
 

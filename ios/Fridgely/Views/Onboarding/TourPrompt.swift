@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Keep the line in the bubble and the voice script together. Never read
-/// personal answers or unsubmitted text aloud.
+/// The page title, the short instruction Sprig gives in its chat bubble and
+/// the reading pose it introduces the page with. The line is shown as text
+/// only: Sprig never reads it aloud.
 struct TourPrompt {
     let title: String
     let line: String
@@ -43,17 +44,9 @@ struct TourPrompt {
             ? "Take a look at your choices. Finishing the preview leaves your profile as it was."
             : "Review your choices. When you’re ready, go to your dashboard to save them.", .fridgeReadDone)
     }
-
-    var script: String {
-        return title + (title.hasSuffix("?") ? " " : ". ") + line
-    }
 }
 
 enum TourType {
+    /// Sprig's outline green, shared with the welcome headline.
     static let ink = Color(hex: 0x053D38)
-    static func headline(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy, design: .rounded) }
-    static let body = Font.system(.body, design: .rounded)
-    static let label = Font.system(.body, design: .rounded, weight: .semibold)
-    static let detail = Font.system(.subheadline, design: .rounded)
-    static let heading = Font.system(.title2, design: .rounded, weight: .bold)
 }

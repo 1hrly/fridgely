@@ -27,7 +27,7 @@ struct CheckinTimePicker<Settings: View>: View {
     @ViewBuilder private func hours(wheelHeight: CGFloat) -> some View {
         Picker("Check-in time", selection: $checkinHour) {
             ForEach(0..<24, id: \.self) { hour in
-                Text(UserProfile.label(forHour: hour)).font(isOnboarding ? TourType.heading : FridgeType.heading).tag(hour)
+                Text(UserProfile.label(forHour: hour)).font(FridgeType.heading).tag(hour)
             }
         }
         .pickerStyle(.wheel)
