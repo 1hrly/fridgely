@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { html } from "hono/html";
 import type { AppEnv } from "../types";
+import { icons, ICON_LINKS } from "./icons";
 import { information } from "./review";
 
 // 1hrl.com: a one-line homepage plus the privacy and support pages the app and App Store link to.
@@ -22,7 +23,7 @@ site.get("/", (c) => {
   c.header("Cache-Control", "public, max-age=300");
   return c.html(html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1hrl</title>
+<title>1hrl</title>${ICON_LINKS}
 <style>
 html,body{height:100%}
 body{margin:0;display:grid;place-items:center;background:#fdfdfc;color:#171717;-webkit-font-smoothing:antialiased;
@@ -33,5 +34,6 @@ a{color:inherit;text-decoration:underline;text-decoration-thickness:.06em;text-u
 </style></head><body><p>Only talking by mail:<br><a href="mailto:me@1hrl.com">me@1hrl.com</a></p></body></html>`);
 });
 
+site.route("/", icons);
 site.route("/", information);
 site.notFound((c) => c.redirect("/", 302));

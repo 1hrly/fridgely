@@ -11,6 +11,7 @@ import { items } from "./routes/items";
 import { me } from "./routes/me";
 import { recipes } from "./routes/recipes";
 import { replies } from "./routes/replies";
+import { icons } from "./routes/icons";
 import { information, reports } from "./routes/review";
 import { webhooks } from "./routes/webhooks";
 import { shelfLife } from "./routes/shelfLife";
@@ -24,6 +25,7 @@ export const app = new Hono<AppEnv>();
 app.use(Sentry.honoMiddleware(app));
 
 app.get("/health", (c) => c.json({ ok: true }));
+app.route("/", icons);
 app.route("/", information);
 app.route("/", shelfLife);
 app.route("/auth", auth);

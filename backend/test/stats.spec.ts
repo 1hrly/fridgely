@@ -48,7 +48,7 @@ describe("stats.1hrl.com", () => {
     expect((await run("/")).headers.get("Location")).toBe("/login");
     const signIn = await (await run("/login")).text();
     expect(signIn).toContain('data-lottie="lottie-privacy"');
-    expect(signIn).toContain('href="/icon.png"');
+    expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
 
     const login = (password: string) => run("/login", {
       method: "POST", body: new URLSearchParams({ password }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -88,12 +88,10 @@ describe("stats.1hrl.com", () => {
     expect(body).not.toContain('id="traffic"');
     expect(body).not.toContain("<h3 title=\"Worker deploys per day\">");
 
-    // Sprig plays from the app's own Lottie file, and the app icon is served for the header and favicon.
+    // Sprig plays from the app's own Lottie file, and the 3D app icon is the header mark.
     expect(body).toMatch(/<canvas class="sprig"[^>]*data-lottie="lottie-(allClear|uncertain|repair|thinking)"/);
     expect(body).toContain('"nm":"Fridgely / ');
-    const icon = await run("/icon.png");
-    expect(icon.headers.get("Content-Type")).toBe("image/png");
-    expect(new Uint8Array(await icon.arrayBuffer()).slice(1, 4)).toEqual(new TextEncoder().encode("PNG"));
+    expect(body).toContain('<img class="appicon" src="/icon-64.png"');
 
     // SF Pro Rounded comes from the system font stack; no web font is downloaded.
     expect(body).toContain('--sans:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont');
@@ -153,10 +151,30 @@ describe("stats.1hrl.com", () => {
 describe("1hrl.com", () => {
   it("serves the homepage and privacy policy, and redirects www", async () => {
     const home = await exports.default.fetch("https://1hrl.com/");
-    expect(await home.text()).toContain('<a href="mailto:me@1hrl.com">me@1hrl.com</a>');
-    expect((await exports.default.fetch("https://1hrl.com/privacy")).status).toBe(200);
+    const homeHtml = await home.text();
+    expect(homeHtml).toContain('<a href="mailto:me@1hrl.com">me@1hrl.com</a>');
+    expect(homeHtml).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">');
+    const privacy = await exports.default.fetch("https://1hrl.com/privacy");
+    expect(privacy.status).toBe(200);
+    expect(await privacy.text()).toContain('href="/apple-touch-icon.png"');
     const www = await exports.default.fetch("https://www.1hrl.com/privacy", { redirect: "manual" });
     expect(www.headers.get("Location")).toBe("https://1hrl.com/privacy");
+  });
+});
+
+describe("app icon", () => {
+  it("serves the 3D Sprig at each size on every host", async () => {
+    const sizes: [string, number][] = [["/icon-32.png", 32], ["/icon-64.png", 64], ["/apple-touch-icon.png", 180], ["/favicon.ico", 32]];
+    for (const host of ["https://1hrl.com", "https://stats.1hrl.com", "http://api"]) {
+      for (const [path, size] of sizes) {
+        const res = await exports.default.fetch(host + path);
+        expect(res.status, host + path).toBe(200);
+        expect(res.headers.get("Content-Type")).toBe("image/png");
+        const png = new DataView(await res.arrayBuffer());
+        expect(png.getUint32(0)).toBe(0x89504e47);
+        expect([png.getUint32(16), png.getUint32(20)]).toEqual([size, size]);
+      }
+    }
   });
 });
 

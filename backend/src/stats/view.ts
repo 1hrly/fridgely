@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
+import { ICON_LINKS } from "../routes/icons";
 import { PLAYER, type Pose, mascot } from "./art";
 import { TOKEN_URL } from "./cloudflare";
 import { type Collected, type DayMark, type Group, type Service, DAYS, ago, formatDuration, overall } from "./data";
@@ -33,11 +34,13 @@ const STYLE = raw(`<style>
 --ok:#00bc7d;--minor:#fdc700;--major:#ff8904;--outage:#ff6467;--info:#51a2ff;
 --success-text:#5ee9b5;--warning-text:#ffdf20;--danger-text:#ffa2a2;--info-text:#8ec5ff;
 --s1:#8f8782;--s2:#4a4440;--header:rgba(18,17,16,.85)}}
-*{box-sizing:border-box}html{scroll-padding-top:64px}
-body{margin:0;background:var(--canvas);color:var(--text);font:400 15px/22px var(--sans);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html{scroll-padding-top:64px}@media(max-width:999px){html{scroll-padding-top:100px}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--text);font:400 15px/22px var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:.15em}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}@media(min-width:640px){.wrap{padding:0 32px}}
+.wrap{--pad:20px;max-width:1120px;margin:0 auto;padding:0 max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left))}
+@media(min-width:640px){.wrap{--pad:32px}}
 .meta{font-size:13px;line-height:18px;color:var(--text-subtle)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .t-ok{color:var(--success-text)}.t-minor{color:var(--warning-text)}.t-major{color:var(--danger-text)}.t-active{color:var(--info-text)}
@@ -45,8 +48,11 @@ header.top{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--hairli
 .bar{display:flex;align-items:center;gap:2px;height:52px}
 .brand{display:flex;align-items:center;gap:8px;margin-right:16px;color:var(--text-strong);font-weight:600}
 .brand:hover{text-decoration:none}
-.appicon{display:block;width:26px;height:26px;border-radius:7px}
-nav.main{display:none;gap:2px;flex:1}@media(min-width:1000px){nav.main{display:flex}}
+.appicon{display:block;width:28px;height:28px}
+nav.main{display:flex;gap:2px;flex:1}
+@media(max-width:999px){.bar{flex-wrap:wrap;height:auto}.bar>.brand,.bar>.right{height:52px}
+ nav.main{order:3;flex:0 0 calc(100% + 2 * var(--pad));margin:0 calc(-1 * var(--pad));padding:0 var(--pad) 8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+ nav.main::-webkit-scrollbar{display:none}}
 nav.main a,.navlink,button.text{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:0;border-radius:6px;background:none;font:400 14px/20px var(--sans);color:var(--text-subtle);white-space:nowrap;cursor:pointer;transition:color .1s,background-color .1s}
 nav.main a:hover,.navlink:hover,button.text:hover{color:var(--text);background:var(--recessed);text-decoration:none}
 nav.main a.on{color:var(--text);background:var(--fill)}
@@ -127,14 +133,22 @@ table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px;font-v
 th{text-align:left;font-size:13px;line-height:18px;font-weight:400;color:var(--text-subtle);padding:10px 12px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:9px 12px;border-bottom:1px solid var(--hairline);vertical-align:top}
 th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
-td.n,th.n{text-align:right}td strong{font-weight:600;color:var(--text-strong)}
+td.n,th.n{text-align:right;white-space:nowrap}td strong{font-weight:600;color:var(--text-strong)}.code{overflow-wrap:anywhere}
+@media(max-width:639px){.w{display:none}th,td{padding-left:8px;padding-right:8px}
+ table.stack,table.stack tbody{display:block}table.stack tr:first-child{display:none}
+ table.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--hairline)}
+ table.stack td{padding:0;border:0}table.stack td.lead{grid-column:1/-1;order:-1;color:var(--text-strong)}table.stack td.sub{font-size:13px;line-height:18px;color:var(--text-subtle)}
+ table.stack td.end{order:2;text-align:right;white-space:nowrap}}
 .grid2{display:grid;gap:8px 40px;grid-template-columns:minmax(0,1fr)}@media(min-width:860px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .chartbox{min-width:0;padding-top:20px}
 .charthead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
 .charthead h3{margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--text-strong)}
-svg.chart{display:block;width:100%;height:auto;overflow:visible}
-svg.chart text{fill:var(--text-subtle);font:11px var(--sans);font-variant-numeric:tabular-nums}svg.chart .grid{stroke:var(--hairline)}svg.chart .base{stroke:var(--line)}
-svg.chart .med{stroke:var(--text-subtle);stroke-dasharray:3 3}
+.chart{display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto 20px}
+.chart .plot{display:block;width:100%;overflow:visible}
+.chart .yl,.chart .xl{position:relative;font-size:11px;line-height:14px;color:var(--text-subtle);font-variant-numeric:tabular-nums}
+.chart .yl span{position:absolute;right:8px;transform:translateY(-50%);white-space:nowrap}
+.chart .xl{grid-column:2}.chart .xl span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}@media(max-width:479px){.chart .xl .alt{display:none}}
+.plot line{vector-effect:non-scaling-stroke}.plot .grid{stroke:var(--hairline)}.plot .base{stroke:var(--line)}.plot .med{stroke:var(--text-subtle);stroke-dasharray:3 3}
 .keys i.dash{width:14px;height:0;border-top:1.5px dashed var(--text-subtle);border-radius:0;background:none}
 .runs details{border-bottom:1px solid var(--hairline)}.runs details.older{border:0}
 .runs summary.olderhead{display:block;padding:10px 0;color:var(--link);font-size:14px;line-height:20px;cursor:pointer;list-style:none}details.older[open]>summary.olderhead{display:none}
@@ -145,10 +159,12 @@ svg.chart .med{stroke:var(--text-subtle);stroke-dasharray:3 3}
 .runs .title{display:block;font-size:15px;line-height:22px;font-weight:600;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .1s}
 .runs .c{font-size:13px;line-height:22px;color:var(--text-subtle);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .runs .dur{display:none}@media(min-width:860px){.runs .dur{display:block}}
+@media(max-width:639px){.runs .title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .runbody{padding:0 0 14px 36px;font-size:14px;line-height:20px}
 .job{margin-top:12px}.job h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;line-height:20px;font-weight:600}
 .steps{display:grid;gap:4px}
 .step{display:grid;grid-template-columns:minmax(0,1fr) 64px 160px;gap:12px;align-items:center;font-size:13px;line-height:18px}
+@media(max-width:639px){.step{grid-template-columns:minmax(0,1fr) 52px 72px;gap:8px}}
 .step .sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-subtle)}.step .sd{text-align:right;font-variant-numeric:tabular-nums}
 .wf{height:8px;background:var(--fill);border-radius:1px;position:relative}.wf>i{position:absolute;top:0;bottom:0;border-radius:1px;background:var(--s1)}
 .wf>i.failure{background:var(--outage)}.wf>i.running{background:var(--info)}
@@ -157,7 +173,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:11px/1.45 var(--code);max-hei
 code,.code{font:12px/16px var(--code)}code{background:var(--fill);color:var(--text);border-radius:4px;padding:1px 5px;white-space:nowrap}
 .empty{padding:14px 0;border-bottom:1px solid var(--hairline);color:var(--text-subtle)}
 .empty p{margin:0 0 4px;max-width:44rem}
-.tip{position:fixed;z-index:60;pointer-events:none;background:var(--text-strong);color:var(--canvas);padding:6px 8px;border-radius:4px;font:400 13px/18px var(--sans);max-width:320px;display:none}
+.tip{position:fixed;z-index:60;pointer-events:none;background:var(--text-strong);color:var(--canvas);padding:6px 8px;border-radius:4px;font:400 13px/18px var(--sans);max-width:min(320px,calc(100vw - 16px));display:none}
 .tip b{display:block;font-weight:600}
 .login{max-width:320px;margin:10vh auto 0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .login .sprig{width:168px;height:168px}
@@ -169,6 +185,10 @@ code,.code{font:12px/16px var(--code)}code{background:var(--fill);color:var(--te
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin-top:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;font:600 15px/20px var(--sans);cursor:pointer;transition:background-color .1s}
 .btn:hover{background:var(--brand-hover)}
 @media(max-width:639px){.hero .sprig{width:72px;height:72px}.hero h1{font-size:21px;line-height:27px}.runbody{padding-left:0}.bbody{margin-left:0}}
+@media(max-width:639px){code{white-space:normal;overflow-wrap:anywhere}}
+@media(pointer:coarse){.iconbtn{width:44px;height:44px}button.text,.navlink{min-height:44px}nav.main a{padding:8px 12px}
+ .plus{margin-top:0;padding:12px 0 8px 16px}.runs summary{padding:12px 0}details.group>summary{padding-top:24px;padding-bottom:10px}
+ .iconbtn:active,button.text:active,nav.main a:active{background:var(--fill)}.runs summary:active .title,.plus:active{color:var(--text)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.spin svg,.prog .sweep,.si.run{animation:none}}
 </style>`);
 
@@ -181,7 +201,7 @@ const ICON = {
   refresh: raw(`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3"/><path d="M13.25 2.25V5.5H10"/></svg>`),
   ext: raw(`<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5L3 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`),
 };
-const APP_ICON = raw(`<img class="appicon" src="/icon.png" width="26" height="26" alt="">`);
+const APP_ICON = raw(`<img class="appicon" src="/icon-64.png" width="28" height="28" alt="">`);
 
 /** Escapes text placed inside raw SVG strings. */
 const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -210,9 +230,11 @@ const tick = (id: string, cls: string) =>
   `<pattern id="${id}" width="${PITCH}" height="16" patternUnits="userSpaceOnUse"><rect width="3" height="16" rx="1" class="${cls}"/></pattern>`;
 
 export const shell = (title: string, body: H, script = "") => html`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>${title}</title>
-<link rel="icon" type="image/png" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#fdfdfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Fridgely"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+${ICON_LINKS}
 ${STYLE}</head><body>${body}
 <div class="tip" id="tip" role="tooltip"></div>${raw(script)}</body></html>`;
 
@@ -273,48 +295,60 @@ const groupBlock = (group: Group) => html`<details class="group" open><summary>$
 
 type Series = { label: string; color: string; values: number[] };
 type ChartOptions = { format?: (v: number) => string; barColors?: string[]; tips?: string[]; median?: number; height?: number; labelEvery?: number;
-  /** Rendered width in CSS pixels, so text stays 11 px: 520 for half-width blocks, 1056 for full width. */ width?: number; decimals?: boolean;
+  /** The width the chart usually gets on a computer, in CSS pixels, which caps how fat a bar grows: 520 for half-width blocks, 1056 for full width. */
+  width?: number; decimals?: boolean;
   /** Epoch seconds per label: axis labels and tooltips then show the viewer's local time. */ times?: number[]; timeFormat?: "t" | "d";
   /** Label only where the text changes, for bars that share dates. */ dedupe?: boolean };
 
+/**
+ * A bar chart that fits any screen: the bars sit in an SVG stretched to the column's width at a fixed height in pixels,
+ * and the axis labels are HTML beside and under it, so their text stays 11 px on a phone and on a wide screen alike.
+ */
 function chart(id: string, labels: string[], series: Series[], options: ChartOptions = {}) {
   const format = options.format ?? ((v: number) => v.toLocaleString("en"));
   const timeFormat = options.timeFormat ?? "d", longFormat: TimeFormat = timeFormat === "t" ? "dt" : "d";
   const tipLabel = (label: string, i: number) => (options.times ? tipAt(options.times[i], longFormat) : label);
-  const W = options.width ?? 520, H = options.height ?? 170, left = 40, bottom = 22, top = 8;
+  // 1000 units across whatever width the column has; vertically one unit is one pixel.
+  const W = 1000, H = options.height ?? 140, top = 7, plot = H - top - 1;
   const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0));
   const rawMax = Math.max(options.decimals ? 1 : 4, ...totals, options.median ?? 0);
   const magnitude = Math.pow(10, Math.floor(Math.log10(rawMax)));
-  const ceiling = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((v) => v >= rawMax) ?? rawMax;
-  const plot = H - top - bottom, slot = (W - left) / Math.max(1, labels.length), bar = Math.max(2, Math.min(22, slot - 4));
+  // Counts get steps whose half is a whole number too, so the middle gridline never reads "2.5 crashes".
+  const steps = options.decimals ? [1, 2, 2.5, 5, 10] : [1, 2, 4, 6, 8, 10];
+  const ceiling = steps.map((m) => m * magnitude).find((v) => v >= rawMax) ?? rawMax;
+  const slot = W / Math.max(1, labels.length), bar = Math.min(slot * 0.7, (24 * W) / (options.width ?? 520));
   const y = (v: number) => top + plot * (1 - v / ceiling);
-  let out = "";
+  let bars = "", yAxis = "";
+  const xLabels: string[] = [];
   for (const v of [0, ceiling / 2, ceiling]) {
-    out += `<line class="${v ? "grid" : "base"}" x1="${left}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`;
-    out += `<text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${esc(format(v))}</text>`;
+    bars += `<line class="${v ? "grid" : "base"}" x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`;
+    yAxis += `<span style="top:${y(v)}px">${esc(format(v))}</span>`;
   }
   const every = options.labelEvery ?? Math.max(1, Math.ceil(labels.length / 7));
   let lastLabel = "", lastAt = -every;
   labels.forEach((label, i) => {
-    const x = left + i * slot + (slot - bar) / 2;
+    const x = i * slot + (slot - bar) / 2;
     let base = 0;
-    const visible = series.map((s, si) => ({ s, si, v: s.values[i] ?? 0 })).filter((p) => p.v > 0);
+    const visible = series.map((s) => ({ s, v: s.values[i] ?? 0 })).filter((p) => p.v > 0);
     visible.forEach((p, k) => {
-      const y0 = y(base), y1 = y(base + p.v), gap = k > 0 ? 2 : 0;
-      const h = Math.max(1, y0 - y1 - gap), r = k === visible.length - 1 ? Math.min(2, h / 2, bar / 2) : 0;
-      const color = options.barColors?.[i] ?? p.s.color;
-      out += `<path fill="${color}" d="M${x},${y0 - gap} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + bar - r} Q${x + bar},${y1} ${x + bar},${y1 + r} V${y0 - gap} Z"/>`;
+      const gap = k > 0 ? 2 : 0, y0 = y(base) - gap, y1 = y(base + p.v);
+      bars += `<rect x="${x}" y="${y1}" width="${bar}" height="${Math.max(1, y0 - y1)}" fill="${options.barColors?.[i] ?? p.s.color}"/>`;
       base += p.v;
     });
     const tip = options.tips?.[i] ?? `${tipLabel(label, i)}|${series.map((s) => `${s.label}: ${format(s.values[i] ?? 0)}`).join(" · ")}`;
-    out += `<rect x="${left + i * slot}" y="${top}" width="${slot}" height="${plot}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    bars += `<rect x="${i * slot}" y="0" width="${slot}" height="${H}" fill="transparent" data-tip="${esc(tip)}"/>`;
     const local = options.times ? ` data-t="${options.times[i]}" data-f="${timeFormat === "t" ? "h" : "d"}"` : "";
     // Label a bar when its text changes and the last label is far enough away; several runs a day share one date.
     const due = options.dedupe ? label !== lastLabel && i - lastAt >= every : (labels.length - 1 - i) % every === 0;
-    if (due) { out += `<text x="${x + bar / 2}" y="${H - 5}" text-anchor="middle"${local}>${esc(label)}</text>`; lastLabel = label; lastAt = i; }
+    if (due) { xLabels.push(`style="left:${(((i + 0.5) / labels.length) * 100).toFixed(2)}%"${local}>${esc(label)}</span>`); lastLabel = label; lastAt = i; }
   });
-  if (options.median) out += `<line class="med" x1="${left}" x2="${W}" y1="${y(options.median)}" y2="${y(options.median)}"/>`;
-  return raw(`<svg class="chart" id="${esc(id)}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map((s) => s.label).join(", "))} chart">${out}</svg>`);
+  // On narrow phones every other label steps aside (class alt), keeping the newest, so dates never touch.
+  const xAxis = xLabels.map((rest, k) => `<span ${xLabels.length > 4 && (xLabels.length - 1 - k) % 2 ? 'class="alt" ' : ""}${rest}`).join("");
+  if (options.median) bars += `<line class="med" x1="0" x2="${W}" y1="${y(options.median)}" y2="${y(options.median)}"/>`;
+  return raw(`<div class="chart" id="${esc(id)}" role="img" aria-label="${esc(series.map((s) => s.label).join(", "))} chart">`
+    + `<div class="yl" aria-hidden="true">${yAxis}</div>`
+    + `<svg class="plot" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px" aria-hidden="true">${bars}</svg>`
+    + `<div class="xl" aria-hidden="true">${xAxis}</div></div>`);
 }
 
 const keys = (items: [string, string][]) =>
@@ -490,13 +524,13 @@ export function dashboard(d: Collected) {
 
   <section class="block" id="builds">${sechead("Builds", `Last ${DAYS} days`)}
     ${d.githubConnected ? html`
-    <div class="tbl"><table><tr><th>Workflow</th><th class="n">Runs</th><th class="n">Passed</th><th class="n">Typical</th><th class="n">Slow (p90)</th><th>Last</th></tr>
+    <div class="tbl"><table><tr><th>Workflow</th><th class="n w">Runs</th><th class="n">Passed</th><th class="n">Typical</th><th class="n">Slow (p90)</th><th class="w">Last</th></tr>
       ${d.workflows.map((w) => {
         const decided = w.succeeded + w.failed;
-        return html`<tr><td><strong>${w.workflow}</strong></td><td class="n">${w.runs}</td>
+        return html`<tr><td><strong>${w.workflow}</strong></td><td class="n w">${w.runs}</td>
           <td class="n">${decided ? Math.round((w.succeeded / decided) * 100) + "%" : "—"}</td>
           <td class="n">${formatDuration(w.median)}</td><td class="n">${formatDuration(w.p90)}</td>
-          <td>${w.running.length ? html`<span class="st">${stateIcon(w.running[0])}running</span>`
+          <td class="w">${w.running.length ? html`<span class="st">${stateIcon(w.running[0])}running</span>`
             : w.lastFinished ? html`<span class="st">${stateIcon(w.lastFinished)}${since(d.now, w.lastFinished.updated_at)}</span>` : "—"}</td></tr>`;
       })}</table></div>
     <div class="grid2">${buildCharts}</div>
@@ -530,12 +564,12 @@ export function dashboard(d: Collected) {
       ${stat("Deploys (7d)", String(cf.deployments.filter((x) => d.now - x.at < 7 * 86400).length))}
       ${stat("Database", cf.d1Size ? `${(cf.d1Size / 1024 / 1024).toFixed(1)} MB` : "—", cf.d1Tables ? `${cf.d1Tables} tables` : "")}
     </div>
-    <div class="tbl"><table><tr><th>When</th><th>Version</th><th>Change</th><th>By</th><th>Message</th></tr>
+    <div class="tbl"><table><tr><th>When</th><th>Version</th><th class="w">Change</th><th class="w">By</th><th>Message</th></tr>
       ${cf.deployments.map((dep) => {
         const run = deployLink(dep.at);
         const change = { deployment: "Code", secret: "Secret", version_upload: "Code", rollback: "Rollback" }[dep.trigger] ?? (dep.trigger || "Deploy");
-        return html`<tr><td>${since(d.now, dep.at)}</td><td>${dep.number ? `v${dep.number}` : dep.version.slice(0, 8)}</td><td>${change}</td>
-          <td>${run ? html`<a href="${run.url}" target="_blank" rel="noopener">GitHub Actions</a>` : dep.source === "wrangler" ? "Wrangler" : dep.source || "—"}</td>
+        return html`<tr><td>${since(d.now, dep.at)}</td><td>${dep.number ? `v${dep.number}` : dep.version.slice(0, 8)}</td><td class="w">${change}</td>
+          <td class="w">${run ? html`<a href="${run.url}" target="_blank" rel="noopener">GitHub Actions</a>` : dep.source === "wrangler" ? "Wrangler" : dep.source || "—"}</td>
           <td>${dep.message || run?.title || "—"}</td></tr>`;
       })}</table></div>` : connectCloudflare(d.cloudflare.connected ? "" : d.cloudflare.reason)}
   </section>
@@ -595,18 +629,18 @@ export function dashboard(d: Collected) {
     </div>
     ${box("Per day", keys([["var(--outage)", "Crashes"], ["var(--minor)", "Hangs"]]), chart("diagnostics", days14.map((x) => shortDate(x.day)), [
         { label: "Crashes", color: "var(--outage)", values: days14.map((x) => x.crashes) },
-        { label: "Hangs", color: "var(--minor)", values: days14.map((x) => x.hangs) }], { width: 1056, height: 150 }))}
+        { label: "Hangs", color: "var(--minor)", values: days14.map((x) => x.hangs) }], { width: 1056, height: 120 }))}
     <h3 class="sub">Top problems</h3>
-    ${d.signatures.length ? html`<div class="tbl"><table><tr><th>Type</th><th>Where</th><th class="n">Reports</th><th class="n">Installs</th><th>Versions</th><th>Last</th></tr>
+    ${d.signatures.length ? html`<div class="tbl"><table><tr><th>Type</th><th>Where</th><th class="n">Reports</th><th class="n w">Installs</th><th class="w">Versions</th><th class="w">Last</th></tr>
       ${d.signatures.map((s) => html`<tr><td><span class="st"><i class="mark ${s.kind === "crash" ? "failure" : "minor"}"></i>${s.kind === "crash" ? "Crash" : "Hang"}</span></td>
         <td><span class="code">${s.signature}</span><details class="report"><summary>Latest report</summary><pre>${s.detail.slice(0, 8000)}</pre></details></td>
-        <td class="n">${s.count}</td><td class="n">${s.installs}</td><td>${s.versions}</td><td>${since(d.now, s.last)}</td></tr>`)}</table></div>`
+        <td class="n">${s.count}</td><td class="n w">${s.installs}</td><td class="w">${s.versions}</td><td class="w">${since(d.now, s.last)}</td></tr>`)}</table></div>`
     : html`<div class="empty">No crashes or hangs.</div>`}
   </section>
 
   <section class="block" id="errors">${sechead("Server errors", "Last 30 days")}
-    ${d.errors.length ? html`<div class="tbl"><table><tr><th>When</th><th>Request</th><th>Message</th></tr>
-      ${d.errors.map((e) => html`<tr><td>${since(d.now, e.at)}</td><td class="code">${e.method} ${e.path}</td><td>${e.message}</td></tr>`)}</table></div>`
+    ${d.errors.length ? html`<div class="tbl"><table class="stack"><tr><th>When</th><th>Request</th><th>Message</th></tr>
+      ${d.errors.map((e) => html`<tr><td class="sub end" style="white-space:nowrap">${since(d.now, e.at)}</td><td class="code sub">${e.method} ${e.path}</td><td class="lead">${e.message}</td></tr>`)}</table></div>`
     : html`<div class="empty">No server errors.</div>`}
   </section>
 </main>`, PLAYER + CLIENT);
@@ -631,7 +665,7 @@ const tipText=s=>s.replace(/\\{\\{(\\d+):(\\w+)\\}\\}/g,(_,t,f)=>local(+t,f));
 localize(document);
 const place=(e,title,body)=>{tip.innerHTML="";const t=document.createElement("b");t.textContent=tipText(title);tip.append(t);
  if(body){tip.append(document.createTextNode(tipText(body)))}tip.style.display="block";
- const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=e.clientY-tip.offsetHeight-12;tip.style.left=x+"px";tip.style.top=(y<8?e.clientY+18:y)+"px"};
+ const x=Math.max(8,Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)),y=e.clientY-tip.offsetHeight-12;tip.style.left=x+"px";tip.style.top=(y<8?e.clientY+18:y)+"px"};
 const notes=new WeakMap();
 const day=(svg,e)=>{let n=notes.get(svg);if(!n){n=JSON.parse(svg.dataset.notes||"[]");notes.set(svg,n)}
  const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(n.length-1,Math.floor((e.clientX-r.left)/r.width*(n.length*4-1)/4)));
@@ -697,6 +731,9 @@ const poll=async()=>{busy(true);try{const r=await fetch("/live",{headers:{accept
  localize(body);fillSteps();tick();updated.dataset.t=Math.floor(Date.now()/1000);localize(updated.parentElement)}catch{}busy(false)};
 setInterval(poll,10000);setTimeout(()=>location.reload(),5*60*1000);
 const links=[...document.querySelectorAll("nav.main a")],targets=links.map(a=>document.querySelector(a.getAttribute("href")));
-addEventListener("scroll",()=>{let i=0;targets.forEach((s,k)=>{if(s&&s.getBoundingClientRect().top<120)i=k});links.forEach((a,k)=>a.classList.toggle("on",k===i))},{passive:true});
+let current=0;addEventListener("scroll",()=>{let i=0;targets.forEach((s,k)=>{if(s&&s.getBoundingClientRect().top<130)i=k});
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)i=targets.length-1;if(i===current)return;current=i;
+ links.forEach((a,k)=>a.classList.toggle("on",k===i));const a=links[i],n=a.parentElement;
+ if(n.scrollWidth>n.clientWidth&&(a.offsetLeft<n.scrollLeft||a.offsetLeft+a.offsetWidth>n.scrollLeft+n.clientWidth))n.scrollTo({left:a.offsetLeft-24,behavior:"smooth"})},{passive:true});
 })();
 </script>`;

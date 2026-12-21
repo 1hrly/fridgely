@@ -4,6 +4,7 @@ import { html } from "hono/html";
 import { z } from "zod";
 import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
+import { ICON_LINKS } from "./icons";
 
 export const reports = new Hono<AppEnv>();
 export const information = new Hono<AppEnv>();
@@ -26,7 +27,7 @@ reports.post("/", bodyLimit({ maxSize: 64_000, onError: (c) => c.json({ error: "
 
 const page = (title: string, body: ReturnType<typeof html>) => html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="same-origin"><title>${title} | Fridgely</title>
+<meta name="referrer" content="same-origin"><title>${title} | Fridgely</title>${ICON_LINKS}
 <style>
 body{margin:0;color:#241f39;background:linear-gradient(#d8eaff,#fffcf7 26rem) no-repeat;
 font:1.05rem/1.6 "Avenir Next","Trebuchet MS",sans-serif}
