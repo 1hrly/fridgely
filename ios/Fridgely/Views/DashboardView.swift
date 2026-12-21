@@ -280,8 +280,7 @@ struct DashboardView: View {
         .buttonStyle(KitPressStyle())
         .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: selected)
         .padding(DS.small)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
+        .dashboardBarGlass()
         .padding(.horizontal, DS.itemSpacing)
         .padding(.vertical, DS.itemSpacing)
         .accessibilityElement(children: .contain)
@@ -315,7 +314,7 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, minHeight: DS.ctaHeight)
         .background {
             if selected {
-                Capsule().fill(Palette.lilac)
+                Capsule().fill(Palette.ink.opacity(0.07))
                     .matchedGeometryEffect(id: "selection", in: tabMotion)
             }
         }
@@ -664,6 +663,17 @@ struct DashboardView: View {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func dashboardBarGlass() -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: Capsule())
+        } else {
+            background(.regularMaterial, in: Capsule())
+                .shadow(color: Palette.ink.opacity(0.09), radius: DS.inset, y: DS.small)
         }
     }
 }
