@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mockMistral } from "./mistral";
 
 const post = (path: string, body: object) => exports.default.fetch("https://api/guest/" + path, {
-  method: "POST", body: JSON.stringify(body),
+  method: "POST", headers: { "CF-Connecting-IP": path === "tour" ? "192.0.2.2" : "192.0.2.1" }, body: JSON.stringify(body),
 });
 const request = { today: "2026-12-19", inventory: [] };
 afterEach(() => vi.unstubAllGlobals());
@@ -44,4 +44,39 @@ it("enforces the shared cap before any AI request and rolls it over on the next 
   await env.DB.prepare("UPDATE guest_usage SET day = '2000-01-01'").run();
   expect((await post("scans", {})).status).toBe(400);
   expect(mock).not.toHaveBeenCalled();
+});
+
+it("generates fresh moderated tour options without receiving personal answers", async () => {
+  const mock = vi.fn().mockImplementation((_url, init) => {
+    const body = JSON.parse(init.body);
+    expect(body.guardrails).toBeDefined();
+    const options = JSON.parse(body.messages[1].content);
+    const lines = Object.fromEntries(Object.keys(options).map(key => [key, ["New idea?", "Another one?"]]));
+    return Response.json({ choices: [{ message: { content: JSON.stringify(lines) } }] });
+  });
+  mockMistral(mock);
+  for (const body of [{ group: "meals" }, { group: "meals", consent: 1, name: "private" }, { group: "vegan", consent: 1 }]) {
+    expect((await post("tour", body)).status).toBe(400);
+  }
+  expect(mock).not.toHaveBeenCalled();
+  for (const group of ["meals", "meals", "cooking", "profile", "routine"]) {
+    const response = await post("tour", { group, consent: 1 });
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(response.status).toBe(200);
+    if (group === "meals") expect(await response.json()).toMatchObject({ replies: { vegan: ["New idea?", "Another one?"] } });
+  }
+  expect(mock).toHaveBeenCalledTimes(5);
+});
+
+it("withholds unsafe or malformed tour replies", async () => {
+  const mock = vi.fn().mockImplementation((_url, init) => {
+    const options = JSON.parse(JSON.parse(init.body).messages[1].content);
+    const lines = Object.fromEntries(Object.keys(options).map(key => [key, ["Guaranteed safe!", "A second line"]]));
+    return Response.json({ choices: [{ message: { content: JSON.stringify(lines) } }] });
+  });
+  mockMistral(mock);
+  const body = { group: "profile", consent: 1 };
+  expect((await post("tour", body)).status).toBe(403);
+  mock.mockImplementationOnce(() => Response.json({ choices: [{ message: { content: "{}" } }] }));
+  expect((await post("tour", body)).status).toBe(502);
 });

@@ -1,3 +1,4 @@
+import { tour } from "./tour";
 import { Hono } from "hono";
 import type { AppEnv } from "../types";
 import { assistant } from "./assistant";
@@ -7,7 +8,7 @@ import { reports } from "./review";
 // Guest requests use only the supplied snapshot. Never route them to saved
 // inventory, account or household handlers, or accept a caller's identity.
 export const guest = new Hono<AppEnv>();
-const paths = new Set(["/guest/assistant", "/guest/scans", "/guest/recipes/optimize", "/guest/reports"]);
+const paths = new Set(["/guest/tour", "/guest/assistant", "/guest/scans", "/guest/recipes/optimize", "/guest/reports"]);
 guest.use("*", async (c, next) => {
   if (c.req.method !== "POST" || !paths.has(c.req.path)) return c.notFound();
   c.header("Cache-Control", "private, no-store");
@@ -31,3 +32,4 @@ guest.use("*", async (c, next) => {
 guest.route("/", assistant);
 guest.route("/recipes", recipes);
 guest.route("/reports", reports);
+guest.route("/", tour);

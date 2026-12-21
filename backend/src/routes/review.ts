@@ -50,7 +50,9 @@ information.get("/privacy", (c) => c.html(page("Privacy Policy", html`
   Widgets use a small shared snapshot. Lock Screen activities may show cooking or shopping details.</p>
   <h2>Optional AI processing</h2>
   <p>With your permission, our Cloudflare service sends requests to <a href="https://legal.mistral.ai/terms/privacy-policy">Mistral AI</a>
-  for inference and safety moderation. Requests include the local date. For fridge scans, we send your chosen compressed photo
+  for inference and safety moderation. Optional setup reactions use a separate permission for that tour.
+  We request fresh lines for groups of possible choices. Your answers stay on your phone during setup.
+  Other AI requests can include the local date. For fridge scans, we send your chosen compressed photo
   to identify groceries and visible dates. Our service compares results with your list without sending the list to Mistral
   for this scan. For plate scans, we also send eligible stock to match portions. Nutrition is calculated from catalog data.</p>
   <p>Chat uses your message, up to six earlier exchanges in the open chat, and groceries (names, quantities, units, categories and dates).
