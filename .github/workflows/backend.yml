@@ -2,10 +2,10 @@ name: Backend
 
 on:
   pull_request:
-    paths: ["backend/**", "ios/Fridgely/IngredientCatalog.json", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "ios/Fridgely/IngredientCatalog.json", "ios/Fridgely/Animations/FridgePrivacy.json", "ios/Fridgely/Animations/FridgeAllClear.json", "ios/Fridgely/Animations/FridgeUncertain.json", "ios/Fridgely/Animations/FridgeRepair.json", "ios/Fridgely/Animations/FridgeThinking.json", ".github/workflows/backend.yml"]
   push:
     branches: [main]
-    paths: ["backend/**", "ios/Fridgely/IngredientCatalog.json", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "ios/Fridgely/IngredientCatalog.json", "ios/Fridgely/Animations/FridgePrivacy.json", "ios/Fridgely/Animations/FridgeAllClear.json", "ios/Fridgely/Animations/FridgeUncertain.json", "ios/Fridgely/Animations/FridgeRepair.json", "ios/Fridgely/Animations/FridgeThinking.json", ".github/workflows/backend.yml"]
   workflow_dispatch:
 
 permissions:

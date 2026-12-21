@@ -6,6 +6,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
 import { jobEstimates, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
+import { ICON_PNG } from "../stats/icon";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
 import type { AppEnv } from "../types";
@@ -40,6 +41,10 @@ stats.post("/hooks/github", bodyLimit({ maxSize: 2_000_000, onError: (c) => c.js
   const stored = await recordEvent(c.env.DB, event, payload);
   return c.json({ ok: true, stored });
 });
+
+// The app icon: favicon, home-screen icon and header mark. Public, because the sign-in page shows it too.
+const icon = Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0));
+stats.get("/icon.png", () => new Response(icon, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } }));
 
 const digest = async (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
 const passwordMatches = async (given: string, expected: string) =>

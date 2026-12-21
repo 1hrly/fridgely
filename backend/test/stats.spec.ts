@@ -46,6 +46,9 @@ describe("stats.1hrl.com", () => {
     const { stats: statsApp } = await import("../src/routes/stats");
     const run = (path: string, init?: RequestInit) => statsApp.request("https://stats.1hrl.com" + path, init, withPassword);
     expect((await run("/")).headers.get("Location")).toBe("/login");
+    const signIn = await (await run("/login")).text();
+    expect(signIn).toContain('data-lottie="lottie-privacy"');
+    expect(signIn).toContain('href="/icon.png"');
 
     const login = (password: string) => run("/login", {
       method: "POST", body: new URLSearchParams({ password }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -74,15 +77,23 @@ describe("stats.1hrl.com", () => {
       expect((bar.match(/<rect /g) ?? []).length).toBeLessThan(90);
     }
 
-    // Every status track says what its bar measures, carries its own numbers and explains its colors.
-    const tracks = body.match(/<div class="svc">[\s\S]*?<div class="svcbar">[\s\S]*?aria-label="What the colors mean"/g) ?? [];
+    // Every status track carries its own numbers beside its bar; one shared key explains the colors.
+    const tracks = body.match(/<div class="svc">[\s\S]*?<svg class="tl"/g) ?? [];
     expect(tracks.length).toBe(bars.length);
-    for (const track of tracks) {
-      expect(track).toMatch(/<p class="svcwhat">[^<]{20,}<\/p>/);
-      expect(track).toMatch(/<dl class="facts"><div><dt>/);
-    }
-    expect(body).toContain("Server errors · 24 h");
-    expect(body).toContain("Crash-free · 7 d");
+    for (const track of tracks) expect(track).toMatch(/<dl class="facts"><div><dt>/);
+    expect(body.match(/Healthy/g)?.length).toBe(1);
+    expect(body).toContain("<dt>Errors (24h)</dt>");
+    expect(body).toContain("<dt>Crash-free (7d)</dt>");
+    // Without a Cloudflare token, the rows and the section that need it are left out.
+    expect(body).not.toContain('id="traffic"');
+    expect(body).not.toContain("<h3 title=\"Worker deploys per day\">");
+
+    // Sprig plays from the app's own Lottie file, and the app icon is served for the header and favicon.
+    expect(body).toMatch(/<canvas class="sprig"[^>]*data-lottie="lottie-(allClear|uncertain|repair|thinking)"/);
+    expect(body).toContain('"nm":"Fridgely / ');
+    const icon = await run("/icon.png");
+    expect(icon.headers.get("Content-Type")).toBe("image/png");
+    expect(new Uint8Array(await icon.arrayBuffer()).slice(1, 4)).toEqual(new TextEncoder().encode("PNG"));
 
     // SF Pro Rounded comes from the system font stack; no web font is downloaded.
     expect(body).toContain('--sans:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont');
@@ -99,7 +110,7 @@ describe("stats.1hrl.com", () => {
       method: "POST", body: new URLSearchParams({ password: "correct horse" }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
     });
     const body = await (await run("/", { headers: { Cookie: (login.headers.get("Set-Cookie") ?? "").split(";")[0] } })).text();
-    expect(body).toContain("<dt>Runs today</dt><dd class=\"\">1 of 1 due</dd>");
+    expect(body).toContain("<dt>Runs today</dt><dd class=\"\">1 of 1</dd>");
     expect(body).toMatch(/1 run(&quot;|")/);
     expect(body).not.toMatch(/\d+ missing/);
   });
@@ -142,7 +153,7 @@ describe("stats.1hrl.com", () => {
 describe("1hrl.com", () => {
   it("serves the homepage and privacy policy, and redirects www", async () => {
     const home = await exports.default.fetch("https://1hrl.com/");
-    expect(await home.text()).toContain("Know what's in your fridge");
+    expect(await home.text()).toContain('<a href="mailto:me@1hrl.com">me@1hrl.com</a>');
     expect((await exports.default.fetch("https://1hrl.com/privacy")).status).toBe(200);
     const www = await exports.default.fetch("https://www.1hrl.com/privacy", { redirect: "manual" });
     expect(www.headers.get("Location")).toBe("https://1hrl.com/privacy");
@@ -213,18 +224,19 @@ describe("control panel: GitHub builds", () => {
     }, panelEnv);
     const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
     const page = await (await statsApp.request("https://stats.1hrl.com/", { headers: { Cookie: cookie } }, panelEnv)).text();
-    expect(page).toContain("Live builds");
+    expect(page).toContain("Building now");
     expect(page).toContain("Build 20");
-    expect(page).toMatch(/Time left<\/span><span class="v" data-left>~\dm \d\ds</);
+    expect(page).toMatch(/<dt data-left-label>Time left<\/dt><dd class="" data-left>~\dm \d{1,2}s</);
     expect(page).toMatch(/<time datetime="[\d-]+T[\d:.]+Z" data-t="\d+" data-f="t">\d\d:\d\d UTC<\/time>/);
     expect(page).not.toContain("of recorded days healthy");
-    expect(page).toContain("Connect Cloudflare");
+    expect(page).toContain("Deploys and traffic</h2>");
+    expect(page).toContain("CF_STATS_TOKEN");
     expect(page).toContain("No update");
     const live = await statsApp.request("https://stats.1hrl.com/live", { headers: { Cookie: cookie } }, panelEnv);
     const body = await live.json<{ running: string; html: string }>();
     expect(body.running).toBe("20");
-    expect(body.html).toMatch(/Usually takes 4m \d\ds/);
-    expect(body.html).toContain("Waiting for job details from GitHub.");
+    expect(body.html).toMatch(/% of usual 4m \d{1,2}s/);
+    expect(body.html).toContain("Waiting for jobs…");
     expect((await statsApp.request("https://stats.1hrl.com/live", {}, panelEnv)).status).toBe(401);
   });
 });
