@@ -155,22 +155,43 @@ export function workflowStats(runs: Run[]): WorkflowStats[] {
   });
 }
 
-/** Expected total seconds for a run, from the median of recent successful runs of the same workflow. */
-export function estimate(run: Run, stats: WorkflowStats[]) {
-  return stats.find((s) => s.workflow === run.workflow)?.median;
+export type JobPlan = { name: string; seconds: number };
+/**
+ * The jobs each workflow's runs usually have, in order, with each job's median time over the last 10 successful runs
+ * (a skipped job counts as 0 s). Waiting for a runner is left out on purpose: it depends on GitHub's free Macs, not on
+ * the build, and once took 9 minutes. Ten runs, not twenty, so the estimate catches up within a few builds when a
+ * build gets slower (owner's report, 2026-12-21: iOS builds went from 2 to 6 minutes and the old estimate ran over 74%).
+ */
+export function jobPlans(runs: Run[]) {
+  const plans = new Map<string, JobPlan[]>();
+  for (const workflow of new Set(runs.map((run) => run.workflow))) {
+    const recent = runs.filter((run) => run.workflow === workflow && run.status === "completed" && run.conclusion === "success").slice(0, 10);
+    if (!recent.length) continue;
+    plans.set(workflow, recent[0].jobs.map((first) => ({ name: first.name, seconds: median(recent.flatMap((run) => {
+      const job = run.jobs.find((j) => j.name === first.name);
+      if (!job) return [];
+      if (job.conclusion === "skipped") return [0];
+      return job.started_at && job.completed_at ? [job.completed_at - job.started_at] : [];
+    })) ?? 0 })));
+  }
+  return plans;
 }
 
-/** Typical duration of each job name, from recent successful jobs. */
-export function jobEstimates(runs: Run[]) {
-  const durations = new Map<string, number[]>();
-  for (const run of runs) for (const job of run.jobs) {
-    if (job.conclusion !== "success" || !job.started_at || !job.completed_at) continue;
-    const key = `${run.workflow}/${job.name}`;
-    const list = durations.get(key) ?? [];
-    if (list.length < 20) list.push(job.completed_at - job.started_at);
-    durations.set(key, list);
-  }
-  return new Map([...durations].map(([key, list]) => [key, median(list)!]));
+/** A job is under way only once a runner picked it up; GitHub stamps a start time on queued jobs too. */
+export const jobRunning = (job: Job) => job.status === "in_progress" && job.started_at != null;
+
+/**
+ * Seconds a running build still needs, from its jobs as the webhooks last reported them: a job not started needs its
+ * usual time, a running one its usual time minus what it has run so far (negative once it runs long), a finished one
+ * nothing. The browser refines this every second from the running job's live steps and this runner's pace.
+ */
+export function timeLeft(run: Run, plan: JobPlan[] | undefined, now: number) {
+  if (!plan?.length) return undefined;
+  return plan.reduce((left, p) => {
+    const job = run.jobs.find((j) => j.name === p.name);
+    if (job?.status === "completed") return left;
+    return left + p.seconds - (job && jobRunning(job) ? now - job.started_at! : 0);
+  }, 0);
 }
 
 export type StepPlan = { name: string; seconds: number };

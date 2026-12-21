@@ -5,7 +5,7 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
-import { jobEstimates, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
+import { jobPlans, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
 import { icons } from "./icons";
@@ -100,7 +100,7 @@ stats.get("/", async (c) => {
 stats.get("/live", async (c) => {
   if (!envOf(c).STATS_PASSWORD || !(await signedIn(c))) return c.json({ error: "unauthorized" }, 401);
   const { runs } = await loadGithub(c.env.DB, 30);
-  const data = { runs, workflows: workflowStats(runs), jobEstimates: jobEstimates(runs), stepPlans: stepEstimates(runs), now: Math.floor(Date.now() / 1000) };
+  const data = { runs, workflows: workflowStats(runs), jobPlans: jobPlans(runs), stepPlans: stepEstimates(runs), now: Math.floor(Date.now() / 1000) };
   return c.json({
     running: runs.filter((run) => run.status !== "completed").map((run) => run.id).join(","),
     html: String(await liveSection(data)),

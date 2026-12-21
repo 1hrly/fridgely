@@ -4,7 +4,7 @@ import { ICON_LINKS } from "../routes/icons";
 import { PLAYER, type Pose, mascot } from "./art";
 import { TOKEN_URL } from "./cloudflare";
 import { type Collected, type DayMark, type Group, type Service, DAYS, ago, formatDuration, overall } from "./data";
-import { type Job, type Run, REPO, runDuration } from "./github";
+import { type Job, type Run, REPO, jobRunning, runDuration, timeLeft } from "./github";
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -423,7 +423,7 @@ function progress(key: number, fraction: number | undefined) {
     + `<rect width="359" height="16" fill="url(#${track})"/>${fill}</svg>`);
 }
 
-type LiveData = Pick<Collected, "runs" | "workflows" | "jobEstimates" | "stepPlans" | "now">;
+type LiveData = Pick<Collected, "runs" | "workflows" | "jobPlans" | "stepPlans" | "now">;
 
 /** Running builds in full; with none running, one line for the latest build. Also served alone at /live for polling. */
 export function liveSection(d: LiveData) {
@@ -440,21 +440,35 @@ export function liveSection(d: LiveData) {
 
 /** One running build, laid out like GitHub's run summary: title, a few numbers, progress, the job graph and each job's steps. */
 function buildBlock(run: Run, d: LiveData) {
-  const expected = d.workflows.find((w) => w.workflow === run.workflow)?.median;
+  // Time left comes from each job's usual time and, in the browser, from the running job's live steps and this
+  // runner's pace, so it corrects itself as the build goes instead of comparing against one fixed median.
+  const plan = d.jobPlans.get(run.workflow);
+  const work = plan?.reduce((sum, p) => sum + p.seconds, 0);
+  const queue = d.workflows.find((w) => w.workflow === run.workflow)?.queue ?? 0;
+  const usual = work === undefined ? undefined : work + queue;
+  // Usual jobs GitHub hasn't created yet because they wait for earlier ones; the browser can't see those.
+  const pending = plan?.filter((p) => !run.jobs.some((job) => job.name === p.name)).reduce((sum, p) => sum + p.seconds, 0) ?? 0;
+  const left = timeLeft(run, plan, d.now);
   const elapsed = d.now - run.started_at;
-  const over = expected !== undefined && elapsed > expected;
+  const waiting = !run.jobs.some((job) => jobRunning(job) || (job.status === "completed" && job.conclusion !== "skipped"));
+  const over = left !== undefined && left < 0;
+  const total = elapsed + Math.max(0, left ?? 0);
+  // "Slower than usual" judges the build's own work; a long wait for a runner already shows in Elapsed.
+  const firstStart = Math.min(...run.jobs.filter((job) => jobRunning(job) || (job.status === "completed" && job.conclusion !== "skipped")).map((job) => job.started_at ?? d.now), d.now);
+  const slow = !waiting && work !== undefined && total - (firstStart - run.started_at) > work * 1.2 + 30;
+  const foot = usual === undefined ? "First run, no estimate" : waiting ? "Waiting for a runner"
+    : `${slow ? "Slower than usual" : `${Math.round((elapsed / total) * 100)}% done`} · usually ${formatDuration(usual)}`;
   const shownJobs = run.jobs.filter((job) => stateOf(job) !== "skipped");
-  return html`<article class="build${over ? " over" : ""}" data-live data-run="${run.id}" data-start="${run.started_at}" data-expected="${expected ?? ""}">
+  return html`<article class="build${over || slow ? " over" : ""}" data-live data-run="${run.id}" data-start="${run.started_at}" data-pending="${pending}" data-usual="${usual ?? ""}" data-queue="${queue}">
     <div class="bhead">${stateIcon(run, true)}<div><h3><a href="${run.url}" target="_blank" rel="noopener">${run.title}</a></h3>
       <div class="meta">${runMeta(run)} · ${run.event} by ${run.actor} ${since(d.now, run.created_at)}</div></div>
       <a class="navlink" href="${run.url}" target="_blank" rel="noopener">GitHub ${ICON.ext}</a></div>
     <div class="bbody">
       <dl class="facts"><div><dt>Elapsed</dt><dd data-elapsed>${formatDuration(elapsed)}</dd></div>
-        <div><dt data-left-label>${over ? "Over by" : "Time left"}</dt><dd class="${over ? "t-minor" : ""}" data-left>${expected ? (over ? formatDuration(elapsed - expected) : `~${formatDuration(expected - elapsed)}`) : "—"}</dd></div>
-        <div><dt>Done by</dt><dd>${expected ? at(run.started_at + expected, "t") : "—"}</dd></div></dl>
-      ${progress(run.id, expected ? elapsed / expected : undefined)}
-      <div class="progfoot meta"><span>Started ${at(run.started_at, "t")}</span>
-        <span data-pct data-usual="${expected ? formatDuration(expected) : ""}">${expected ? (over ? `${formatDuration(elapsed - expected)} over usual` : `${Math.round((elapsed / expected) * 100)}% of usual ${formatDuration(expected)}`) : "First run, no estimate"}</span></div>
+        <div><dt data-left-label>${over ? "Over by" : "Time left"}</dt><dd class="${over ? "t-minor" : ""}" data-left>${left === undefined ? "—" : over ? formatDuration(-left) : `~${formatDuration(left)}`}</dd></div>
+        <div><dt>Done by</dt><dd data-doneby>${left === undefined ? "—" : at(d.now + Math.max(0, left), "t")}</dd></div></dl>
+      ${progress(run.id, left === undefined ? undefined : waiting ? 0 : elapsed / total)}
+      <div class="progfoot meta"><span>Started ${at(run.started_at, "t")}</span><span data-pct>${foot}</span></div>
       ${run.jobs.length ? html`<ol class="jobgraph">${run.jobs.map((job) => jobNode(job, d.now))}</ol>` : html`<p class="meta">Waiting for jobs…</p>`}
       ${shownJobs.map((job) => stepsBlock(run, job, d))}
     </div></article>`;
@@ -473,7 +487,8 @@ function stepsBlock(run: Run, job: Job, d: LiveData) {
   const state = stateOf(job);
   const open = state === "running" || state === "queued";
   return html`<details class="bsteps" data-key="${run.id}/${job.name}"${open ? raw(" open") : ""}><summary>${ICON.chevron}${job.name}<span class="meta" data-stepat></span></summary>
-    <ol class="steplist" data-run="${run.id}" data-job="${job.name}" data-state="${state}" data-job-start="${job.started_at ?? ""}"
+    <ol class="steplist" data-run="${run.id}" data-job="${job.name}" data-state="${state}" data-job-start="${jobRunning(job) || job.status === "completed" ? job.started_at ?? "" : ""}"
+      data-job-plan="${d.jobPlans.get(run.workflow)?.find((p) => p.name === job.name)?.seconds ?? ""}"
       data-plan="${JSON.stringify(d.stepPlans.get(`${run.workflow}/${job.name}`) ?? [])}"
       data-steps="${JSON.stringify(job.status === "completed" ? job.steps : [])}"></ol></details>`;
 }
@@ -668,6 +683,49 @@ function connectCloudflare(reason: string) {
     <p><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create the token</a>, then in <code>backend/</code> run <code>npx wrangler secret put CF_STATS_TOKEN</code>.</p></div>`;
 }
 
+/** A job and its steps as GitHub's public jobs API returns them while a build runs. */
+export type LiveJob = { name: string; status: string; conclusion?: string | null; started_at?: string | null;
+  steps?: { name: string; status: string; started_at?: string | null; completed_at?: string | null }[] };
+
+/**
+ * Seconds one job still needs. The browser runs this every second; its source is sent as is, so it uses nothing from
+ * outside itself and declares no named inner functions (the bundler would wrap those in a helper the page lacks).
+ * Running with live steps: the steps not done yet at their usual times, scaled by this runner's pace (the time its
+ * finished steps of 10 s or more took against their usual time, kept between 0.6x and 3x), and a step that runs long
+ * raises the pace for the rest. Replayed on 114 past iOS builds this ran past its estimate 13% of the time at halfway
+ * and 2% near the end, against 74% for the old fixed median. Without live steps: the job's usual time minus what it ran.
+ */
+export const jobLeft = (data: { plan?: string; jobPlan?: string; state?: string; jobStart?: string }, job: LiveJob | undefined, now: number) => {
+  const plan: { name: string; seconds: number }[] = JSON.parse(data.plan || "[]");
+  const status = job ? job.status : data.state === "running" ? "in_progress" : data.state === "queued" ? "queued" : "completed";
+  const begun = job ? (job.started_at ? Date.parse(job.started_at) / 1000 : 0) : Number(data.jobStart) || 0;
+  if (status === "completed") {
+    const ran = job ? job.conclusion !== "skipped" : data.state !== "skipped";
+    return { left: 0, started: ran, begun: ran ? begun : 0 };
+  }
+  if (status !== "in_progress" || !begun) return { left: Number(data.jobPlan) || 0, started: false, begun: 0 };
+  const steps = (job?.steps ?? []).filter((step) => step.started_at);
+  if (!steps.length) return { left: (Number(data.jobPlan) || 0) - (now - begun), started: true, begun };
+  // Each live step's usual time: the plan's step at the same place, or else the plan's step of the same name.
+  const usual = steps.map((step, i) => (plan[i]?.name === step.name ? plan[i] : plan.find((p) => p.name === step.name))?.seconds ?? 0);
+  let took = 0, expected = 0, left = 0;
+  steps.forEach((step, i) => {
+    if (step.status === "completed" && step.completed_at && usual[i] >= 10) {
+      took += (Date.parse(step.completed_at) - Date.parse(step.started_at!)) / 1000;
+      expected += usual[i];
+    }
+  });
+  let pace = expected ? Math.min(3, Math.max(0.6, took / expected)) : 1;
+  const current = steps.findIndex((step) => step.status !== "completed");
+  if (current >= 0) {
+    const ran = now - Date.parse(steps[current].started_at!) / 1000, p = usual[current];
+    if (p >= 10 && ran > p * pace) pace = Math.min(3, ran / p);
+    left += Math.max(p * pace - ran, 0.1 * p * pace);
+  }
+  for (const p of plan.slice(steps.length)) left += p.seconds * pace;
+  return { left, started: true, begun };
+};
+
 const CLIENT = `<script>
 (()=>{if(location.search==="?signedin")history.replaceState(null,"",location.pathname+location.hash);const tip=document.getElementById("tip");
 const F={h:{hour:"numeric"},t:{hour:"numeric",minute:"2-digit"},ts:{hour:"numeric",minute:"2-digit",second:"2-digit"},
@@ -697,7 +755,7 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("svg
 const fmt=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+"s";const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?h+"h "+m+"m":m+"m "+r+"s"};
 ${"const ICONS="+JSON.stringify(STATE_ICON)+";"}
 const ghJobs=new Map();let ghBlockedUntil=0;
-const loadJobs=async run=>{const c=ghJobs.get(run);if(c&&(c.busy||Date.now()-c.at<20000)||Date.now()<ghBlockedUntil)return;
+const loadJobs=async run=>{const c=ghJobs.get(run);if(c&&(c.busy||Date.now()-c.at<30000)||Date.now()<ghBlockedUntil)return;
  ghJobs.set(run,{...(c||{}),busy:true,at:c?c.at:0});
  try{const r=await fetch("https://api.github.com/repos/${REPO}/actions/runs/"+run+"/jobs?filter=latest&per_page=50",{headers:{accept:"application/vnd.github+json"}});
   const left=r.headers.get("x-ratelimit-remaining");if(r.status===403||r.status===429||(left!==null&&+left<3))ghBlockedUntil=(+r.headers.get("x-ratelimit-reset")||Date.now()/1000+900)*1000;
@@ -727,15 +785,20 @@ const fillSteps=()=>{const now=Date.now()/1000;document.querySelectorAll(".stepl
   const t=document.createElement("span");t.className="meta";if(r.time&&r.time.since){t.dataset.since=r.time.since;t.textContent=fmt(now-r.time.since)}else t.textContent=r.time||"";
   li.append(n,name,t);return li}));
  if(!rows.length)ol.innerHTML="<li class=later><span></span><span></span><span class=sname>"+(ol.dataset.state==="queued"?"Waiting":"No steps yet")+"</span><span></span></li>"})};
+const jobLeft=${jobLeft.toString()};
 const tick=()=>{const now=Date.now()/1000;
  document.querySelectorAll("[data-since]").forEach(e=>e.textContent=fmt(now-+e.dataset.since));
- document.querySelectorAll(".build[data-live]").forEach(c=>{const start=+c.dataset.start,exp=+c.dataset.expected||0,el=now-start;
- const e=c.querySelector("[data-elapsed]");if(e)e.textContent=fmt(el);if(!exp)return;
- const over=el>exp;c.classList.toggle("over",over);
- const l=c.querySelector("[data-left]"),ll=c.querySelector("[data-left-label]");if(l){l.textContent=over?fmt(el-exp):"~"+fmt(exp-el);l.classList.toggle("t-minor",over)}
+ document.querySelectorAll(".build[data-live]").forEach(c=>{const start=+c.dataset.start,el=now-start;
+ const e=c.querySelector("[data-elapsed]");if(e)e.textContent=fmt(el);if(c.dataset.usual==="")return;
+ const usual=+c.dataset.usual;let left=+c.dataset.pending||0,started=false,first=Infinity;
+ c.querySelectorAll(".steplist").forEach(ol=>{const gj=ghJobs.get(ol.dataset.run),j=jobLeft(ol.dataset,gj&&gj.jobs&&gj.jobs.find(x=>x.name===ol.dataset.job),now);left+=j.left;started=started||j.started;if(j.begun)first=Math.min(first,j.begun)});
+ const over=left<0,total=el+Math.max(0,left),work=total-(Math.min(first,now)-start),slow=started&&work>(usual-(+c.dataset.queue||0))*1.2+30;
+ c.classList.toggle("over",over||slow);
+ const l=c.querySelector("[data-left]"),ll=c.querySelector("[data-left-label]");if(l){l.textContent=over?fmt(-left):"~"+fmt(left);l.classList.toggle("t-minor",over)}
  if(ll)ll.textContent=over?"Over by":"Time left";
- const pct=c.querySelector("[data-pct]");if(pct)pct.textContent=over?fmt(el-exp)+" over usual":Math.round(el/exp*100)+"% of usual "+pct.dataset.usual;
- const bar=c.querySelector("[data-bar]");if(bar)bar.setAttribute("width",Math.round(Math.min(.99,el/exp)*90)*4)})};
+ const db=c.querySelector("[data-doneby] time");if(db&&!over){const t=Math.round(now+left);if(Math.abs(t-+db.dataset.t)>=30){db.dataset.t=t;db.textContent=local(t,"t")}}
+ const pct=c.querySelector("[data-pct]");if(pct)pct.textContent=!started?"Waiting for a runner":(slow?"Slower than usual":Math.round(el/total*100)+"% done")+" · usually "+fmt(usual);
+ const bar=c.querySelector("[data-bar]");if(bar)bar.setAttribute("width",started?Math.round(Math.min(.99,el/total)*90)*4:0)})};
 setInterval(tick,1000);setInterval(fillSteps,5000);fillSteps();tick();
 const refresh=document.getElementById("refresh"),body=document.getElementById("live-body"),updated=document.getElementById("updated");
 const busy=on=>{if(on)refresh.classList.add("spin");else setTimeout(()=>refresh.classList.remove("spin"),500)};

@@ -247,12 +247,25 @@ describe("control panel: GitHub builds", () => {
     expect(await env.DB.prepare("SELECT branch, message FROM gh_commits").first()).toEqual({ branch: "main", message: "Add control panel\n\nbody" });
   });
 
-  it("shows live builds with an estimate from past runs", async () => {
+  it("estimates time left from each job's usual time, leaving out the wait for a runner", async () => {
     const { stats: statsApp } = await import("../src/routes/stats");
-    for (const [id, duration] of [[11, 240], [12, 300], [13, 270]]) {
-      await deliver("workflow_run", { repository, workflow_run: run(id, "completed", "success", 3600 + id * 600, 3600 + id * 600 - duration) });
+    const job = (id: number, runId: number, status: string, conclusion: string | null, startedAgo: number, completedAgo?: number, name = "build") => ({
+      repository, workflow_job: { id, run_id: runId, name, status, conclusion, created_at: iso(startedAgo + 60), started_at: iso(startedAgo),
+        completed_at: completedAgo === undefined ? null : iso(completedAgo), runner_name: "macos-15", steps: [] } });
+    await env.DB.batch([env.DB.prepare("DELETE FROM gh_jobs"), env.DB.prepare("DELETE FROM gh_runs")]);
+    // Three past builds: the build job took 240, 300 and 270 s after a minute's wait for a runner; the install job was skipped.
+    for (const [id, took] of [[11, 240], [12, 300], [13, 270]]) {
+      const ago = 3600 + id * 600;
+      await deliver("workflow_run", { repository, workflow_run: run(id, "completed", "success", ago, ago - 60 - took) });
+      await deliver("workflow_job", job(id * 10, id, "completed", "success", ago - 60, ago - 60 - took));
+      await deliver("workflow_job", job(id * 10 + 1, id, "completed", "skipped", ago - 60 - took, ago - 60 - took, "install"));
     }
-    await deliver("workflow_run", { repository, workflow_run: run(20, "in_progress", null, 60, 5) });
+    // Waiting nine minutes for a Mac: GitHub stamps the queued job with a start time, which must not count as running.
+    await deliver("workflow_run", { repository, workflow_run: run(20, "in_progress", null, 540, 5) });
+    await deliver("workflow_job", job(200, 20, "queued", null, 540));
+    // Running for 100 s of its usual 270 s.
+    await deliver("workflow_run", { repository, workflow_run: run(22, "in_progress", null, 130, 5) });
+    await deliver("workflow_job", job(220, 22, "in_progress", null, 100));
     await deliver("workflow_run", { repository, workflow_run: run(21, "in_progress", null, 8 * 3600, 7 * 3600) });
     const login = await statsApp.request("https://stats.1hrl.com/login", {
       method: "POST", body: new URLSearchParams({ password: "correct horse" }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -260,19 +273,53 @@ describe("control panel: GitHub builds", () => {
     const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
     const page = await (await statsApp.request("https://stats.1hrl.com/", { headers: { Cookie: cookie } }, panelEnv)).text();
     expect(page).toContain("Building now");
-    expect(page).toContain("Build 20");
-    expect(page).toMatch(/<dt data-left-label>Time left<\/dt><dd class="" data-left>~\dm \d{1,2}s</);
+    const block = (id: number) => page.match(new RegExp(`<article class="build[^"]*" data-live data-run="${id}"[\\s\\S]*?</article>`))?.[0] ?? "";
+    // Usual: the 270 s median of the build job plus the minute's wait.
+    expect(block(22)).toMatch(/<dt data-left-label>Time left<\/dt><dd class="" data-left>~2m (49|50|51)s</);
+    expect(block(22)).toMatch(/4\d% done · usually 5m 30s/);
+    expect(block(22)).toContain('data-pending="0" data-usual="330" data-queue="60"');
+    expect(block(22)).toContain('<article class="build" ');
+    expect(block(20)).toContain("Waiting for a runner");
+    expect(block(20)).toMatch(/data-left>~4m 30s</);
+    expect(block(20)).toContain('<article class="build" ');
+    expect(block(20)).toContain('data-job-start=""');
     expect(page).toMatch(/<time datetime="[\d-]+T[\d:.]+Z" data-t="\d+" data-f="t">\d\d:\d\d UTC<\/time>/);
     expect(page).not.toContain("of recorded days healthy");
     expect(page).toContain("Deploys and traffic</h2>");
     expect(page).toContain("CF_STATS_TOKEN");
     expect(page).toContain("No update");
+    // The browser recomputes time left with the same function the tests below exercise.
+    expect(page).toContain("const jobLeft=(data, job, now) =>");
+    expect(page).not.toMatch(/const jobLeft=[^\n]*__name/);
     const live = await statsApp.request("https://stats.1hrl.com/live", { headers: { Cookie: cookie } }, panelEnv);
     const body = await live.json<{ running: string; html: string }>();
-    expect(body.running).toBe("20");
-    expect(body.html).toMatch(/% of usual 4m \d{1,2}s/);
-    expect(body.html).toContain("Waiting for jobs…");
+    expect(body.running.split(",").sort()).toEqual(["20", "22"]);
+    expect(body.html).toContain("Waiting for a runner");
     expect((await statsApp.request("https://stats.1hrl.com/live", {}, panelEnv)).status).toBe(401);
+  });
+
+  it("follows the running job's steps and this runner's pace", async () => {
+    const { jobLeft } = await import("../src/stats/view");
+    const plan = JSON.stringify([{ name: "Set up job", seconds: 2 }, { name: "Compile", seconds: 180 }, { name: "Package", seconds: 160 }, { name: "Complete job", seconds: 2 }]);
+    const data = { plan, jobPlan: "344", state: "running" };
+    const now = 100_000, at = (t: number) => new Date(t * 1000).toISOString();
+    const step = (name: string, start: number, end?: number) => ({ name, status: end === undefined ? "in_progress" : "completed", started_at: at(start), completed_at: end === undefined ? null : at(end) });
+    /** A build that compiled in `compile` seconds and has been packaging for `packaging` seconds. */
+    const building = (compile: number, packaging: number) => {
+      const begun = now - 2 - compile - packaging;
+      return jobLeft(data, { name: "build", status: "in_progress", started_at: at(begun),
+        steps: [step("Set up job", begun, begun + 2), step("Compile", begun + 2, begun + 2 + compile), step("Package", begun + 2 + compile)] }, now);
+    };
+    // Usual speed, a minute into packaging: 100 s of packaging and 2 s to wrap up.
+    expect(Math.round(building(180, 60).left)).toBe(102);
+    // A Mac twice as slow at compiling packages twice as slowly too.
+    expect(Math.round(building(360, 60).left)).toBe(264);
+    // Packaging far past its usual time: the estimate stretches instead of reading "over".
+    expect(building(180, 500).left).toBeGreaterThan(0);
+    // No live steps yet: the job's usual time minus what it ran; not started: all of it; finished: nothing.
+    expect(jobLeft(data, { name: "build", status: "in_progress", started_at: at(now - 44), steps: [] }, now).left).toBe(300);
+    expect(jobLeft({ ...data, state: "queued" }, undefined, now)).toEqual({ left: 344, started: false, begun: 0 });
+    expect(jobLeft(data, { name: "build", status: "completed", conclusion: "success", started_at: at(now - 300) }, now).left).toBe(0);
   });
 });
 
