@@ -19,6 +19,7 @@ final class TourIntro: ObservableObject {
         reaction = Task { [weak self, replies] in
             do {
                 if settling { try await Task.sleep(for: .milliseconds(200)) }
+                guard !Task.isCancelled else { return }
                 self?.reply = TourReply(text: nil)
                 let line = await replies.next(key, in: group)
                 guard !Task.isCancelled else { return }

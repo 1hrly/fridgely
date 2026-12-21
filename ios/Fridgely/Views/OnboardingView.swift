@@ -165,6 +165,7 @@ struct OnboardingView: View {
                 case (.food, 1): kitchen.diet = .vegetarian
                 case (.food, 2): kitchen.diet = .vegan
                 case (.food, 3): kitchen.avoid = ["Walnuts"]
+                case (.food, 4): kitchen.diet = .any
                 case (.cooking, 1): kitchen.confident = true
                 case (.cooking, 2): kitchen.equipment.insert(.microwave)
                 case (.cooking, 3): kitchen.equipment.remove(.stovetop)

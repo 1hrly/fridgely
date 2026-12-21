@@ -19,12 +19,23 @@ struct TourReply: Identifiable {
 @MainActor
 final class TourReplies {
     var consent: TourConsent?
+    #if IPHONE_PREVIEW
+    private var diagnosticRequestSent = false
+    #endif
     private var available: [String: [String]] = [:]
     private var shown = Set<String>()
     private var fetching: [TourGroup: Task<Void, Never>] = [:]
 
     func prepare(_ group: TourGroup) {
         guard fetching[group] == nil, let consent else { return }
+        #if IPHONE_PREVIEW
+        // Each of the four synthetic pages gets exactly one attempt, even
+        // when a provider timeout or a duplicate leaves an option empty.
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+            guard !diagnosticRequestSent else { return }
+            diagnosticRequestSent = true
+        }
+        #endif
         fetching[group] = Task { [weak self] in
             let batch = try? await APIClient.shared.tourReplies(group, consent: consent)
             guard let self else { return }
