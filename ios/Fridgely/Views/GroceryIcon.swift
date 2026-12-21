@@ -1,7 +1,14 @@
 import SwiftUI
 
 enum GroceryIcon {
+    // The artwork table compares hundreds of names, and every row asks again on each render.
+    private static let matches = ValueMemo<String, ImageResource>(limit: 1024)
+
     static func image(for name: String, category: String? = nil) -> ImageResource {
+        matches.value(for: "\(category ?? "")\u{1F}\(name)") { match(name, category: category) }
+    }
+
+    private static func match(_ name: String, category: String?) -> ImageResource {
         // Prefer the food over its flavour ("strawberry yogurt") and match whole words
         // so that "pineapple", "eggplant" and "buttermilk" keep their own silhouettes.
         let words = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))

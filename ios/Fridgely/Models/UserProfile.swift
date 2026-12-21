@@ -35,14 +35,34 @@ final class UserProfile {
     var avatarIcon: String?
     @Attribute(.externalStorage) var avatarPhoto: Data?
 
+    // Views read these on every render and the history keeps up to 600 events, so decode
+    // each stored version once instead of on every read.
     var kitchen: Kitchen {
-        get { kitchenData.flatMap { try? JSONDecoder().decode(Kitchen.self, from: $0) } ?? Kitchen() }
-        set { kitchenData = try? JSONEncoder().encode(newValue) }
+        get {
+            let data = kitchenData
+            return ProfileCache.kitchen.value(for: data) {
+                data.flatMap { try? JSONDecoder().decode(Kitchen.self, from: $0) } ?? Kitchen()
+            }
+        }
+        set {
+            // Unchanged settings must not trigger a save and a redraw of every view that reads them.
+            let data = try? JSONEncoder().encode(newValue)
+            if data != kitchenData { kitchenData = data }
+        }
     }
 
     var memory: KitchenMemory {
-        get { memoryData.flatMap { try? JSONDecoder().decode(KitchenMemory.self, from: $0) } ?? KitchenMemory() }
-        set { memoryData = try? JSONEncoder().encode(newValue) }
+        get {
+            let data = memoryData
+            return ProfileCache.memory.value(for: data) {
+                data.flatMap { try? JSONDecoder().decode(KitchenMemory.self, from: $0) } ?? KitchenMemory()
+            }
+        }
+        set {
+            // Opening the app records a visit at most every 30 minutes; skip the rewrite otherwise.
+            let data = try? JSONEncoder().encode(newValue)
+            if data != memoryData { memoryData = data }
+        }
     }
 
     init(name: String, age: Int, gender: Gender, checkinHour: Int, createdAt: Date = .now) {
@@ -59,7 +79,11 @@ final class UserProfile {
 
     var checkinTimeLabel: String {
         guard kitchen.smartTiming else { return Self.label(forHour: checkinHour) }
-        let minutes = memory.decisionMinutes(on: .now, fallback: checkinHour)
+        // Scanning six weeks of history is costly, so reuse the answer within the same minute.
+        let now = Date.now
+        let key = ProfileCache.TimingKey(memory: memoryData, fallback: checkinHour, calendar: .current,
+                                          minute: (now.timeIntervalSinceReferenceDate / 60).rounded(.down))
+        let minutes = ProfileCache.timing.value(for: key) { memory.decisionMinutes(on: now, fallback: checkinHour) }
         let date = Calendar.current.date(from: DateComponents(hour: minutes / 60, minute: minutes % 60)) ?? .now
         return date.formatted(date: .omitted, time: .shortened)
     }
@@ -68,6 +92,20 @@ final class UserProfile {
         let date = Calendar.current.date(from: DateComponents(hour: hour)) ?? .now
         return date.formatted(date: .omitted, time: .shortened)
     }
+}
+
+// Decoded values are keyed by the stored bytes, so a change always decodes afresh.
+nonisolated private enum ProfileCache {
+    struct TimingKey: Equatable {
+        let memory: Data?
+        let fallback: Int
+        let calendar: Calendar
+        let minute: Double
+    }
+
+    static let kitchen = RecentValue<Data?, Kitchen>()
+    static let memory = RecentValue<Data?, KitchenMemory>()
+    static let timing = RecentValue<TimingKey, Int>()
 }
 
 // A different provider or a material change to the data shared requires a new opt-in.

@@ -32,6 +32,12 @@ enum AvatarArt {
 
 nonisolated enum AvatarPhoto {
     static let side: CGFloat = 256
+    private static let decoded = RecentValue<Data?, UIImage?>()
+
+    /// The header redraws often, so decode the saved photo once rather than on every render.
+    static func image(from data: Data?) -> UIImage? {
+        decoded.value(for: data) { data.flatMap { UIImage(data: $0) } }
+    }
 
     /// Center-crop to a small square JPEG so the profile never stores the full-size original.
     static func square(from data: Data) -> Data? {
@@ -54,7 +60,7 @@ struct ProfileAvatar: View {
 
     var body: some View {
         Group {
-            if let data = profile.avatarPhoto, let image = UIImage(data: data) {
+            if let image = AvatarPhoto.image(from: profile.avatarPhoto) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()

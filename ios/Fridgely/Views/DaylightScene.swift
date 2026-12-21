@@ -291,61 +291,165 @@ private struct Hills: Shape {
     }
 }
 
-private struct SkyMotion: View {
+// The birds, clouds and stars are Core Animation loops. The render server moves them, so the
+// sky behind every page no longer wakes the app to redraw a canvas for each frame.
+private struct SkyMotion: UIViewRepresentable {
     let hour: Int
     let paused: Bool
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: paused)) { tick in
-            let time = paused ? 4.0 : tick.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                switch hour {
-                case 6...9, 16...18:
-                    flock(in: &context, size: size, time: time, evening: hour >= 16)
-                case 10...15:
-                    for i in 0..<3 {
-                        let progress = (time / 54 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
-                        let x = progress * (size.width + 100) - 50
-                        let y = size.height * (0.36 + Double(i) * 0.18)
-                        let cloud = context.resolve(Image(.iconCloud).renderingMode(.template))
-                        var layer = context
-                        layer.opacity = 0.55
-                        var whiteCloud = cloud
-                        whiteCloud.shading = .color(.white)
-                        layer.draw(whiteCloud, in: CGRect(x: x - 35, y: y - 35, width: 70, height: 70))
-                    }
-                default:
-                    for i in 0..<26 {
-                        let x = size.width * Double((i * 37 + 5) % 100) / 100
-                        let y = size.height * Double(15 + (i * 29) % 68) / 100
-                        let r = i.isMultiple(of: 4) ? 2.4 : 1.3
-                        let alpha = 0.72 + 0.28 * sin(time * 1.6 + Double(i))
-                        let dot = CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)
-                        context.fill(Path(ellipseIn: dot), with: .color(.white.opacity(alpha)))
-                    }
-                }
+    func makeUIView(context: Context) -> SkyMotionView { SkyMotionView() }
+
+    func updateUIView(_ view: SkyMotionView, context: Context) {
+        view.show(hour: hour, paused: paused)
+    }
+}
+
+private final class SkyMotionView: UIView {
+    private enum Scene { case morning, evening, day, night }
+    private var scene: Scene?
+    private var paused = true
+    private var built: (scene: Scene, paused: Bool, size: CGSize)?
+
+    // A white cut-out of the cloud, like the template-rendered drawing it replaces.
+    private static let cloud: CGImage? = {
+        let rect = CGRect(x: 0, y: 0, width: 70, height: 70)
+        return UIGraphicsImageRenderer(size: rect.size).image { context in
+            UIImage(resource: .iconCloud).draw(in: rect)
+            UIColor.white.setFill()
+            context.fill(rect, blendMode: .sourceIn)
+        }.cgImage
+    }()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    func show(hour: Int, paused: Bool) {
+        scene = switch hour {
+        case 6...9: .morning
+        case 16...18: .evening
+        case 10...15: .day
+        default: .night
+        }
+        self.paused = paused
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let scene, bounds.width > 0, bounds.height > 0 else { return }
+        if let built, built.scene == scene, built.paused == paused, built.size == bounds.size { return }
+        built = (scene, paused, bounds.size)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        // Reduce Motion and inactive scenes hold the same still frame as before.
+        let time = paused ? 4 : Date.timeIntervalSinceReferenceDate
+        switch scene {
+        case .morning, .evening: addFlock(evening: scene == .evening, time: time)
+        case .day: addClouds(time: time)
+        case .night: addStars(time: time)
+        }
+        CATransaction.commit()
+    }
+
+    /// Repeats `value` over one period, starting where the clock is now, so every page's sky agrees.
+    private func loop(_ target: CALayer, _ keyPath: String, period: Double, time: Double, steps: Int,
+                      value: (Double) -> Any) {
+        let phase = time.truncatingRemainder(dividingBy: period)
+        guard !paused else {
+            target.setValue(value(phase), forKeyPath: keyPath)
+            return
+        }
+        let animation = CAKeyframeAnimation(keyPath: keyPath)
+        animation.values = (0...steps).map { value(period * Double($0) / Double(steps)) }
+        animation.keyTimes = (0...steps).map { NSNumber(value: Double($0) / Double(steps)) }
+        animation.calculationMode = .linear
+        animation.duration = period
+        animation.timeOffset = phase
+        animation.repeatCount = .infinity
+        animation.isRemovedOnCompletion = false
+        // Smoother than the 20 fps canvas, while letting the display slow down.
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+        target.add(animation, forKey: keyPath)
+    }
+
+    private func addFlock(evening: Bool, time: Double) {
+        let width = bounds.width
+        let altitude = bounds.height * (evening ? 0.53 : 0.42)
+        let color = UIColor(Color(hex: evening ? 0x563667 : 0x33649B)).cgColor
+        let flock = CALayer()
+        flock.frame = bounds
+        layer.addSublayer(flock)
+        // Morning birds fly left and evening birds right, crossing every 15 seconds.
+        loop(flock, "transform.translation.x", period: 15, time: time, steps: 1) { t in
+            (evening ? 1 : -1) * (t / 15 * (width + 132) - 20)
+        }
+        for i in 0..<(evening ? 5 : 3) {
+            let index = Double(i)
+            let span = 12 - index
+            let bird = CALayer()
+            bird.position = CGPoint(x: evening ? -21 * index : width + 21 * index,
+                                    y: altitude + (i.isMultiple(of: 2) ? index * 6 : -index * 5))
+            flock.addSublayer(bird)
+            loop(bird, "transform.translation.y", period: 2 * .pi / 0.8, time: time, steps: 32) { t in
+                7 * sin(t * 0.8 - index)
+            }
+            let wings = CAShapeLayer()
+            wings.fillColor = nil
+            wings.strokeColor = color
+            wings.lineWidth = 1.9
+            wings.lineCap = .round
+            wings.lineJoin = .round
+            bird.addSublayer(wings)
+            loop(wings, "path", period: 2 * .pi / 10, time: time, steps: 16) { t in
+                Self.bird(span: span, wing: span * (0.22 + 0.42 * sin(t * 10 + index * 2)))
             }
         }
     }
 
-    private func flock(in context: inout GraphicsContext, size: CGSize, time: Double, evening: Bool) {
-        let progress = (time / 15).truncatingRemainder(dividingBy: 1)
-        let lead = progress * (size.width + 132) - 20
-        let altitude = size.height * (evening ? 0.53 : 0.42)
-        for i in 0..<(evening ? 5 : 3) {
-            let index = Double(i)
-            let distance = lead - index * 21
-            let x = evening ? distance : size.width - distance
-            let offset = i.isMultiple(of: 2) ? index * 6 : -index * 5
-            let y = altitude + offset + 7 * sin(time * 0.8 - index)
-            let span = 12 - index
-            let wing = span * (0.22 + 0.42 * sin(time * 10 + index * 2))
-            var bird = Path()
-            bird.move(to: CGPoint(x: x - span, y: y - wing))
-            bird.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: x - span * 0.4, y: y - 5))
-            bird.addQuadCurve(to: CGPoint(x: x + span, y: y - wing), control: CGPoint(x: x + span * 0.4, y: y - 5))
-            context.stroke(bird, with: .color(Color(hex: evening ? 0x563667 : 0x33649B)),
-                           style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
+    private static func bird(span: Double, wing: Double) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -span, y: -wing))
+        path.addQuadCurve(to: .zero, control: CGPoint(x: -span * 0.4, y: -5))
+        path.addQuadCurve(to: CGPoint(x: span, y: -wing), control: CGPoint(x: span * 0.4, y: -5))
+        return path
+    }
+
+    private func addClouds(time: Double) {
+        let width = bounds.width
+        for i in 0..<3 {
+            let cloud = CALayer()
+            cloud.contents = Self.cloud
+            cloud.bounds = CGRect(x: 0, y: 0, width: 70, height: 70)
+            cloud.opacity = 0.55
+            cloud.position = CGPoint(x: -50, y: bounds.height * (0.36 + Double(i) * 0.18))
+            layer.addSublayer(cloud)
+            // Each cloud drifts across in 54 seconds, a third of a lap apart.
+            loop(cloud, "position.x", period: 54, time: time + Double(i) * 18, steps: 1) { t in
+                t / 54 * (width + 100) - 50
+            }
+        }
+    }
+
+    private func addStars(time: Double) {
+        for i in 0..<26 {
+            let radius = i.isMultiple(of: 4) ? 2.4 : 1.3
+            let star = CALayer()
+            star.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
+            star.cornerRadius = radius
+            star.backgroundColor = UIColor.white.cgColor
+            star.position = CGPoint(x: bounds.width * Double((i * 37 + 5) % 100) / 100,
+                                    y: bounds.height * Double(15 + (i * 29) % 68) / 100)
+            layer.addSublayer(star)
+            loop(star, "opacity", period: 2 * .pi / 1.6, time: time, steps: 24) { t in
+                Float(0.72 + 0.28 * sin(t * 1.6 + Double(i)))
+            }
         }
     }
 }

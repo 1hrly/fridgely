@@ -61,15 +61,13 @@ struct ShelfArt: View {
     let item: FridgeItem
     let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse = false
 
     var body: some View {
         let status = item.freshness
         FridgeIcon(GroceryIcon.image(for: item.name, category: item.category), size: size)
             .background {
                 if status != .fresh {
-                    Circle().fill(status.marker.opacity(0.32)).blur(radius: 6)
-                        .scaleEffect(pulse && !reduceMotion ? 1.18 : 0.95)
+                    FreshnessHalo(color: status.marker, size: size, pulsing: status == .expired && !reduceMotion)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -77,10 +75,6 @@ struct ShelfArt: View {
             }
             .overlay(alignment: .bottomLeading) {
                 if item.reserved || item.claimedBy != nil { FridgeIcon(.kitLock, size: 20) }
-            }
-            .onAppear {
-                guard !reduceMotion, status == .expired else { return }
-                withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true }
             }
     }
 }

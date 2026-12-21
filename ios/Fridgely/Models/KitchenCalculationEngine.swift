@@ -18,11 +18,35 @@ nonisolated struct Macros: Codable, Equatable, Sendable {
 // The app installs a lookup over downloaded reference storage times. Standalone checks leave it empty.
 nonisolated enum StorageTimes {
     typealias Lookup = @Sendable (_ name: String, _ zone: InventoryBatch.Zone, _ opened: Bool) -> Double?
-    private static let lookup = Mutex<Lookup?>(nil)
+    // Matching a name ranks many FoodKeeper rows and every expiry label asks on each render,
+    // so answers are kept until a different table is installed.
+    private struct State {
+        var lookup: Lookup?
+        var generation = 0
+        var answers: [String: Double?] = [:]
+    }
+    private static let state = Mutex(State())
 
-    static func install(_ newValue: Lookup?) { lookup.withLock { $0 = newValue } }
+    static func install(_ newValue: Lookup?) {
+        state.withLock {
+            $0.lookup = newValue
+            $0.generation += 1
+            $0.answers.removeAll()
+        }
+    }
+
     static func hours(_ name: String, _ zone: InventoryBatch.Zone, _ opened: Bool) -> Double? {
-        lookup.withLock { $0 }?(name, zone, opened)
+        let key = "\(zone.rawValue) \(opened) \(name)"
+        let (cached, lookup, generation) = state.withLock { ($0.answers[key], $0.lookup, $0.generation) }
+        if let cached { return cached }
+        guard let lookup else { return nil }
+        let hours = lookup(name, zone, opened)
+        state.withLock {
+            guard $0.generation == generation else { return }
+            if $0.answers.count >= 2048 { $0.answers.removeAll(keepingCapacity: true) }
+            $0.answers[key] = hours
+        }
+        return hours
     }
 }
 
