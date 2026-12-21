@@ -41,17 +41,17 @@ tour.post("/tour", async c => {
   const parsed = input.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
   const choices = groups[parsed.data.group];
-  const schema = z.strictObject(Object.fromEntries(Object.keys(choices).map(key => [key, z.array(z.string()).length(2)])));
+  const schema = z.strictObject(Object.fromEntries(Object.keys(choices).map(key => [key, z.array(z.string().meta({ maxLength: 24 })).length(2)])));
   const styles = ["tiny kitchen puns", "curious questions", "unexpected food pairings", "playful fridge observations", "mini kitchen adventures"];
   const style = styles[Math.floor(Math.random() * styles.length)];
   return structuredResponse(c, {
-    model: c.env.TEXT_MODEL, temperature: 1, max_tokens: 960,
+    model: c.env.TOUR_MODEL, temperature: 1, max_tokens: 480,
     response_format: { type: "json_schema", json_schema: {
       name: "tour", strict: true, schema: z.toJSONSchema(schema, { target: "draft-7" }),
     } },
     messages: [
       { role: "system", content: `You're Sprig, a friendly talking fridge reacting to each independent setup choice.
-Write two very different spontaneous English lines per key. 3-7 words, under 48 characters. Mix warm wit with ${style}.
+Write two distinct tiny English exclamations or questions per key. Each must be just 2 or 3 words, 18 characters or fewer. Use a concrete food or playful kitchen detail, never a generic confirmation. Mix warm wit with ${style}.
 Be specific to the choice. Vary openings and rhythm. Diet ideas must fit that diet. Never presume dislikes.
 For personal details use neutral acknowledgments without repeating or guessing identity, age or name.
 No stereotypes, body commentary, health advice, safety assurances, shaming or claims of saving data or enabling settings.
@@ -59,8 +59,13 @@ Plain text only. No labels, hashtags, links, markup or emoji.` },
       { role: "user", content: JSON.stringify(choices) },
     ],
   }, schema, lines => {
-    const replies = Object.fromEntries(Object.entries(lines).map(([key, variants]) => [key, variants.filter(line =>
-      line.trim().length >= 3 && line.length <= 52 && !/[\r\n<>#*]|https?:|www\./i.test(line))]));
+    // Bound each line independently so a verbose option cannot sink a whole page.
+    const replies = Object.fromEntries(Object.entries(lines).map(([key, variants]) => {
+      const short = variants.map(line => line.trim()).filter(line =>
+        line.length >= 3 && line.length <= 24 && line.split(/\s+/).length <= 4
+        && !/[\r\n\u2028\u2029<>#*]|https?:|www\./i.test(line));
+      return [key, [...new Set(short)]];
+    }));
     return Object.values(replies).some(v => v.length) ? { replies } : null;
-  }, { timeoutMs: 14000, xai: false });
+  }, { timeoutMs: 6000, xai: false });
 });

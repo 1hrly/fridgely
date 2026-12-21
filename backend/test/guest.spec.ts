@@ -50,8 +50,13 @@ it("generates fresh moderated tour options without receiving personal answers", 
   const mock = vi.fn().mockImplementation((_url, init) => {
     const body = JSON.parse(init.body);
     expect(body.guardrails).toBeDefined();
+    expect(body.model).toBe("deepseek-v4-1-flash-1017");
     const options = JSON.parse(body.messages[1].content);
     const lines = Object.fromEntries(Object.keys(options).map(key => [key, ["New idea?", "Another one?"]]));
+    if (options.vegan) {
+      lines.vegan = ["Oat latte?", "Here is something very long that will wrap"];
+      lines.vegetarian = ["A B C D E", "Two\nlines"];
+    }
     return Response.json({ choices: [{ message: { content: JSON.stringify(lines) } }] });
   });
   mockMistral(mock);
@@ -63,7 +68,7 @@ it("generates fresh moderated tour options without receiving personal answers", 
     const response = await post("tour", { group, consent: 1 });
     expect(response.headers.get("Cache-Control")).toContain("no-store");
     expect(response.status).toBe(200);
-    if (group === "meals") expect(await response.json()).toMatchObject({ replies: { vegan: ["New idea?", "Another one?"] } });
+    if (group === "meals") expect(await response.json()).toMatchObject({ replies: { vegan: ["Oat latte?"], vegetarian: [] } });
   }
   expect(mock).toHaveBeenCalledTimes(5);
 });

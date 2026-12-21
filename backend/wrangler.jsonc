@@ -40,6 +40,7 @@
   "vars": {
     "XAI_VISION_MODEL": "grok-4.20-0309-non-reasoning",
     "FRIDGE_MODEL": "mistral-medium-latest",
+    "TOUR_MODEL": "deepseek-v4-1-flash-1017",
     "COUNT_MODEL": "deepseek-v4-1-flash-1017",
     "VISION_MODEL": "mistral-small-latest",
     "TEXT_MODEL": "mistral-small-latest",

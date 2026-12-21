@@ -38,7 +38,7 @@ Routes (`501` = stub):
 | `GET /health` | done |
 | `GET /privacy`, `GET/POST /support` | public policy and contact form |
 | `POST /auth/preview` | Legacy assistant sessions for older previews |
-| `POST /guest/tour` | Both builds request fresh Mistral reactions for fixed option groups with permission for this tour only. Uses guest limits. No selected answers are sent. |
+| `POST /guest/tour` | Both builds request short DeepSeek Flash reactions via Mistral for fixed option groups with permission for this tour only. Uses guest limits. No selected answers are sent. |
 | `POST /guest/{assistant,scans,recipes/optimize,reports}` | Rate-limited preview access |
 | `POST /auth/apple` | Apple identity token to assistant session by default, `inventory`, `household` with `terms: 1`, or a five-minute `delete` session |
 | `GET`, `POST /v1/household` | shared list, invites, claims, shopping status, reports and blocking; household session only |
