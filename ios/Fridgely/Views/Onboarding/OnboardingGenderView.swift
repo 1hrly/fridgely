@@ -5,11 +5,7 @@ struct OnboardingGenderView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OnboardingPage(
-            title: "What's your gender?",
-            message: "This is just for your profile. It's fine to keep it private.",
-            artHeight: 160
-        ) {
+        OnboardingPage(prompt: .gender) {
             GroceryArt(mascot: gender?.onboardingMascot ?? .fridgeHug)
         } accessory: {
             VStack(spacing: 10) {
@@ -20,7 +16,7 @@ struct OnboardingGenderView: View {
                     } label: {
                         HStack {
                             Text(option.label)
-                                .font(selected ? FridgeType.label : FridgeType.body)
+                                .font(selected ? TourType.label : TourType.body)
                                 .multilineTextAlignment(.leading)
                             Spacer()
                             KitRadio(selected: selected)
@@ -28,7 +24,7 @@ struct OnboardingGenderView: View {
                         .padding(.horizontal, DS.screenPadding)
                         .padding(.vertical, 12)
                         .frame(minHeight: 56)
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(TourType.ink)
                         .softSurface(fill: selected ? Palette.lilac : Palette.surface)
                         .contentShape(Rectangle())
                     }

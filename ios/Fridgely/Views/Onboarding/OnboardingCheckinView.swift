@@ -2,23 +2,52 @@ import SwiftUI
 
 struct CheckinTimePicker<Settings: View>: View {
     @Binding var checkinHour: Int
-    let title: LocalizedStringKey
+    var title: LocalizedStringKey = "Daily check-in"
     var isOnboarding = false
     @ViewBuilder let settings: () -> Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if isOnboarding {
+            OnboardingPage(prompt: .checkin) {
+                GroceryArt(mascot: Daylight(hour: checkinHour).onboardingMascot)
+                    .phaseAnimator([false, true], trigger: checkinHour) { art, raised in
+                        art.scaleEffect(raised && !reduceMotion ? 1.04 : 1, anchor: .bottom)
+                    } animation: { raised in
+                        raised ? .easeOut(duration: 0.12) : .spring(duration: 0.26)
+                    }
+            } accessory: {
+                VStack(spacing: 0) { hours(wheelHeight: 146) }
+            }
+        } else {
+            editor
+        }
+    }
+
+    @ViewBuilder private func hours(wheelHeight: CGFloat) -> some View {
+        Picker("Check-in time", selection: $checkinHour) {
+            ForEach(0..<24, id: \.self) { hour in
+                Text(UserProfile.label(forHour: hour)).font(isOnboarding ? TourType.heading : FridgeType.heading).tag(hour)
+            }
+        }
+        .pickerStyle(.wheel)
+        .frame(height: wheelHeight)
+        .clipped()
+        Color.clear.frame(height: DS.itemSpacing)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) { presets }
+            VStack(spacing: 2) { presets }
+        }
+        .kitSegmentedControl()
+    }
+
+    private var editor: some View {
         GeometryReader { proxy in
             let scene = Daylight(hour: checkinHour)
             let size = max(0, min(proxy.size.width * 0.64, proxy.size.height * 0.32))
             ScrollView {
                 VStack(spacing: 0) {
-                    GroceryArt(mascot: isOnboarding ? scene.onboardingMascot : scene.checkinMascot)
-                        .phaseAnimator([false, true], trigger: checkinHour) { art, raised in
-                            art.scaleEffect(raised && isOnboarding && !reduceMotion ? 1.04 : 1, anchor: .bottom)
-                        } animation: { raised in
-                            raised ? .easeOut(duration: 0.12) : .spring(duration: 0.26)
-                        }
+                    GroceryArt(mascot: scene.checkinMascot)
                         .frame(width: size, height: size)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: checkinHour)
                     VStack(spacing: 10) {
@@ -35,20 +64,7 @@ struct CheckinTimePicker<Settings: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)
                     Spacer(minLength: 8)
-                    Picker("Check-in time", selection: $checkinHour) {
-                        ForEach(0..<24, id: \.self) { hour in
-                            Text(UserProfile.label(forHour: hour)).font(FridgeType.heading).tag(hour)
-                        }
-                    }
-                    .pickerStyle(.wheel)
-                    .frame(height: min(182, max(134, proxy.size.height * 0.26)))
-                    .clipped()
-                    Spacer(minLength: 12)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 2) { presets }
-                        VStack(spacing: 2) { presets }
-                    }
-                    .kitSegmentedControl()
+                    hours(wheelHeight: min(182, max(134, proxy.size.height * 0.26)))
                     settings()
                 }
                 .frame(maxWidth: 440)

@@ -114,6 +114,14 @@ final class AppMusic: NSObject, AVAudioPlayerDelegate {
         return player
     }
 
+    // Spoken guidance has its own mute preference but shares the ambient
+    // session so it respects the silent switch even with music turned off.
+    func prepareTourSpeech() -> Bool {
+        guard !disabled, active, !cooking, !otherAudioPlaying else { return false }
+        activateSession()
+        return AVAudioSession.sharedInstance().category == .ambient
+    }
+
     private func activateSession() {
         let session = AVAudioSession.sharedInstance()
         if session.category != .ambient { try? session.setCategory(.ambient, mode: .default) }

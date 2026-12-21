@@ -43,9 +43,9 @@ struct WelcomeLettering: View {
             }
         }
         // The scaled metric above already accounts for Dynamic Type.
-        .font(.custom("PlusJakartaSans-Medium", fixedSize: size))
+        .font(TourType.headline(size))
         .tracking(-size * 0.04)
-        .foregroundStyle(Color(hex: 0x053D38)) // Sprig’s outline
+        .foregroundStyle(TourType.ink)
         .lineLimit(1)
         .fixedSize()
         // Bubbles are positioned against the headline, so they shrink with it.
@@ -111,7 +111,7 @@ private struct GreetingBubble: View {
     var body: some View {
         let tail = font * 0.34
         Text(greeting.word)
-            .font(.custom("PlusJakartaSans-Medium", fixedSize: font))
+            .font(.system(size: font, weight: .semibold, design: .rounded))
             .tracking(-font * 0.01)
             .foregroundStyle(greeting.tone.ink)
             .lineLimit(1)

@@ -6,6 +6,7 @@ struct OnboardingCompletionView: View {
     let gender: Gender
     let checkinHour: Int
     @Binding var kitchen: Kitchen
+    let replay: Bool
 
     private var mealSummary: String {
         let diet = kitchen.diet == .any ? "" : " " + kitchen.diet.rawValue.lowercased()
@@ -13,19 +14,16 @@ struct OnboardingCompletionView: View {
     }
 
     var body: some View {
-        OnboardingPage(
-            title: "You're all set, \(name)!",
-            message: mealSummary
-        ) {
+        OnboardingPage(prompt: .done(replay: replay), personalizedTitle: "You're all set, \(name)!") {
             KitchenArt(kitchen: kitchen, scene: .done)
         } accessory: {
-            VStack(alignment: .leading, spacing: DS.sectionSpacing) {
+            VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(name)
-                            .font(FridgeType.heading)
+                            .font(TourType.heading)
                         Text("\(age) years old, \(gender.label)")
-                            .font(FridgeType.detail)
+                            .font(TourType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     Spacer()
@@ -34,7 +32,7 @@ struct OnboardingCompletionView: View {
                 }
                 LabeledContent {
                     Text(UserProfile.label(forHour: checkinHour))
-                        .font(FridgeType.label)
+                        .font(TourType.label)
                         .foregroundStyle(Color.accentColor)
                 } label: {
                     Label {
@@ -42,28 +40,31 @@ struct OnboardingCompletionView: View {
                     } icon: {
                         FridgeIcon(.kitClock).foregroundStyle(Palette.violetFill)
                     }
-                    .font(FridgeType.detail)
+                    .font(TourType.detail)
                 }
+                Text(mealSummary)
+                    .font(TourType.detail)
+                    .foregroundStyle(TourType.ink)
                 Divider()
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: DS.itemSpacing) {
                         KitchenPreferences(kitchen: $kitchen)
-                        Text("Appliances").font(FridgeType.label)
+                        Text("Appliances").font(TourType.label)
                         KitchenAppliances(kitchen: $kitchen)
                         Text("You can change these anytime in Profile > My kitchen.")
-                            .font(FridgeType.detail)
+                            .font(TourType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     .padding(.top, 14)
                 } label: {
                     Label("Personalize my kitchen", fridgeIcon: .kitBookOpen)
-                        .font(FridgeType.label)
+                        .font(TourType.label)
                         .frame(minHeight: 44)
                 }
                 .tint(Palette.violetFill)
             }
             .padding(DS.cardPadding)
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(TourType.ink)
             .softSurface()
         }
     }

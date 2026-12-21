@@ -10,16 +10,13 @@ struct OnboardingNameView: View {
     }
 
     var body: some View {
-        OnboardingPage(
-            title: "What's your name?",
-            message: "What should we call you when you open your fridge?"
-        ) {
+        OnboardingPage(prompt: .name) {
             GroceryArt(mascot: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .fridgePencil : .fridgeAutograph)
         } accessory: {
             HStack(spacing: DS.itemSpacing) {
                 KitAvatar(initials: initials, size: 40)
                 TextField("Your name", text: $name)
-                    .font(FridgeType.body)
+                    .font(TourType.body)
                     .textContentType(.givenName)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()

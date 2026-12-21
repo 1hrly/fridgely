@@ -26,6 +26,7 @@ struct OnboardingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let replay: Bool
+    @StateObject private var narrator = TourNarrator()
     @State private var step = Step.welcome
     @State private var intro = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -105,8 +106,15 @@ struct OnboardingView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer.opacity(stage == 5 ? 1 : 0).allowsHitTesting(stage == 5)
         }
-        .foregroundStyle(Palette.ink)
-        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .onboarding, intro: stage)
+        .environmentObject(narrator)
+        .environment(\.tourTypography, true)
+        .foregroundStyle(TourType.ink)
+        .font(TourType.body)
+        .fridgeBackground(hour: landscapeHour, framing: step == .welcome ? .welcome : .tour, intro: stage)
+        .onDisappear { narrator.stop() }
+        .onChange(of: age) { narrator.stop() }
+        .onChange(of: checkinHour) { narrator.stop() }
+        .onChange(of: kitchen) { narrator.stop() }
         .task {
             if step == .welcome { AppMusic.shared.playOpening() }
             guard stage == 0 else { intro = 5; return }
@@ -157,6 +165,7 @@ struct OnboardingView: View {
     private var closePreview: some View {
         Button {
             Haptics.tap()
+            narrator.stop()
             dismiss()
         } label: { FridgeIcon(.kitX) }
         .accessibilityLabel("Close preview")
@@ -176,7 +185,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 KitCircularProgress(value: Double(position), total: Double(count), color: step.progressColor)
                     .accessibilityHidden(true)
-                Text("Step \(position) of \(count)").font(FridgeType.detail.monospacedDigit())
+                Text("Step \(position) of \(count)").font(TourType.detail.monospacedDigit())
                     .contentTransition(.numericText())
             }
             .padding(.horizontal, 10)
@@ -242,6 +251,7 @@ struct OnboardingView: View {
     }
 
     private func go(to next: Step) {
+        narrator.stop()
         movingBack = (steps.firstIndex(of: next) ?? 0) < position
         if next == .done {
             Haptics.notify(.success)
@@ -260,6 +270,7 @@ struct OnboardingView: View {
 
     private func advance() {
         guard canAdvance else { return }
+        narrator.stop()
         switch step {
         case .portions:
             skippedKitchen = false
@@ -320,43 +331,37 @@ struct OnboardingView: View {
         case .name:
             OnboardingNameView(name: $name, onContinue: { if canAdvance { advance() } })
         case .age:
-            OnboardingAgeView(name: trimmedName, age: $age)
+            OnboardingAgeView(age: $age)
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .portions:
-            KitchenQuestion(title: "Who are you cooking for?",
-                            message: "Dinner Deck uses your usual number of servings and meal goal.",
-                            kitchen: kitchen, scene: .portions) {
+            KitchenQuestion(kitchen: kitchen, scene: .portions) {
                 KitchenPortions(kitchen: $kitchen)
             }
         case .food:
-            KitchenQuestion(title: "Any food preferences?",
-                            message: "Choose a diet and tell us which ingredients to leave out of meal ideas.",
-                            kitchen: kitchen, scene: .food) {
+            KitchenQuestion(kitchen: kitchen, scene: .food) {
                 KitRadioGroup(title: "Diet", selection: $kitchen.diet,
                               options: Diet.allCases.map { ($0.rawValue, $0) })
                 FoodListField(title: "Foods to avoid (optional)", values: $kitchen.avoid)
                 Text("Always check ingredients. Filters can’t verify labels or cross-contact.")
-                    .font(FridgeType.detail)
+                    .font(TourType.detail)
                     .foregroundStyle(Palette.muted)
             }
         case .cooking:
-            KitchenQuestion(title: "How do you cook?",
-                            message: "We'll match recipes to your experience and the tools you have.",
-                            kitchen: kitchen, scene: .cooking) {
+            KitchenQuestion(kitchen: kitchen, scene: .cooking) {
                 KitchenSkill(kitchen: $kitchen)
-                Text("Appliances").font(FridgeType.label)
+                Text("Appliances").font(TourType.label)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: DS.cardPadding)], spacing: 0) {
                     KitchenAppliances(kitchen: $kitchen)
                 }
             }
         case .checkin:
-            CheckinTimePicker(checkinHour: $checkinHour, title: "Pick your check-in time", isOnboarding: true) { EmptyView() }
+            CheckinTimePicker(checkinHour: $checkinHour, isOnboarding: true) { EmptyView() }
         case .notifications:
-            OnboardingNotificationsView(checkinHour: checkinHour)
+            OnboardingNotificationsView(checkinHour: checkinHour, replay: replay)
         case .done:
             OnboardingCompletionView(name: trimmedName, age: age, gender: gender ?? .undisclosed,
-                                     checkinHour: checkinHour, kitchen: $kitchen)
+                                     checkinHour: checkinHour, kitchen: $kitchen, replay: replay)
         }
     }
 }

@@ -1,17 +1,13 @@
 import SwiftUI
 
 struct OnboardingAgeView: View {
-    let name: String
     @Binding var age: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let ages = 13...100
     private let spacing: CGFloat = 20
 
     var body: some View {
-        OnboardingPage(
-            title: "How old are you?",
-            message: "Nice to meet you, \(name). Slide the ruler or tap to adjust."
-        ) {
+        OnboardingPage(prompt: .age) {
             GroceryArt(mascot: .fridgeBirthday)
                 .phaseAnimator([false, true], trigger: age) { art, raised in
                     art.scaleEffect(raised && !reduceMotion ? 1.055 : 1, anchor: .bottom)
@@ -25,12 +21,12 @@ struct OnboardingAgeView: View {
                     Spacer()
                     VStack(spacing: 0) {
                         Text("\(age)")
-                            .fridgeHeading(FridgeType.hero.monospacedDigit(), color: .accentColor)
+                            .fridgeHeading(Font.system(.largeTitle, design: .rounded, weight: .heavy).monospacedDigit(), color: .accentColor)
                             .lineLimit(1)
                             .minimumScaleFactor(0.55)
                             .contentTransition(.numericText())
                         Text("years old")
-                            .font(FridgeType.detail)
+                            .font(TourType.detail)
                             .foregroundStyle(Palette.muted)
                     }
                     .accessibilityElement(children: .ignore)

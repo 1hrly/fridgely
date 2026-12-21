@@ -57,14 +57,14 @@ struct MascotBounds: PreferenceKey {
 
 struct DaylightScene: View {
     enum Framing {
-        case welcome, onboarding, fridge, header, list
+        case welcome, tour, onboarding, fridge, header, list
 
         var hasTextOverSky: Bool { self == .header || self == .list }
 
         // Place the horizon at the mascot's feet, or below the rows on denser screens.
         var horizon: CGFloat {
             switch self {
-            case .welcome: 0.43
+            case .welcome, .tour: 0.43
             case .onboarding, .fridge: 0.34
             case .header: 0.26
             case .list: 0.65
@@ -101,7 +101,8 @@ struct DaylightScene: View {
     private func landscape(_ hour: Int) -> some View {
         let light = Daylight(hour: hour)
         let horizon = framing.horizon
-        let illustrated = framing == .fridge || framing == .welcome
+        let creamHill = framing == .welcome || framing == .tour
+        let illustrated = framing == .fridge || creamHill
         let canvas = illustrated ? Palette.ivory : Palette.canvas
         let nightSky = illustrated && light.night
         let sky: [Color] = if nightSky {
@@ -133,16 +134,16 @@ struct DaylightScene: View {
                         Hills(horizon: (ground - side * 0.16) / height)
                             .fill(illustrated ? (light.night ? Palette.berry : Palette.watermelon) : light.ridge)
                         Group {
-                            if framing == .welcome {
+                            if creamHill {
                                 // Warm cream so the headline and mascot lead, not the hill.
-                                SkateHill(ground: ground, side: side).fill(Color(hex: 0xFFF0D4))
+                                SkateHill(ground: ground, side: framing == .tour ? max(side, bounds.size.width * 0.74) : side).fill(Color(hex: 0xFFF0D4))
                             } else {
                                 Meadow(ground: ground, side: side).fill(illustrated ? Palette.honey : light.hill)
                             }
                         }
                         .offset(y: intro >= 2 ? 0 : 48)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.53).delay(0.09), value: intro >= 2)
-                        if framing != .welcome {
+                        if !creamHill {
                             LinearGradient(colors: [.clear, canvas.opacity(illustrated ? 1 : 0.96)],
                                            startPoint: UnitPoint(x: 0.5, y: ground / height),
                                            endPoint: UnitPoint(x: 0.5, y: (ground + 55) / height))

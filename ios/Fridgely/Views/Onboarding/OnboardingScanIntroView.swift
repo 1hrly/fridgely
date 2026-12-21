@@ -2,14 +2,11 @@ import SwiftUI
 
 struct OnboardingScanIntroView: View {
     var body: some View {
-        OnboardingPage(
-            title: "Snap your fridge",
-            message: "Take one photo, review what Fridgely spots, and choose what to keep."
-        ) {
+        OnboardingPage(prompt: .scan) {
             GroceryArt(mascot: .fridgeCamera)
         } accessory: {
             Label("You can also add items by hand.", fridgeIcon: .kitEdit)
-                .font(FridgeType.detail)
+                .font(TourType.detail)
                 .foregroundStyle(Palette.muted)
                 .padding(.vertical, 12)
         }

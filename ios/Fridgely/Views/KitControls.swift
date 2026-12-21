@@ -1,5 +1,26 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var tourTypography = false
+}
+
+// Shared controls follow the tour's rounded type without restyling Profile.
+private struct KitFont: ViewModifier {
+    @Environment(\.tourTypography) private var tour
+    let regular: Font
+    let rounded: Font
+
+    func body(content: Content) -> some View {
+        content.font(tour ? rounded : regular)
+    }
+}
+
+extension View {
+    func kitFont(_ regular: Font, tour: Font) -> some View {
+        modifier(KitFont(regular: regular, rounded: tour))
+    }
+}
+
 // Apps SDK UI light variants, using the iOS control sizes (2xl and 3xl).
 enum KitTone {
     case secondary, info, discovery, warning, danger, success
@@ -60,7 +81,7 @@ struct KitButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(FridgeType.label)
+            .kitFont(FridgeType.label, tour: TourType.label)
             .multilineTextAlignment(.center)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .minimumScaleFactor(0.8)
@@ -141,7 +162,7 @@ struct KitAvatar: View {
                 if initials.isEmpty {
                     Image(.kitUser).resizable().padding(size * 0.2)
                 } else {
-                    Text(initials).font(FridgeType.medium(size * 0.4, relativeTo: .subheadline))
+                    Text(initials).kitFont(FridgeType.medium(size * 0.4, relativeTo: .subheadline), tour: TourType.label)
                         .lineLimit(1).minimumScaleFactor(0.5).padding(3)
                 }
             }
@@ -153,7 +174,7 @@ struct KitAvatar: View {
 extension View {
     func kitInput(focused: Bool = false, invalid: Bool = false) -> some View {
         textFieldStyle(.plain)
-            .font(FridgeType.body)
+            .kitFont(FridgeType.body, tour: TourType.body)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, DS.itemSpacing)
             .frame(height: DS.rowHeight)
@@ -173,7 +194,7 @@ extension View {
     }
 
     func kitSegment(selected: Bool, block: Bool = true) -> some View {
-        font(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline))
+        kitFont(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline), tour: TourType.detail.weight(.semibold))
             .foregroundStyle(selected ? Palette.violetFill : Palette.muted)
             .multilineTextAlignment(.center)
             .lineLimit(1).minimumScaleFactor(0.75)
@@ -191,7 +212,7 @@ extension View {
     }
 
     func kitBadge(_ tone: KitTone = .secondary) -> some View {
-        font(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline))
+        kitFont(FridgeType.medium(KitToken.textSM, relativeTo: .subheadline), tour: TourType.detail.weight(.semibold))
             .foregroundStyle(tone.text)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -230,8 +251,8 @@ struct KitAlert: View {
         HStack(alignment: .top, spacing: DS.itemSpacing) {
             FridgeIcon(tone == .info ? .kitInfoCircle : .kitWarning, size: 20)
             VStack(alignment: .leading, spacing: 4) {
-                if let title { Text(title).font(FridgeType.label) }
-                Text(message).font(FridgeType.detail).fixedSize(horizontal: false, vertical: true)
+                if let title { Text(title).kitFont(FridgeType.label, tour: TourType.label) }
+                Text(message).kitFont(FridgeType.detail, tour: TourType.detail).fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(tone.tint)
@@ -267,7 +288,7 @@ struct KitEmptyMessage: View {
 extension View {
     func kitSelectControl() -> some View {
         pickerStyle(.menu)
-            .font(FridgeType.body)
+            .kitFont(FridgeType.body, tour: TourType.body)
             .tint(Palette.violetFill)
             .padding(.horizontal, DS.itemSpacing)
             .frame(minHeight: DS.rowHeight)
@@ -293,7 +314,7 @@ struct KitRadioGroup<Value: Hashable>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(FridgeType.label)
+            Text(title).kitFont(FridgeType.label, tour: TourType.label)
             ForEach(options, id: \.1) { option in
                 let selected = selection == option.1
                 Button {
@@ -301,7 +322,7 @@ struct KitRadioGroup<Value: Hashable>: View {
                 } label: {
                     HStack(spacing: 10) {
                         KitRadio(selected: selected)
-                        Text(option.0).font(FridgeType.body)
+                        Text(option.0).kitFont(FridgeType.body, tour: TourType.body)
                     }
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity, minHeight: DS.rowHeight, alignment: .leading)
@@ -342,7 +363,7 @@ struct KitStepper<Value: Numeric & Comparable & Strideable>: View where Value.St
 
     var body: some View {
         FittingRow {
-            Text(label).font(FridgeType.body).frame(maxWidth: .infinity, alignment: .leading)
+            Text(label).kitFont(FridgeType.body, tour: TourType.body).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 Button { value = max(bounds.lowerBound, value.advanced(by: -step)) } label: {
                     FridgeIcon(.kitMinus, size: 20)

@@ -32,7 +32,7 @@ struct FoodListField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(FridgeType.label)
+            Text(title).kitFont(FridgeType.label, tour: TourType.label)
             if values.count > (draftIndex == nil ? 0 : 1) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: DS.itemSpacing)], spacing: DS.itemSpacing) {
                     ForEach(values.indices, id: \.self) { index in

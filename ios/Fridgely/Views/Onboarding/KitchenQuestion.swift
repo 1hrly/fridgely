@@ -1,20 +1,27 @@
 import SwiftUI
 
 struct KitchenQuestion<Controls: View>: View {
-    let title: String
-    let message: String
     let kitchen: Kitchen
     let scene: KitchenArt.Scene
     @ViewBuilder var controls: Controls
 
+    private var prompt: TourPrompt {
+        switch scene {
+        case .portions: .portions
+        case .food: .food
+        case .cooking: .cooking
+        case .done: .done(replay: false)
+        }
+    }
+
     var body: some View {
-        OnboardingPage(title: title, message: message, artHeight: 126) {
+        OnboardingPage(prompt: prompt) {
             KitchenArt(kitchen: kitchen, scene: scene)
         } accessory: {
             VStack(alignment: .leading, spacing: 6) {
                 controls
             }
-            .font(FridgeType.body)
+            .font(TourType.body)
             .tint(Palette.violetFill)
             .padding(DS.cardPadding)
             .softSurface()
@@ -68,7 +75,7 @@ struct KitchenArt: View {
                     let room = (proxy.size.width - proxy.size.height) / 2
                     if let reaction, room >= 72 {
                         Text(reaction.line)
-                            .font(FridgeType.label)
+                            .font(TourType.label)
                             .foregroundStyle(Palette.violetFill)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)

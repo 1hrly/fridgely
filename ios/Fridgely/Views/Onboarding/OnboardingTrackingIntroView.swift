@@ -5,10 +5,7 @@ struct OnboardingTrackingIntroView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OnboardingPage(
-            title: "Waste less food",
-            message: "See what needs eating first. Try marking the berries as used."
-        ) {
+        OnboardingPage(prompt: .track) {
             GroceryArt(mascot: used ? .fridgePancakes : .fridgeBerries)
         } accessory: {
             VStack(spacing: 20) {
@@ -16,9 +13,9 @@ struct OnboardingTrackingIntroView: View {
                     FridgeIcon(used ? .kitCheckCircle : .iconStrawberry, size: 42)
                         .frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Strawberries").font(FridgeType.label).strikethrough(used)
+                        Text("Strawberries").font(TourType.label).strikethrough(used)
                         Text(used ? "Used today" : "Expires today")
-                            .font(FridgeType.detail)
+                            .font(TourType.detail)
                             .foregroundStyle(used ? Palette.blue : Freshness.soon.color)
                     }
                     Spacer(minLength: 0)
@@ -33,8 +30,8 @@ struct OnboardingTrackingIntroView: View {
                 HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(.iconMilk, size: 42).frame(height: 48)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Milk").font(FridgeType.label)
-                        Text("Expires in 4 days").font(FridgeType.detail).foregroundStyle(Palette.muted)
+                        Text("Milk").font(TourType.label)
+                        Text("Expires in 4 days").font(TourType.detail).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                 }

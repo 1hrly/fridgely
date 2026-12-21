@@ -330,8 +330,10 @@ struct PreviewScreenCheck: View {
             }
             let sequence = produceOnly ? ["Shelves", "ProduceDetail", "ProducePulse", "ProduceReview"] : shelvesOnly ? ["Shelves", "LargeShelves"] : scanMotion ? ["ScanTab", "Scanning", "ScanMiss", "ScanMatch", "Diary", "Saved", "Store"] :
                 welcomeOnly ? ["welcome"] : dashboardOnly ? ["EmptyDashboard", "Catch", "Dashboard", "StockedCatch", "LargeDashboard", "ListTab", "ScanTab", "MealsTab"] : checks + iconChecks
+            let narration = ProcessInfo.processInfo.arguments.contains("-tourCheck")
+            let tourPages = OnboardingView.Step.allCases.map { String(describing: $0) }
             let reactions = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
-            for name in reactions ? ["portions", "food", "cooking", "notifications"] : sequence {
+            for name in reactions ? ["portions", "food", "cooking", "notifications"] : narration ? tourPages : sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
                     try context.save()
@@ -344,7 +346,9 @@ struct PreviewScreenCheck: View {
                     current = name
                 }
                 let delays: [Int]
-                if reactions {
+                if narration && name != "welcome" {
+                    delays = [360, 420, 960] // thought, bend, explanation
+                } else if reactions {
                     delays = [600, 650, 650, 650, 650, 1700]
                 } else if scanMotion && name == "Scanning" {
                     delays = [400, 650, 650, 650]
