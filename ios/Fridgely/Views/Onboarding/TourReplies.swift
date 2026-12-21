@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // This grant lasts only for this tour. It never authorizes chat, scans or recipes.
@@ -23,7 +24,17 @@ final class TourReplies {
     private var diagnosticRequestSent = false
     #endif
     private var available: [String: [String]] = [:]
-    private var shown = Set<String>()
+    // Keep only fingerprints of recent wording across replays. No choice
+    // identifiers, reply text or profile fields are persisted.
+    private static let historyKey = "tour.replyFingerprints"
+    private static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-uiTesting") }
+    private var recent: [String] = TourReplies.testing ? [] : UserDefaults.standard.stringArray(forKey: TourReplies.historyKey) ?? []
+    private lazy var shown = Set(recent)
+
+    static func forgetHistory() {
+        if !testing { UserDefaults.standard.removeObject(forKey: historyKey) }
+    }
+
     private var fetching: [TourGroup: Task<Void, Never>] = [:]
 
     func prepare(_ group: TourGroup) {
@@ -57,7 +68,14 @@ final class TourReplies {
     private func take(_ key: String) -> String? {
         while let text = available[key]?.popLast() {
             let normalized = text.lowercased().filter { $0.isLetter || $0.isNumber }
-            if !normalized.isEmpty, shown.insert(normalized).inserted { return text }
+            guard !normalized.isEmpty else { continue }
+            let fingerprint = Data(SHA256.hash(data: Data(normalized.utf8))).base64EncodedString()
+            guard shown.insert(fingerprint).inserted else { continue }
+            if !Self.testing {
+                recent.append(fingerprint)
+                UserDefaults.standard.set(Array(recent.suffix(512)), forKey: Self.historyKey)
+            }
+            return text
         }
         return nil
     }

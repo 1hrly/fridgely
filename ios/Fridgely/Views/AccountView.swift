@@ -14,6 +14,7 @@ import SwiftUI
 
     static func reset(_ profile: UserProfile, in context: ModelContext) throws {
         try KitchenStore.shared.reset(profile, in: context)
+        TourReplies.forgetHistory()
         disconnect()
     }
 }

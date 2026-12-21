@@ -15,21 +15,21 @@ struct TourPrompt {
     }
 
     static let scan = TourPrompt("Snap your fridge",
-        "Take one photo. I’ll show you what I spotted so you can choose what to add.", .fridgeReadScan)
+        "Take a photo and choose which groceries to add.", .fridgeReadScan)
     static let track = TourPrompt("Waste less food",
         "The berries expire today. Tap Used to try crossing them off your list.", .fridgeReadTrack)
     static let name = TourPrompt("What's your name?",
-        "Type the name you’d like me to use when I say hello.", .fridgeReadName)
+        "Enter your preferred name.", .fridgeReadName)
     static let age = TourPrompt("How old are you?",
         "Slide the ruler to your age, or tap plus and minus to adjust it.", .fridgeReadAge)
     static let gender = TourPrompt("What's your gender?",
         "Choose an option for your profile. You can pick Prefer not to say.", .fridgeReadGender)
     static let portions = TourPrompt("Who are you cooking for?",
-        "Tell me how many people you usually feed and pick a goal for your meals.", .fridgeReadPortions)
+        "Choose the number of servings and a meal goal.", .fridgeReadPortions)
     static let food = TourPrompt("Any food preferences?",
-        "Choose your diet and list any foods you want me to leave out of recipes.", .fridgeReadFood)
+        "Choose a diet and list any foods to leave out.", .fridgeReadFood)
     static let cooking = TourPrompt("How do you cook?",
-        "Pick your skill level and the appliances you have. I’ll use them to find recipes.", .fridgeReadCooking)
+        "Pick your skill level and the appliances you have.", .fridgeReadCooking)
     static let checkin = TourPrompt("Pick your check-in time",
         "Choose the hour you usually look in the fridge to plan your next meal.", .fridgeReadCheckin)
 
