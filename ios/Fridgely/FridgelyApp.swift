@@ -41,6 +41,9 @@ struct FridgelyApp: App {
         }
         #endif
         if !isUITesting { HealthReporter.shared.start() }
+        #if IPHONE_PREVIEW
+        CPUSample.startIfRequested()
+        #endif
         container = try? ModelContainer(for: FridgeItem.self, UserProfile.self, MealEntry.self, LedgerRecord.self, configurations: config)
         guard let container else { return }
         let context = container.mainContext
