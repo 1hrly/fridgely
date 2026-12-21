@@ -46,8 +46,10 @@ stats.post("/hooks/github", bodyLimit({ maxSize: 2_000_000, onError: (c) => c.js
 stats.route("/", icons);
 
 const digest = async (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+// Phones can type the same characters in another Unicode form or paste a stray space, so both sides are normalized.
+const tidy = (value: string) => value.normalize("NFC").trim();
 const passwordMatches = async (given: string, expected: string) =>
-  crypto.subtle.timingSafeEqual(await digest(given), await digest(expected));
+  crypto.subtle.timingSafeEqual(await digest(tidy(given)), await digest(tidy(expected)));
 
 const signedIn = async (c: Context<AppEnv>) => {
   const token = getCookie(c, COOKIE);
@@ -61,22 +63,25 @@ const signedIn = async (c: Context<AppEnv>) => {
 
 stats.get("/login", (c) => {
   if (!envOf(c).STATS_PASSWORD) return c.html(setupPage(), 503);
-  return c.html(loginPage(c.req.query("failed") !== undefined));
+  return c.html(loginPage(c.req.query("failed") !== undefined ? "wrong" : c.req.query("nocookie") !== undefined ? "nocookie" : undefined));
 });
 
 stats.post("/login", bodyLimit({ maxSize: 4096 }), async (c) => {
   const env = envOf(c);
   if (!env.STATS_PASSWORD) return c.html(setupPage(), 503);
-  if (!fromThisSite(c)) return c.text("Invalid origin", 403);
+  // Every refusal shows the sign-in page with its reason, never a bare text page.
+  if (!fromThisSite(c)) return c.html(loginPage("blocked"), 403);
   const ip = c.req.header("CF-Connecting-IP") ?? "local";
-  if (!(await env.INBOX_LIMIT.limit({ key: `stats-login:${ip}` })).success) return c.text("Too many attempts. Wait a minute.", 429);
+  if (!(await env.INBOX_LIMIT.limit({ key: `stats-login:${ip}` })).success) return c.html(loginPage("busy"), 429);
   const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
   const password = typeof form.password === "string" ? form.password : "";
   if (!password || !(await passwordMatches(password, env.STATS_PASSWORD))) return c.redirect("/login?failed", 303);
   const maxAge = 30 * 86400;
   const token = await sign({ scope: "stats", exp: Math.floor(Date.now() / 1000) + maxAge }, cookieKey(env), "HS256");
-  setCookie(c, COOKIE, token, { httpOnly: true, secure: true, sameSite: "Strict", path: "/", maxAge });
-  return c.redirect("/", 303);
+  // Lax, not Strict: Safari on iPhone withheld the Strict cookie, so phones went straight back to sign-in
+  // (owner's report, 2026-12-21). Posts still need fromThisSite, and the panel can't be framed.
+  setCookie(c, COOKIE, token, { httpOnly: true, secure: true, sameSite: "Lax", path: "/", maxAge });
+  return c.redirect("/?signedin", 303);
 });
 
 stats.post("/logout", (c) => {
@@ -86,7 +91,8 @@ stats.post("/logout", (c) => {
 
 stats.get("/", async (c) => {
   if (!envOf(c).STATS_PASSWORD) return c.html(setupPage(), 503);
-  if (!(await signedIn(c))) return c.redirect("/login", 302);
+  // Arriving straight from a correct password without the cookie means the browser refused to keep it: say so.
+  if (!(await signedIn(c))) return c.redirect(c.req.query("signedin") !== undefined ? "/login?nocookie" : "/login", 302);
   return c.html(dashboard(await collect(envOf(c))));
 });
 

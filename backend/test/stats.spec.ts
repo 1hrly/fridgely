@@ -49,6 +49,9 @@ describe("stats.1hrl.com", () => {
     const signIn = await (await run("/login")).text();
     expect(signIn).toContain('data-lottie="lottie-privacy"');
     expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    expect(signIn).toContain('autocapitalize="none" autocorrect="off" spellcheck="false"');
+    expect(signIn).toContain('<button class="show" type="button"');
+    expect(signIn).not.toContain('class="err"');
 
     const login = (password: string) => run("/login", {
       method: "POST", body: new URLSearchParams({ password }), headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -57,10 +60,21 @@ describe("stats.1hrl.com", () => {
     expect(wrong.headers.get("Location")).toBe("/login?failed");
     expect(wrong.headers.get("Set-Cookie")).toBeNull();
 
+    expect(await (await run("/login?failed")).text()).toContain('<p class="err" role="alert">Wrong password</p>');
+
     const right = await login("correct horse");
     const cookie = right.headers.get("Set-Cookie") ?? "";
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
+    // Lax, because Safari on iPhone didn't send a Strict cookie back and phones looped on the sign-in page.
+    expect(cookie).toContain("SameSite=Lax");
+    expect(right.headers.get("Location")).toBe("/?signedin");
+    // A phone keyboard's stray space or another Unicode form of the same text still matches.
+    expect((await login(" correct horse ")).headers.get("Location")).toBe("/?signedin");
+    expect((await login("correct horse".normalize("NFD"))).headers.get("Location")).toBe("/?signedin");
+    // Coming back from a correct password without the cookie means the browser refused it, and the page says so.
+    expect((await run("/?signedin")).headers.get("Location")).toBe("/login?nocookie");
+    expect(await (await run("/login?nocookie")).text()).toContain("keep the sign-in. Allow cookies for this site");
 
     const page = await run("/", { headers: { Cookie: cookie.split(";")[0] } });
     expect(page.status).toBe(200);
@@ -121,7 +135,10 @@ describe("stats.1hrl.com", () => {
     }, { ...env, STATS_PASSWORD: "correct horse" });
     // Chrome sends "Origin: null" for a form on a page that limits referrers.
     expect((await login({ Origin: "null", "Sec-Fetch-Site": "same-origin" })).status).toBe(303);
-    expect((await login({ Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    const refused = await login({ Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" });
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("Set-Cookie")).toBeNull();
+    expect(await refused.text()).toContain("Sign-in was blocked");
     expect((await login({ Origin: "https://evil.example" })).status).toBe(403);
   });
 

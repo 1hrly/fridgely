@@ -182,6 +182,9 @@ code,.code{font:12px/16px var(--code)}code{background:var(--fill);color:var(--te
 .login input{display:block;width:100%;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--base);color:var(--text);font:400 16px/24px var(--sans);transition:border-color .1s}
 .login input:hover{border-color:var(--interact)}.login input:focus{outline:2px solid var(--brand);outline-offset:-1px}
 .login .err{margin:10px 0 0;color:var(--danger-text)}
+.pw{position:relative;width:100%}.pw input{padding-right:72px}
+.show{position:absolute;top:4px;right:4px;height:36px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--text-subtle);font:500 13px/18px var(--sans);cursor:pointer}
+.show:hover,.show:active{color:var(--text);background:var(--recessed)}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin-top:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;font:600 15px/20px var(--sans);cursor:pointer;transition:background-color .1s}
 .btn:hover{background:var(--brand-hover)}
 @media(max-width:639px){.hero .sprig{width:72px;height:72px}.hero h1{font-size:21px;line-height:27px}.runbody{padding-left:0}.bbody{margin-left:0}}
@@ -242,12 +245,25 @@ export const setupPage = () => shell("Fridgely status", html`<main class="wrap">
   ${mascot("privacy")}<h1>Fridgely status</h1>
   <p>Locked until a password is set. In <code>backend/</code> run <code>npx wrangler secret put STATS_PASSWORD</code>.</p></div></main>`, PLAYER);
 
-export const loginPage = (failed: boolean) => shell("Sign in · Fridgely status", html`<main class="wrap"><form class="login" method="post" action="/login">
+/** Why the last sign-in didn't work, in words the owner can act on from a phone. */
+export type SignInProblem = "wrong" | "busy" | "blocked" | "nocookie";
+const SIGN_IN_PROBLEM: Record<SignInProblem, string> = {
+  wrong: "Wrong password",
+  busy: "Too many tries. Wait a minute.",
+  blocked: "Sign-in was blocked. Try again.",
+  nocookie: "Your browser didn't keep the sign-in. Allow cookies for this site and try again.",
+};
+// A Show button, because a phone keyboard hides what was typed; typing is never capitalized or corrected.
+const SHOW_PASSWORD = `<script>document.querySelector(".show").addEventListener("click",e=>{const i=document.getElementById("password"),b=e.currentTarget,on=i.type==="password";
+i.type=on?"text":"password";b.textContent=on?"Hide":"Show";b.setAttribute("aria-pressed",String(on));i.focus()})</script>`;
+
+export const loginPage = (problem?: SignInProblem) => shell("Sign in · Fridgely status", html`<main class="wrap"><form class="login" method="post" action="/login">
   ${mascot("privacy")}<h1>Fridgely status</h1>
   <label class="sr" for="password">Password</label>
-  <input id="password" type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password">
-  ${failed ? html`<p class="err t-major">Wrong password</p>` : ""}
-  <button class="btn" type="submit">Sign in</button></form></main>`, PLAYER);
+  <div class="pw"><input id="password" type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password"
+    autocapitalize="none" autocorrect="off" spellcheck="false"><button class="show" type="button" aria-pressed="false" aria-controls="password">Show</button></div>
+  ${problem ? html`<p class="err" role="alert">${SIGN_IN_PROBLEM[problem]}</p>` : ""}
+  <button class="btn" type="submit">Sign in</button></form></main>`, PLAYER + SHOW_PASSWORD);
 
 // ---------- services ----------
 
@@ -653,7 +669,7 @@ function connectCloudflare(reason: string) {
 }
 
 const CLIENT = `<script>
-(()=>{const tip=document.getElementById("tip");
+(()=>{if(location.search==="?signedin")history.replaceState(null,"",location.pathname+location.hash);const tip=document.getElementById("tip");
 const F={h:{hour:"numeric"},t:{hour:"numeric",minute:"2-digit"},ts:{hour:"numeric",minute:"2-digit",second:"2-digit"},
  dt:{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"},d:{month:"short",day:"numeric"},
  full:{weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}};
