@@ -48,7 +48,7 @@ describe("stats.1hrl.com", () => {
     expect((await run("/")).headers.get("Location")).toBe("/login");
     const signIn = await (await run("/login")).text();
     expect(signIn).toContain('data-lottie="lottie-privacy"');
-    expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">');
     expect(signIn).toContain('autocapitalize="none" autocorrect="off" spellcheck="false"');
     expect(signIn).toContain('<button class="show" type="button"');
     expect(signIn).not.toContain('class="err"');
@@ -170,17 +170,17 @@ describe("1hrl.com", () => {
     const home = await exports.default.fetch("https://1hrl.com/");
     const homeHtml = await home.text();
     expect(homeHtml).toContain('<a href="mailto:me@1hrl.com">me@1hrl.com</a>');
-    expect(homeHtml).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">');
+    expect(homeHtml).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png?v=2">');
     const privacy = await exports.default.fetch("https://1hrl.com/privacy");
     expect(privacy.status).toBe(200);
-    expect(await privacy.text()).toContain('href="/apple-touch-icon.png"');
+    expect(await privacy.text()).toContain('href="/apple-touch-icon.png?v=2"');
     const www = await exports.default.fetch("https://www.1hrl.com/privacy", { redirect: "manual" });
     expect(www.headers.get("Location")).toBe("https://1hrl.com/privacy");
   });
 });
 
 describe("app icon", () => {
-  it("serves the 3D Sprig at each size on every host", async () => {
+  it("serves each size on every host, with the 1 on 1hrl.com and the 3D Sprig elsewhere", async () => {
     const sizes: [string, number][] = [["/icon-32.png", 32], ["/icon-64.png", 64], ["/apple-touch-icon.png", 180], ["/favicon.ico", 32]];
     for (const host of ["https://1hrl.com", "https://stats.1hrl.com", "http://api"]) {
       for (const [path, size] of sizes) {
@@ -192,6 +192,10 @@ describe("app icon", () => {
         expect([png.getUint32(16), png.getUint32(20)]).toEqual([size, size]);
       }
     }
+    const icon = async (host: string) => new Uint8Array(await (await exports.default.fetch(host + "/icon-64.png")).arrayBuffer());
+    const [one, panel, api] = await Promise.all(["https://1hrl.com", "https://stats.1hrl.com", "http://api"].map(icon));
+    expect(panel).toEqual(api);
+    expect(one).not.toEqual(panel);
   });
 });
 

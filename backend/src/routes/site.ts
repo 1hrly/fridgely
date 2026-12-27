@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { html } from "hono/html";
 import type { AppEnv } from "../types";
-import { icons, ICON_LINKS } from "./icons";
+import { ICON_LINKS, oneIcons } from "./icons";
 import { information } from "./review";
 
 // 1hrl.com: a one-line homepage plus the privacy and support pages the app and App Store link to.
@@ -34,6 +34,6 @@ a{color:inherit;text-decoration:underline;text-decoration-thickness:.06em;text-u
 </style></head><body><p>Only talking by mail:<br><a href="mailto:me@1hrl.com">me@1hrl.com</a></p></body></html>`);
 });
 
-site.route("/", icons);
+site.route("/", oneIcons);
 site.route("/", information);
 site.notFound((c) => c.redirect("/", 302));
