@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { sign } from "hono/jwt";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueSession } from "../src/routes/auth";
-import { mockMistral } from "./mistral";
+import { mockGrok } from "./grok";
 
 const today = "2026-12-19";
 const stock = [
@@ -46,7 +46,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("recipes", () => {
   it("enforces selected shelf ingredients and time limits, and returns requested per-serving estimates", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const body = {
       today, inventory: stock, includeNutrition: true,
       kitchen: { ...kitchen, required: [1, 2], maxMinutes: 12, focus: "More protein" },
@@ -68,7 +68,7 @@ describe("recipes", () => {
 
   it("keeps the valid ideas when one breaks a rule and retries once when none fit the selected groceries", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const body = { today, inventory: stock, kitchen: { ...kitchen, required: [1, 2] } };
     const missing = { ...tailored, title: "Plain eggs", ingredients: [eggs] };
     mock.mockImplementationOnce(() => completion(missing, tailored));
@@ -83,7 +83,7 @@ describe("recipes", () => {
 
   it("uses an allowlisted brief, preserves indices after exclusions and varies the cache with the craving", async () => {
     const mock = vi.fn((_url: string, _options: RequestInit) => completion(tailored));
-    mockMistral(mock);
+    mockGrok(mock);
     const inventory = [{ name: "Peanut butter" }, stock[1], stock[2], { name: "Chicken breast" }];
     const body = { today, inventory, kitchen };
     expect(await (await optimize("personal", body)).json()).toEqual({ recipes: [tailored] });
@@ -99,7 +99,7 @@ describe("recipes", () => {
 
   it("does not forward unknown personal data, invalid preferences or a fully excluded inventory", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     for (const overrides of [{ workout: true }, { people: 0 }, { equipment: ["BBQ"] }, { rescue: [3] }, { avoid: [""] }]) {
       expect((await optimize("bounds", { today, inventory: stock, kitchen: { ...kitchen, ...overrides } })).status).toBe(400);
     }
@@ -110,7 +110,7 @@ describe("recipes", () => {
 
   it("rejects incorrect serving counts, unavailable tools, unlisted pantry items, allergens and false assembly meals before caching", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const body = { today, inventory: stock, kitchen };
     for (const invalid of [{ servings: 1 }, { equipment: ["Oven"] }, { steps: ["Bake until set."] },
       { steps: ["Stir in peanuts."] }, { pantry: ["Soy sauce"] }, { steps: ["Blend until smooth."] }]) {
@@ -126,7 +126,7 @@ describe("recipes", () => {
 
   it("keeps cloud groceries private and skips inference on empty, expired or malformed stock", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     expect((await exports.default.fetch("http://api/v1/recipes/optimize", { method: "POST" })).status).toBe(401);
     expect((await exports.default.fetch("http://api/v1/recipes", { headers: await headers("a", "assistant") })).status).toBe(403);
     expect(await (await optimize("a", { today, inventory: [] })).json()).toEqual({ recipes: [] });
@@ -137,7 +137,7 @@ describe("recipes", () => {
 
   it("preserves original indices, excludes expired food and caches only for matching users and stock", async () => {
     const mock = vi.fn((_url: string, _options: RequestInit) => completion(recipe));
-    mockMistral(mock);
+    mockGrok(mock);
     const res = await optimize("recipe-a");
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -155,7 +155,7 @@ describe("recipes", () => {
 
   it("rejects unsafe deductions, does not cache them and never accepts extra model operations", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     for (const ingredients of [
       [eggs, eggs], [{ ...eggs, index: 0, name: "Expired milk" }], [{ ...eggs, index: 22 }],
       [{ ...eggs, quantity: 0.5 }], [{ ...eggs, quantity: 7 }], [{ ...eggs, name: "Bread" }], [{ ...spinach, unit: "kg" }],
@@ -177,7 +177,7 @@ describe("recipes", () => {
     ]);
     const ingredient = { ...eggs, index: 0 };
     const mock = vi.fn((_url: string, _options: RequestInit) => completion({ ...recipe, ingredients: [ingredient] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const res = await exports.default.fetch("http://api/v1/recipes", { headers: await headers("chef") });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ recipes: [{ ingredients: [{ ...ingredient, itemId: "private-id" }] }] });

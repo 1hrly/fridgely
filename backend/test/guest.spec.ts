@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, expect, it, vi } from "vitest";
-import { mockMistral } from "./mistral";
+import { mockGrok } from "./grok";
 
 const post = (path: string, body: object) => exports.default.fetch("https://api/guest/" + path, {
   method: "POST", headers: { "CF-Connecting-IP": path === "tour" ? "192.0.2.2" : "192.0.2.1" }, body: JSON.stringify(body),
@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("offers guest chat and reviewable fridge observations without an account", async () => {
   const mock = vi.fn();
-  mockMistral(mock);
+  mockGrok(mock);
   const reply = (data: object) => Response.json({ choices: [{ message: { content: JSON.stringify(data) } }] });
   mock.mockImplementationOnce(() => reply({ message: "Hello!" }));
   expect((await post("assistant", { ...request, message: "Hi" })).status).toBe(200);
@@ -37,7 +37,7 @@ it("keeps saved data out of the guest router", async () => {
 
 it("enforces the shared cap before any AI request and rolls it over on the next UTC day", async () => {
   const mock = vi.fn();
-  mockMistral(mock);
+  mockGrok(mock);
   await env.DB.prepare("INSERT OR REPLACE INTO guest_usage VALUES (1,date('now'),249)").run();
   expect((await post("assistant", {})).status).toBe(400);
   expect((await post("scans", {})).status).toBe(429);
@@ -49,8 +49,8 @@ it("enforces the shared cap before any AI request and rolls it over on the next 
 it("generates fresh moderated tour options without receiving personal answers", async () => {
   const mock = vi.fn().mockImplementation((_url, init) => {
     const body = JSON.parse(init.body);
-    expect(body.guardrails).toBeDefined();
-    expect(body.model).toBe("deepseek-v4-1-flash-1017");
+    expect(_url).toBe("https://api.x.ai/v1/chat/completions");
+    expect(body.model).toBe("grok-4.20-0309-non-reasoning");
     const options = JSON.parse(body.messages[1].content);
     const lines = Object.fromEntries(Object.keys(options).map(key => [key, ["New idea?", "Another one?"]]));
     if (options.vegan) {
@@ -59,7 +59,7 @@ it("generates fresh moderated tour options without receiving personal answers", 
     }
     return Response.json({ choices: [{ message: { content: JSON.stringify(lines) } }] });
   });
-  mockMistral(mock);
+  mockGrok(mock);
   for (const body of [{ group: "meals" }, { group: "meals", consent: 1, name: "private" }, { group: "vegan", consent: 1 }]) {
     expect((await post("tour", body)).status).toBe(400);
   }
@@ -79,7 +79,7 @@ it("withholds unsafe or malformed tour replies", async () => {
     const lines = Object.fromEntries(Object.keys(options).map(key => [key, ["Guaranteed safe!", "A second line"]]));
     return Response.json({ choices: [{ message: { content: JSON.stringify(lines) } }] });
   });
-  mockMistral(mock);
+  mockGrok(mock);
   const body = { group: "profile", consent: 1 };
   expect((await post("tour", body)).status).toBe(403);
   mock.mockImplementationOnce(() => Response.json({ choices: [{ message: { content: "{}" } }] }));

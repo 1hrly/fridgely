@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { structuredResponse } from "../lib/mistral";
+import { structuredResponse } from "../lib/grok";
 import type { AppEnv } from "../types";
 
 // Generate every possibility together. The Worker never needs to receive
@@ -45,7 +45,7 @@ tour.post("/tour", async c => {
   const styles = ["tiny kitchen puns", "curious questions", "unexpected food pairings", "playful fridge observations", "mini kitchen adventures"];
   const style = styles[Math.floor(Math.random() * styles.length)];
   return structuredResponse(c, {
-    model: c.env.TOUR_MODEL, temperature: 1, max_tokens: 480,
+    temperature: 1, max_tokens: 600,
     response_format: { type: "json_schema", json_schema: {
       name: "tour", strict: true, schema: z.toJSONSchema(schema, { target: "draft-7" }),
     } },
@@ -67,5 +67,5 @@ Plain text only. No labels, hashtags, links, markup or emoji.` },
       return [key, [...new Set(short)]];
     }));
     return Object.values(replies).some(v => v.length) ? { replies } : null;
-  }, { timeoutMs: 6000, xai: false });
+  }, { timeoutMs: 20_000, trustedInput: true });
 });

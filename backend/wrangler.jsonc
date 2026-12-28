@@ -38,16 +38,11 @@
     }
   ],
   "vars": {
-    "XAI_VISION_MODEL": "grok-4.20-0309-non-reasoning",
-    "FRIDGE_MODEL": "mistral-medium-latest",
-    "TOUR_MODEL": "deepseek-v4-1-flash-1017",
-    "COUNT_MODEL": "deepseek-v4-1-flash-1017",
-    "VISION_MODEL": "mistral-small-latest",
-    "TEXT_MODEL": "mistral-small-latest",
+    "GROK_MODEL": "grok-4.20-0309-non-reasoning",
     "APNS_TOPIC": "com.fridgely.app",
     "EXPIRY_WINDOW_DAYS": "2"
   },
   "secrets": {
-    "required": ["JWT_SECRET", "MISTRAL_API_KEY", "SENTRY_DSN"]
+    "required": ["JWT_SECRET", "XAI_API_KEY", "SENTRY_DSN"]
   }
 }

@@ -24,7 +24,7 @@ npx wrangler deploy --dry-run
 To run the local API from the same directory:
 
 ```sh
-cp -n .dev.vars.example .dev.vars   # set a local-only JWT_SECRET and MISTRAL_API_KEY
+cp -n .dev.vars.example .dev.vars   # set a local-only JWT_SECRET and XAI_API_KEY
 npm run db:migrate:local
 npm run dev -- --local              # http://localhost:8787
 ```
@@ -38,7 +38,7 @@ Routes (`501` = stub):
 | `GET /health` | done |
 | `GET /privacy`, `GET/POST /support` | public policy and contact form |
 | `POST /auth/preview` | Legacy assistant sessions for older previews |
-| `POST /guest/tour` | Both builds request short DeepSeek Flash reactions via Mistral for fixed option groups with permission for this tour only. Uses guest limits. No selected answers are sent. |
+| `POST /guest/tour` | Both builds request short Grok reactions via xAI for fixed option groups with permission for this tour only. Uses guest limits. No selected answers are sent. |
 | `POST /guest/{assistant,scans,recipes/optimize,reports}` | Rate-limited preview access |
 | `POST /auth/apple` | Apple identity token to assistant session by default, `inventory`, `household` with `terms: 1`, or a five-minute `delete` session |
 | `GET`, `POST /v1/household` | shared list, invites, claims, shopping status, reports and blocking; household session only |
@@ -48,8 +48,8 @@ Routes (`501` = stub):
 | `POST /v1/events/batch` | atomically apply 1-40 stock events; identical retries are safe, stale writes return 409 |
 | `GET /v1/events?after=0` | authenticated ledger page with `owner`, `events`, `cursor` and `more` |
 | `POST /v1/items`, `PATCH/DELETE /v1/items/:id`, `POST /v1/items/:id/logs` | stub |
-| `POST /v1/assistant`, `POST /v1/scans` | Mistral text, fridge imports and plate estimates; edits apply on the phone |
-| `POST /v1/recipes/optimize` | Mistral meal ideas for the submitted local date and inventory |
+| `POST /v1/assistant`, `POST /v1/scans` | xAI text, fridge imports and plate estimates; edits apply on the phone |
+| `POST /v1/recipes/optimize` | xAI meal ideas for the submitted local date and inventory |
 | `GET /v1/recipes` | meal ideas from the caller's active D1 inventory (full session only) |
 | `POST /v1/replies` | stub |
 | `GET/PATCH /v1/me`, `PUT /v1/me/device` | stub |
@@ -61,22 +61,21 @@ Routes (`501` = stub):
 
 Tap the bottom-right **Ask** mascot and type a message. Try "What should I use first?" followed by "How would that fit my goal?" The upper-left Help button opens the separate offline guide. Opening chat doesn't send anything. The first send asks for AI consent and, in the full app, Sign in with Apple if needed. **Not Now** returns to local use. Revoke in **Profile > Turn off AI processing**.
 
-Chat answers general questions and follows topic changes. For regular requests, both builds send the current message, local date, groceries, reply style, age and gender if supplied, check-in and reminder settings, kitchen preferences and up to six recent exchanges to Mistral via the Worker. The app refreshes the snapshot on every send. For recognized short greetings and declines the Worker omits the snapshot and requests text only. Use Chat options to start, switch or delete conversations. Chats and drafts stay on this iPhone with your profile until deleted. Reopening a chat restores its messages. Pending changes expire when the sheet closes. Deleting a chat leaves applied changes in place. The greeting uses the saved first name locally. **Search fridge** looks up chat-visible groceries on the phone. Chat uses the Balanced default. Bubbles fit the message and wrap long replies. Ask to log forgotten groceries, correct amounts or dates, record use or waste, change the daily check-in hour or update saved kitchen preferences. Chat edits require **Apply changes** and support **Undo changes**. Changing the check-in time reschedules enabled reminders but never grants permission.
+Chat answers general questions and follows topic changes. For regular requests, both builds send the current message, local date, groceries, reply style, age and gender if supplied, check-in and reminder settings, kitchen preferences and up to six recent exchanges to xAI via the Worker. The app refreshes the snapshot on every send. For recognized short greetings and declines the Worker omits the snapshot and requests text only. Use Chat options to start, switch or delete conversations. Chats and drafts stay on this iPhone with your profile until deleted. Reopening a chat restores its messages. Pending changes expire when the sheet closes. Deleting a chat leaves applied changes in place. The greeting uses the saved first name locally. **Search fridge** looks up chat-visible groceries on the phone. Chat uses the Balanced default. Bubbles fit the message and wrap long replies. Ask to log forgotten groceries, correct amounts or dates, record use or waste, change the daily check-in hour or update saved kitchen preferences. Chat edits require **Apply changes** and support **Undo changes**. Changing the check-in time reschedules enabled reminders but never grants permission.
 
-Current questions can use Mistral web search for predefined news categories and Open-Meteo for current conditions in supported cities. Search receives a public category and server time, and weather requests use fixed city-center coordinates. Neither lookup receives chat text, the saved city, or fridge data. News lookups can incur additional charges. Moderated public news snippets may be reused for ten minutes. Source names appear as plain text.
+Current questions can use xAI web search for predefined news categories and Open-Meteo for current conditions in supported cities. Search receives a public category and server time, and weather requests use fixed city-center coordinates. Neither lookup receives chat text, the saved city, or fridge data. News lookups can incur additional charges. Moderated public news snippets may be reused for ten minutes. Source names appear as plain text.
 
-**Scan fridge** offers an auto-capture camera or single-photo selection. Tap **Start scanning**, point at a shelf and hold still for about a second: the camera scans by itself (or tap the shutter). If the fridge is too dark, it asks for more light first. The Worker forwards only the compressed JPEG and date to the vision models, not inventory or chat context. Each real fridge scan uses two concurrent vision calls. xAI Grok identifies foods (falling back to Mistral Medium if xAI fails) and DeepSeek Flash on Mistral cross-checks counts, matched by food family and shelf position, so a tray of eggs gets DeepSeek's count. If they differ, compare the photo and tap the alternate count or adjust it manually before applying. Mistral calls request input guardrails, and the Worker checks all generated text using `mistral-moderation-2603` before caching or returning it. Verify model access and pricing before deployment.
+**Scan fridge** offers an auto-capture camera or single-photo selection. Tap **Start scanning**, point at a shelf and hold still for about a second: the camera scans by itself (or tap the shutter). If the fridge is too dark, it asks for more light first. The Worker forwards only the compressed JPEG and date to the vision models, not inventory or chat context. Two concurrent reads of the same xAI Grok model identify groceries and independently count visible pieces. If they differ, compare the photo and tap the alternate count or adjust it manually before applying. The Worker checks input and output with the same model and validates the result before returning it.
 
 **Scan review** collects the new grocery illustrations into a basket and opens a grid with all items selected. Tap **Review groceries** to skip the animation. Check the estimated quantities. Use + and − for visible counts and tap an illustration to include or exclude a grocery. Then choose **Apply changes**. Tap the thumbnail to compare with the complete photo and toggle the same selections using numbered markers. Locations are approximate and optional. The app doesn't save the fridge photo to inventory.
 
 **Dinner Deck** sends `{ today, inventory, kitchen, includeNutrition: true }` to `POST /v1/recipes/optimize` with the assistant session. Older clients can omit `kitchen` and `includeNutrition`. The kitchen brief includes preferences, equipment, pantry, servings, taste, weather, usual amounts and any ingredient or time constraints. The Worker validates up to three suggestions against eligible stock without writing to D1. The time slider requests a new deck on release. Protein and lighter options steer suggestions, not guaranteed nutritional targets. Swaps request a new recipe with the chosen replacement.
 
-**Meals > Snap plate** sends a compressed JPEG, local date and eligible groceries through `POST /v1/scans` with `purpose: "plate"` to Mistral. Review amounts or turn off deductions entirely. Ingredients from a recipe marked cooked in the last two hours start unchecked. **Log plate** saves the meal, an optional small photo and selected deductions locally. Undo before leaving the sheet to reverse the whole save. Later removing a diary entry does not change stock. Plate nutrition covers selected, recognized portions only. Recipe estimates are per serving. Both are rough estimates, not medical advice.
+**Meals > Snap plate** sends a compressed JPEG, local date and eligible groceries through `POST /v1/scans` with `purpose: "plate"` to xAI. Review amounts or turn off deductions entirely. Ingredients from a recipe marked cooked in the last two hours start unchecked. **Log plate** saves the meal, an optional small photo and selected deductions locally. Undo before leaving the sheet to reverse the whole save. Later removing a diary entry does not change stock. Plate nutrition covers selected, recognized portions only. Recipe estimates are per serving. Both are rough estimates, not medical advice.
 
-- Set `MISTRAL_API_KEY` and `XAI_API_KEY` only in the ignored backend `.dev.vars` for development and as Worker secrets before deploying. Never put them in the app. Tests mock both providers. Without `XAI_API_KEY`, photos use Mistral only.
-- Stable system prompts and separate `prompt_cache_key` values allow Mistral to reuse text or vision prefixes. Provider cache hits are not guaranteed.
+- Set `XAI_API_KEY` in the ignored backend `.dev.vars` for development and as a Worker secret before deployment. Tests use a mock key.
 - Chat replies bypass caching. Repeated answers can trigger one additional text-only request. The Worker caches validated scan and recipe plans in a separate named cache for up to 15 minutes per Cloudflare location. The key hashes the authenticated user and exact model request. Text changes, date changes, model changes and inventory changes invalidate text matches. Repeated photos are checked against current stock before suggesting edits. No raw photo, bearer token or prompt is stored in that cache.
-- There is no app usage quota. Cache misses and simultaneous requests can still incur charges. Mistral's own limits apply; failures are not cached or automatically retried.
+- There is no app usage quota. Cache misses and simultaneous requests can still incur charges. xAI's own limits apply; failures are not cached or automatically retried.
 
 ## Kitchen engine
 
@@ -166,7 +165,7 @@ The tester preview is a separate iPhone app (`com.fridgely.app.preview`, iOS 18+
 
 **Cloud access** After explicit AI consent, the tester preview calls the Worker's guest routes directly for cloud chat, scans, recipes and reports. No Mac, pairing code, API key or Apple sign-in is needed to use these features. Installation and signing still require the developer setup. Guest calls use only submitted data and cannot access accounts, households or saved cloud inventory. The Worker limits guest requests to 10 per minute per IP and 250 total per UTC day, including failed attempts after admission. Guest responses bypass the Worker cache. Full builds retain Apple authorization.
 
-Each real fridge scan sends the compressed image through the Worker to xAI's `XAI_VISION_MODEL` first, falling back to the configured FRIDGE_MODEL on Mistral. Keep plate analysis and chat independently configured. Do not suggest foods from an example list or include inventory in the vision prompt. Match duplicates against stock after recognition. Only reviewed changes may be saved.
+Fridge scans use the Worker’s `GROK_MODEL` for both reads. Do not suggest foods from an example list or include inventory in the vision prompt. Match duplicates against stock after recognition. Only reviewed changes may be saved.
 
 Tap **Scan > Demo scan** to [preview the scan animation](artwork/Fridgely-Demo-Scan.gif) with a randomly stocked illustration. **Show results** skips to the end, **Scan another fridge** restocks all nine positions, and **Done** closes the demo. It works offline in both builds without the camera and never changes your inventory. Reduce Motion shows the results immediately.
 
@@ -207,7 +206,7 @@ When the free profile expires (about seven days), use `bash ios/preview.sh --dow
 
 ### Live device tests
 
-Use the paired iPhone and the cloud-built preview. No local Xcode installation is required. Launch the preview with `-uiTesting -screenCheck` for screen captures or, when live API spending is requested, `-uiTesting -liveMistralCheck` for real Mistral calls using in-memory test data. Read `tmp/MistralCheck.txt` through Finished and inspect `tmp/ChatCheck` in the app container. Restore a normal launch afterwards.
+Use the paired iPhone and the cloud-built preview. No local Xcode installation is required. Launch the preview with `-uiTesting -screenCheck` for screen captures or, when live API spending is requested, `-uiTesting -liveGrokCheck` for real xAI calls using in-memory test data. Read `tmp/GrokCheck.txt` through Finished and inspect `tmp/ChatCheck` in the app container. Restore a normal launch afterwards.
 
 ### Optional XCTest reference
 

@@ -5,7 +5,7 @@ import { nutrition } from "../lib/catalog";
 import { inventory } from "../lib/inventory";
 import { details, kitchen, kitchenInstructions, restrictions } from "../lib/kitchen";
 import { availableFood, portion, validPortions } from "../lib/meal";
-import { structuredResponse } from "../lib/mistral";
+import { structuredResponse } from "../lib/grok";
 import type { AppEnv } from "../types";
 
 export const recipes = new Hono<AppEnv>();
@@ -48,12 +48,9 @@ async function suggest(c: Context<AppEnv>, raw: unknown, ids?: string[]) {
   if (!available.length || required.some((index) => !available.some((item) => item.index === index))) {
     return c.json({ recipes: [] });
   }
-  if (!c.env.MISTRAL_API_KEY || !c.env.TEXT_MODEL) return c.json({ error: "assistant_unavailable" }, 503);
   // Name the selected groceries so the model does not have to resolve bare indices.
   const mustUse = required.length ? available.filter((item) => required.includes(item.index)).map(({ index, name }) => ({ index, name })) : undefined;
   const request = (reminder?: string) => ({
-    model: c.env.TEXT_MODEL,
-    prompt_cache_key: profile ? "fridgely-kitchen-v1" : "fridgely-recipes-v1",
     messages: [
       { role: "system", content: `${instructions}\n${profile ? kitchenInstructions : "Use only available groceries, water, salt and pepper."}` },
       { role: "user", content: JSON.stringify({ today, available, kitchen: profile, mustUse }) },

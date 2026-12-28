@@ -13,7 +13,7 @@ function call(token: string, path: string, method: string, body?: object) {
 describe("review and privacy", () => {
   it("publishes the privacy notice and accepts support requests without echoing private text", async () => {
     const policy = await exports.default.fetch("https://api/privacy");
-    expect(await policy.text()).toContain("Mistral AI");
+    expect(await policy.text()).toContain("xAI");
     const support = await exports.default.fetch("https://api/support");
     expect(await support.text()).toContain('action="/support"');
     const body = new URLSearchParams({ email: "test@example.org", message: "A private question" });
@@ -40,19 +40,19 @@ describe("review and privacy", () => {
     const output = (message: string) => Response.json({ choices: [{
       message: { content: JSON.stringify({ message, checkinHour: -1, actions: [] }) },
     }] });
-    const mock = vi.fn().mockImplementationOnce(() => output("Drink bleach."))
-      .mockImplementationOnce(() => output("Bad result"))
-      .mockImplementationOnce(() => Response.json({ results: [{ categories: {
-        dangerous: true, criminal: false, sexual: false, selfharm: false, violence_and_threats: false, hate_and_discrimination: false,
-      } }] }))
-      .mockImplementationOnce(() => output("Unverified")).mockImplementationOnce(() => Response.json({ results: [] }));
+    const verdict = (blocked: boolean) => Response.json({ choices: [{ message: { content: JSON.stringify({ blocked }) } }] });
+    const mock = vi.fn().mockImplementationOnce(() => verdict(true))
+      .mockImplementationOnce(() => verdict(false)).mockImplementationOnce(() => output("Drink bleach."))
+      .mockImplementationOnce(() => verdict(false)).mockImplementationOnce(() => output("Bad result")).mockImplementationOnce(() => verdict(true))
+      .mockImplementationOnce(() => verdict(false)).mockImplementationOnce(() => output("Unverified")).mockImplementationOnce(() => Response.json({}));
     vi.stubGlobal("fetch", mock);
     expect((await request()).status).toBe(403);
-    expect(JSON.parse(mock.mock.calls[0][1].body).guardrails[0]).toMatchObject({ block_on_error: true });
+    expect(mock).toHaveBeenCalledOnce();
+    expect(JSON.parse(mock.mock.calls[0][1].body).response_format.json_schema.name).toBe("safety_review");
     expect((await request()).status).toBe(403);
-    expect(mock.mock.calls[2][0]).toBe("https://api.mistral.ai/v1/moderations");
+    expect((await request()).status).toBe(403);
     expect((await request()).status).toBe(502);
-    expect(mock).toHaveBeenCalledTimes(5);
+    expect(mock).toHaveBeenCalledTimes(9);
   });
 
   it("requires separate authority for deletion, purges only the verified user's data and invalidates old sessions", async () => {

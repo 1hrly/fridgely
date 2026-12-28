@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { lookalike } from "../src/lib/grocery";
 import { applyPlan, expiryHint, plan } from "../src/lib/inventory";
 import { issueSession } from "../src/routes/auth";
-import { mockMistral } from "./mistral";
+import { mockGrok } from "./grok";
 
 const eggs = { name: "Eggs", category: "Dairy", quantity: 6, unit: "", expiry: "2026-12-20" };
 const add = { ...eggs, operation: "add", target: -1 };
@@ -50,7 +50,7 @@ describe("fridge assistant", () => {
 
   it("checks the fridge independently of new items and discards observations outside it", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true };
     const actions = [{ ...add, bounds: null, visualRipenessScore: null }];
     const groceries = [{ name: "Eggs", category: "Dairy", count: 6, expiry: eggs.expiry, box: null, ripe: null }];
@@ -66,9 +66,9 @@ describe("fridge assistant", () => {
     expect(await (await post("scans", fresh, "fridge")).json()).toMatchObject({
       fridgeDetected: true, changes: [{ item: { name: "Eggs" } }],
     });
-    expect(JSON.parse(mock.mock.calls[3][1].body)).toMatchObject({ model: env.FRIDGE_MODEL, reasoning_effort: "none" });
+    expect(JSON.parse(mock.mock.calls[3][1].body)).toMatchObject({ model: env.GROK_MODEL });
     const counter = JSON.parse(mock.mock.calls[4][1].body);
-    expect(counter.model).toBe(env.COUNT_MODEL);
+    expect(counter.model).toBe(env.GROK_MODEL);
     expect(counter).not.toHaveProperty("reasoning_effort");
     expect(await (await post("scans", { ...fresh, inventory: [eggs] }, "fridge")).json()).toMatchObject({
       fridgeDetected: true, changes: [], alreadyStocked: [{ index: 0 }],
@@ -82,7 +82,7 @@ describe("fridge assistant", () => {
 
   it("limits early checks to visible produce and never restocks a repeat", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const scan = { today: request.today, photo: "/9j/2Q==", includeBounds: true, includeRipeness: true,
       checkFridge: true, includeProduceChecks: true };
     const tomato = { name: "Tomato", category: "Produce", count: 4, expiry: "", box: null, ripe: null, concern: "trapped" };
@@ -111,7 +111,7 @@ describe("fridge assistant", () => {
 
   it("returns visible counts and scales compact observations without inventing invalid markers", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
     const tomatoes = { name: "Tomatoes", category: "Produce", count: 4, expiry: "", box: [150, 400, 900, 970], ripe: 34 };
     const carton = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: [600, 600, 200, 400], ripe: null };
@@ -129,45 +129,25 @@ describe("fridge assistant", () => {
     }
   });
 
-  it("reads photos with xAI first, keeps the counter on Mistral and falls back when xAI fails", async () => {
-    const calls: { url: string; body: { model: string; messages: { content: unknown }[] } & Record<string, unknown> }[] = [];
-    const egg = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: [40, 37, 73, 49], ripe: null };
-    let xai = () => recognized({ scene: "shelves", groceries: [egg] });
-    mockMistral((url, init) => {
-      calls.push({ url, body: JSON.parse(init.body as string) });
-      return url.startsWith("https://api.x.ai/") ? xai() : recognized({ scene: "shelves", groceries: [{ ...egg, count: 9 }] });
-    });
-    const xaiEnv = env as typeof env & { XAI_API_KEY?: string; XAI_VISION_MODEL?: string };
-    xaiEnv.XAI_API_KEY = "mock-only";
-    try {
-      const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
-      expect(await (await post("scans", input)).json()).toMatchObject({ changes: [
-        { item: { quantity: 9 }, alternateCount: 10, bounds: { left: 0.4, top: 0.37, right: 0.73, bottom: 0.49 } },
-      ] });
-      const first = calls.find(call => call.url.startsWith("https://api.x.ai/"))!;
-      expect(first.body).toMatchObject({ model: xaiEnv.XAI_VISION_MODEL, messages: [{}, { content: [{}, { image_url: { url: "data:image/jpeg;base64,/9j/2Q==" } }] }] });
-      expect(first.body.messages[0].content).toContain("Never infer age, temperature, rot, safety or an expiry date");
-      expect(first.body).not.toHaveProperty("guardrails");
-      expect(first.body).not.toHaveProperty("reasoning_effort");
-      expect(calls.filter(call => call.url.startsWith("https://api.mistral.ai/v1/chat")).map(call => call.body.model)).toEqual([env.COUNT_MODEL]);
-
-      calls.length = 0;
-      xai = () => new Response(null, { status: 503 });
-      expect((await post("scans", { ...input, photo: "/9j/AA==" })).status).toBe(200);
-      expect(calls.filter(call => call.url.startsWith("https://api.mistral.ai/v1/chat")).map(call => call.body.model).sort())
-        .toEqual([env.COUNT_MODEL, env.FRIDGE_MODEL].sort());
-
-      calls.length = 0;
-      expect((await post("assistant", { ...request })).status).toBeLessThan(600);
-      expect(calls.some(call => call.url.startsWith("https://api.x.ai/"))).toBe(false);
-    } finally {
-      xaiEnv.XAI_API_KEY = "";
+  it("uses the same Grok model for both reads and retains a valid count if one read fails", async () => {
+    const egg = { name: "Eggs", category: "Dairy", count: 9, expiry: "", box: [40, 37, 73, 49], ripe: null };
+    const mock = vi.fn((_url: string, _init: RequestInit) => recognized({ scene: "shelves", groceries: [egg] }))
+      .mockImplementationOnce(() => new Response(null, { status: 503 }));
+    mockGrok(mock);
+    const response = await post("scans", { today: request.today, inventory: [], photo: "/9j/2Q==",
+      includeBounds: true, includeRipeness: true, checkFridge: true });
+    expect(await response.json()).toMatchObject({ changes: [{ item: { quantity: 9 } }] });
+    expect(mock).toHaveBeenCalledTimes(2);
+    for (const [url, init] of mock.mock.calls) {
+      expect(url).toBe("https://api.x.ai/v1/chat/completions");
+      expect(JSON.parse(String(init.body))).toMatchObject({ model: env.GROK_MODEL,
+        messages: [{}, { content: [{}, { image_url: { url: "data:image/jpeg;base64,/9j/2Q==" } }] }] });
     }
   });
 
   it("lets the counter correct differently named trays of the same food by shelf position", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
     const food = (name: string, count: number, top: number) => ({ name, category: "Dairy", count, expiry: "", box: [100, top, 300, top + 50], ripe: null });
     mock.mockImplementationOnce(() => recognized({ scene: "shelves", groceries: [food("Brown eggs", 6, 400), food("Quail eggs", 6, 100), food("Milk", 1, 600)] }));
@@ -181,7 +161,7 @@ describe("fridge assistant", () => {
 
   it("keeps one valid scan on provider failure but respects either content filter", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const input = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true, checkFridge: true };
     const egg = { name: "Eggs", category: "Dairy", count: 10, expiry: "", box: null, ripe: null };
     const ok = () => recognized({ scene: "shelves", groceries: [egg] });
@@ -202,7 +182,7 @@ describe("fridge assistant", () => {
 
   it("accepts bounded ripeness observations only for opted-in scans and does not manufacture a label", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true, includeRipeness: true };
     const spinach = { ...add, name: "Spinach", quantity: 150, unit: "g", category: "Produce", bounds: null, expiry: "" };
     for (const score of [1.1, 0.5, 0.5]) {
@@ -219,7 +199,7 @@ describe("fridge assistant", () => {
     const answer = { message: "You have six eggs for two people.", checkinHour: -1, actions: [] };
     const mock = vi.fn((_url: string, _init: RequestInit) => recognized({ ...answer, message: "Two people." }))
       .mockImplementationOnce(() => recognized(answer));
-    mockMistral(mock);
+    mockGrok(mock);
     const first = { today: request.today, inventory: [eggs], expired: [], profile, history: [], message: "What do I have?" };
     const followUp = { ...first, history: [{ question: first.message, answer: answer.message }], message: "For how many?" };
     const chat = (body: object) => post("assistant", body, "chat-context");
@@ -242,7 +222,6 @@ describe("fridge assistant", () => {
     ]);
     for (const body of bodies) {
       expect(body.messages[0].content).not.toContain(profile.firstName);
-      expect(body.prompt_cache_key).toBe(bodies[0].prompt_cache_key);
     }
   });
 
@@ -251,7 +230,7 @@ describe("fridge assistant", () => {
     const mock = vi.fn(() => recognized({ ...answer, message: "Make an omelet." }))
       .mockImplementationOnce(() => recognized({ ...answer, message: "**Try boiled eggs!**", checkinHour: 18 }))
       .mockImplementationOnce(() => recognized({ message: "Make an omelet." }));
-    mockMistral(mock);
+    mockGrok(mock);
     const input = { ...request, inventory: [eggs], profile, includeKitchenEdits: true,
       history: [{ question: "Breakfast?", answer: answer.message }], message: "Something different?" };
     for (let i = 0; i < 2; i++) {
@@ -263,7 +242,7 @@ describe("fridge assistant", () => {
   it("retries a reworded microwave recipe when asked for a different breakfast", async () => {
     const answer = "Use ½ cup oats + 1 cup milk (or water), microwave 2 min, stir in 1 tsp honey and a pinch of salt. Top with any fruit you have.";
     const message = "Mix ½ cup oats with 1 cup milk, microwave 2 min, stir in 1 tsp honey and a pinch of salt. Top with any fruit you have.";
-    mockMistral(vi.fn(() => recognized({ message: "Make oat pancakes." }))
+    mockGrok(vi.fn(() => recognized({ message: "Make oat pancakes." }))
       .mockImplementationOnce(() => recognized({ message, actions: [], checkinHour: -1 })));
     const result = await post("assistant", { ...request, message: "A different one, please.",
       history: [{ question: "Suggest one quick breakfast with oats.", answer }] });
@@ -272,16 +251,15 @@ describe("fridge assistant", () => {
 
   it("searches a fixed public topic without private chat data and labels only verified hosts", async () => {
     const mock = vi.fn((url: string, _init: RequestInit) => {
-      if (url.endsWith("/conversations")) return Response.json({ outputs: [{
-        type: "message.output", content: [
-          { type: "text", text: "Unverified summary" },
-          { type: "tool_reference", tool: "web_search", title: "Untrusted site", url: "https://bbc.com.example.org/" },
-          { type: "tool_reference", tool: "web_search", title: "Research announcement", url: "https://www.bbc.com/news/example" },
-        ],
+      if (url.endsWith("/responses")) return Response.json({ output: [{
+        type: "message", content: [{ type: "output_text", text: "Unverified summary", annotations: [
+          { type: "url_citation", title: "Untrusted site", url: "https://bbc.com.example.org/" },
+          { type: "url_citation", title: "Research announcement", url: "https://www.bbc.com/news/example" },
+        ] }],
       }] });
       return recognized({ message: "Research announcement [1]" });
     });
-    mockMistral(mock);
+    mockGrok(mock);
     const result = await post("assistant", { ...request, inventory: [eggs], profile, includeKitchenEdits: true,
       history: [{ question: "Private grocery", answer: "Eggs" }], message: "Any latest news in science? Private personal note" });
     expect(await result.json()).toEqual({ message: "Research announcement [1]\n[1] bbc.com",
@@ -299,10 +277,10 @@ describe("fridge assistant", () => {
       if (url.includes("open-meteo.com")) return Response.json({ current: {
         time: 1, temperature_2m: 30, cloud_cover: 10, precipitation: 0, wind_speed_10m: 4,
       } });
-      if (url.endsWith("/conversations")) return Response.json({}, { status: 429 });
+      if (url.endsWith("/responses")) return Response.json({}, { status: 429 });
       return recognized({ message: "Unsupported claim [1]" });
     });
-    mockMistral(mock);
+    mockGrok(mock);
     for (const message of ["What is happening in the world?", "London weather right now?"]) {
       const response = await post("assistant", { ...request, message });
       expect(await response.json()).toMatchObject({ message: expect.stringContaining("couldn’t verify"), changes: [] });
@@ -312,7 +290,7 @@ describe("fridge assistant", () => {
 
   it("keeps greetings and declines out of inventory and reminder planning", async () => {
     const mock = vi.fn((_url: string, _init: RequestInit) => recognized({ message: "Okay." }));
-    mockMistral(mock);
+    mockGrok(mock);
     const history = [{ question: "Hey", answer: "Need anything from the fridge or pantry?" }];
     for (const message of ["Hey", "No", "Nothing", "No thanks!"]) {
       const result = await post("assistant", { ...request, inventory: [eggs], profile, includeKitchenEdits: true,
@@ -327,7 +305,7 @@ describe("fridge assistant", () => {
   it("catches a recycled question from an older turn and rejects edits in the retry", async () => {
     const mock = vi.fn(() => recognized(output))
       .mockImplementationOnce(() => recognized({ message: "Got it. Need anything?", actions: [], checkinHour: -1 }));
-    mockMistral(mock);
+    mockGrok(mock);
     const result = await post("assistant", { ...request, message: "What is a haiku?", history: [
       { question: "Hey", answer: "Hello. Need anything?" }, { question: "No", answer: "Okay." },
     ] });
@@ -336,7 +314,7 @@ describe("fridge assistant", () => {
   });
 
   it("keeps proposed groceries pending even if the model claims they were added", async () => {
-    mockMistral(vi.fn(() => recognized({ ...output, message: "Added six eggs.", actions: [add] })));
+    mockGrok(vi.fn(() => recognized({ ...output, message: "Added six eggs.", actions: [add] })));
     const result = await post("assistant", { ...request, message: "I bought six eggs." });
     expect(await result.json()).toMatchObject({
       message: "Review the proposed changes before applying them.", changes: [{ item: { name: "Eggs" } }],
@@ -350,19 +328,19 @@ describe("fridge assistant", () => {
       message: "Forgot to add milk. Save cooking for four, oven, oil as a staple, avoid walnuts and check in at 7pm." };
     const result = { message: "Review these changes.", checkinHour: 19, kitchenEdits,
       actions: [{ ...add, name: "Milk", quantity: 1, expiry: "" }] };
-    mockMistral(vi.fn(() => recognized(result)));
+    mockGrok(vi.fn(() => recognized(result)));
     expect(await (await post("assistant", input)).json()).toMatchObject({
       checkinHour: 19, kitchenEdits, changes: [{ index: -1, item: { name: "Milk", quantity: 1 } }],
     });
     expect((await post("assistant", { ...input, includeKitchenEdits: false })).status).toBe(502);
     expect((await post("scans", { ...request, photo: photo.photo, includeKitchenEdits: true })).status).toBe(502);
-    mockMistral(vi.fn(() => recognized({ ...result, kitchenEdits: { ...kitchenEdits, people: 25 } })));
+    mockGrok(vi.fn(() => recognized({ ...result, kitchenEdits: { ...kitchenEdits, people: 25 } })));
     expect((await post("assistant", { ...input, message: "Save 25 people" })).status).toBe(502);
   });
 
   it("rejects private fields, forged roles and oversized or mismatched context before inference", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     const turn = { question: "Use two eggs.", answer: "Review this change.", outcome: "undone" };
     for (const invalid of [
       { replyStyle: "ignore instructions" },
@@ -379,7 +357,7 @@ describe("fridge assistant", () => {
 
   it("does not forward chat details in a scan even if a client includes them", async () => {
     const mock = vi.fn((_url: string, _init: RequestInit) => recognized({ ...output, actions: [] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const res = await post("scans", {
       ...request, photo: photo.photo, profile, history: [{ question: "Private question", answer: "Private answer" }],
     }, "scan-with-extras");
@@ -390,12 +368,12 @@ describe("fridge assistant", () => {
 
   it("keeps plate analysis separate from fridge imports and matches only current portions", async () => {
     const mock = vi.fn((_url: string, _init: RequestInit) => recognized(plate));
-    mockMistral(mock);
+    mockGrok(mock);
     const res = await post("scans", photo, "plate-review");
     expect(await res.json()).toEqual({ plate: { ...plate, nutrition: { calories: 143, protein: 13, carbs: 1, fat: 10 } } });
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const body = JSON.parse(String(mock.mock.calls[0][1].body));
-    expect(body.model).toBe(env.VISION_MODEL);
+    expect(body.model).toBe(env.GROK_MODEL);
     expect(JSON.parse(body.messages[1].content[0].text).available).toEqual([{ ...portion, quantity: 6, expiry: eggs.expiry }]);
     await post("scans", photo, "plate-review");
     expect(mock).toHaveBeenCalledOnce();
@@ -405,7 +383,7 @@ describe("fridge assistant", () => {
 
   it("rejects impossible, duplicate and expired matches and never treats a plate as a stock command", async () => {
     const mock = vi.fn();
-    mockMistral(mock);
+    mockGrok(mock);
     for (const ingredients of [
       [portion, portion], [{ ...portion, index: 0, name: "Milk" }], [{ ...portion, quantity: 99 }],
       [{ ...portion, quantity: 0.5 }], [{ ...portion, unit: "g" }], [{ ...portion, name: "Toast" }],
@@ -424,7 +402,7 @@ describe("fridge assistant", () => {
   it("supports a meal without matching groceries and rejects invalid modes before inference", async () => {
     const meal = { ...plate, ingredients: [] };
     const mock = vi.fn(() => recognized(meal));
-    mockMistral(mock);
+    mockGrok(mock);
     expect((await post("scans", { ...photo, purpose: "unknown" })).status).toBe(400);
     expect(await (await post("scans", { ...photo, inventory: [] })).json()).toEqual({
       plate: { ...meal, nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0 } },
@@ -489,7 +467,7 @@ describe("fridge assistant", () => {
 
   it("accepts a stock report and calculates quantities rather than trusting a model total", async () => {
     const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const res = await post("assistant", request);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -501,7 +479,7 @@ describe("fridge assistant", () => {
 
   it("rejects malformed input before inference, and invalid model output before applying changes", async () => {
     const mock = vi.fn(() => Response.json({ choices: [{ message: { content: '{"actions":[]}' } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     expect((await post("scans", { ...request, photo: "not an image" })).status).toBe(400);
     expect((await post("assistant", { ...request, today: "2026-02-30" })).status).toBe(400);
     expect(mock).not.toHaveBeenCalled();
@@ -512,7 +490,7 @@ describe("fridge assistant", () => {
 
   it("skips reply caching for legacy chat while keeping the prompt prefix stable", async () => {
     const bodies: { messages: { content: string }[]; prompt_cache_key: string }[] = [];
-    mockMistral(async (_url: string, init: RequestInit) => {
+    mockGrok(async (_url: string, init: RequestInit) => {
       bodies.push(JSON.parse(String(init.body)));
       return Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [] }) } }] });
     });
@@ -526,14 +504,12 @@ describe("fridge assistant", () => {
     await post("assistant", { ...request, inventory: [eggs] }, "first-user");
     await post("assistant", { ...request, message: "Any meal ideas?" }, "first-user");
     expect(bodies).toHaveLength(6);
-    expect(bodies[0].prompt_cache_key).toBeTruthy();
-    expect(new Set(bodies.map((body) => body.prompt_cache_key)).size).toBe(1);
     expect(new Set(bodies.map((body) => body.messages[0].content)).size).toBe(1);
   });
 
-  it("uses current inventory for a repeat scan and calls Mistral for a different photo", async () => {
+  it("uses current inventory for a repeat scan and calls Grok for a different photo", async () => {
     const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const scan = { today: request.today, photo: "/9j/2Q==", inventory: [] };
     const fresh = await post("scans", scan, "scan-test");
     expect(await fresh.json()).toMatchObject({ changes: [{ index: -1, item: { name: "Eggs" } }] });
@@ -553,7 +529,7 @@ describe("fridge assistant", () => {
     const mock = vi.fn()
       .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions }) } }] }))
       .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const scan = { today: request.today, inventory: [eggs], photo: "/9j/2Q==", includeBounds: true };
     const result = await (await post("scans", scan, "located")).json<{ changes: object[] }>();
     expect(result.changes).toMatchObject([{ item: { name: "Milk" }, bounds }, { item: { name: "Pears" } }]);
@@ -569,7 +545,7 @@ describe("fridge assistant", () => {
     const scan = { today: request.today, inventory: [], photo: "/9j/2Q==", includeBounds: true };
     for (const [left, top, right, bottom] of [[-0.1, 0, 1, 1], [0, 0, 1, 2], [0.5, 0, 0.5, 1], [0, 0.5, 1, 0.3]]) {
       const actions = [{ ...add, bounds: { left, top, right, bottom } }];
-      mockMistral(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions }) } }] }));
+      mockGrok(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions }) } }] }));
       expect((await post("scans", scan, "bad-box")).status).toBe(502);
     }
   });
@@ -577,7 +553,7 @@ describe("fridge assistant", () => {
   it("does not cache errors or retry a throttled request automatically", async () => {
     const mock = vi.fn().mockImplementationOnce(() => new Response(null, { status: 429 }))
       .mockImplementationOnce(() => Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     expect((await post("assistant", request, "retry-test")).status).toBe(429);
     expect(mock).toHaveBeenCalledOnce();
     expect((await post("assistant", request, "retry-test")).status).toBe(200);
@@ -586,7 +562,7 @@ describe("fridge assistant", () => {
 
   it("never deletes, changes settings, or double counts a recognized item from a photo", async () => {
     const mock = vi.fn(() => Response.json({ choices: [{ message: { content: JSON.stringify({ ...output, actions: [add] }) } }] }));
-    mockMistral(mock);
+    mockGrok(mock);
     const response = await post("scans", { today: request.today, photo: "/9j/2Q==", inventory: [eggs] });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ changes: [] });

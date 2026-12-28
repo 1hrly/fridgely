@@ -50,19 +50,19 @@ information.get("/privacy", (c) => c.html(page("Privacy Policy", html`
   use on-device recognition. Workouts read with Apple Health permission reorder meal ideas locally.
   Widgets use a small shared snapshot. Lock Screen activities may show cooking or shopping details.</p>
   <h2>Optional AI processing</h2>
-  <p>With your permission, our Cloudflare service sends requests to <a href="https://legal.mistral.ai/terms/privacy-policy">Mistral AI</a>
+  <p>With your permission, our Cloudflare service sends requests to <a href="https://x.ai/legal/faq-enterprise">xAI</a>
   for inference and safety moderation. Optional setup reactions use a separate permission for that tour.
   We request fresh lines for groups of possible choices. Your answers stay on your phone during setup.
   Other AI requests can include the local date. For fridge scans, we send your chosen compressed photo
-  to identify groceries and visible dates. Our service compares results with your list without sending the list to Mistral
+  to identify groceries and visible dates. Our service compares results with your list without sending the list to xAI
   for this scan. For plate scans, we also send eligible stock to match portions. Nutrition is calculated from catalog data.</p>
   <p>Chat uses your message, up to six earlier exchanges in the open chat, and groceries (names, quantities, units, categories and dates).
-  It uses your first name, age and gender if provided, check-in time and reminder preferences to personalize replies.
+  It uses your age and gender if provided, check-in time and reminder preferences to personalize replies.
   Chat and recipes use servings, goals, dietary preferences, exclusions such as allergies, equipment, pantry, cooking preferences,
   usual amounts and ingredient priorities. Recipes can also use weather conditions. We don't send your Apple ID, workout data, city,
-  trip dates or raw activity log to Mistral. Don't include unrelated personal information in photos or messages.</p>
+  trip dates or raw activity log to xAI. Don't include unrelated personal information in photos or messages.</p>
   <p>We don't archive scan photos. Our service caches checked AI results for up to 15 minutes, not the raw photos or prompts.
-  Mistral may retain requests and responses for abuse monitoring under its service terms.
+  xAI may retain requests and responses for abuse monitoring under its service terms.
   Use Profile &gt; Turn off AI processing to stop future sharing. This doesn't recall data already processed.</p>
   <h2>Other services you choose</h2>
   <p>Optional inventory sync stores grocery names, quantities, storage zones, dates and the stock change history
