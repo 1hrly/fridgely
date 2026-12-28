@@ -110,7 +110,7 @@ nonisolated private enum ProfileCache {
 
 // A different provider or a material change to the data shared requires a new opt-in.
 nonisolated struct AIConsent: Sendable {
-    static let version = 3
+    static let version = 4
 
     @MainActor init(_ profile: UserProfile) throws {
         guard profile.aiConsentVersion == Self.version else { throw APIError.permissionRequired }

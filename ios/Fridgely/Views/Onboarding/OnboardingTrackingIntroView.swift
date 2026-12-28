@@ -7,8 +7,6 @@ struct OnboardingTrackingIntroView: View {
 
     var body: some View {
         OnboardingPage(prompt: .track) {
-            GroceryArt(mascot: used ? .fridgePancakes : .fridgeBerries)
-        } accessory: {
             VStack(spacing: 20) {
                 HStack(spacing: DS.itemSpacing) {
                     FridgeIcon(used ? .kitCheckCircle : .iconStrawberry, size: 42)

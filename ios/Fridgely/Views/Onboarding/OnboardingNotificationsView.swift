@@ -7,21 +7,8 @@ struct OnboardingNotificationsView: View {
 
     @State private var reply: ExpiryReminder.Action?
 
-    private var mascot: ImageResource {
-        switch reply {
-        case .half: .fridgeHalf
-        case .one: .fridgeOne
-        case .finished: .fridgeFinished
-        case .still: .fridgeKeep
-        case .tossed: .fridgeCompost
-        case nil: .fridgeBell
-        }
-    }
-
     var body: some View {
         OnboardingPage(prompt: .notifications(replay: replay)) {
-            GroceryArt(mascot: mascot)
-        } accessory: {
             VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
                     Label("Fridgely", fridgeIcon: .kitBell, size: 24)

@@ -7,8 +7,6 @@ struct OnboardingGenderView: View {
 
     var body: some View {
         OnboardingPage(prompt: .gender) {
-            GroceryArt(mascot: gender?.onboardingMascot ?? .fridgeHug)
-        } accessory: {
             VStack(spacing: 10) {
                 ForEach(Gender.allCases) { option in
                     let selected = gender == option

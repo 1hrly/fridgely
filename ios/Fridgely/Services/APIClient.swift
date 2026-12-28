@@ -37,7 +37,7 @@ nonisolated struct APIClient: Sendable {
     static var hasAssistantSession: Bool {
         #if IPHONE_PREVIEW
         let args = ProcessInfo.processInfo.arguments
-        return !args.contains("-uiTesting") || args.contains("-liveMistralCheck") || args.contains("-archiveCheck")
+        return !args.contains("-uiTesting") || args.contains("-liveGrokCheck") || args.contains("-archiveCheck")
             || (args.contains("-screenCheck") && guestCheck != nil)
         #else
         return !ProcessInfo.processInfo.arguments.contains("-uiTesting") && KeychainStore.get(assistantKey) != nil

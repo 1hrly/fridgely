@@ -1,9 +1,8 @@
 import SwiftUI
 
-struct OnboardingPage<Artwork: View, Accessory: View>: View {
+struct OnboardingPage<Accessory: View>: View {
     let prompt: TourPrompt
     var personalizedTitle: String?
-    @ViewBuilder var artwork: Artwork
     @ViewBuilder var accessory: Accessory
 
     @EnvironmentObject private var intro: TourIntro
@@ -15,9 +14,7 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
         GeometryReader { proxy in
             ScrollView {
                 TourLayout(height: proxy.size.height) {
-                    artwork
-                        .environment(\.tourIntroduction, intro.phase == .idle || reduceMotion || voiceOver ? nil :
-                            TourIntroduction(reader: prompt.reader, phase: intro.phase, answer: { [intro] in intro.stop() }))
+                    GroceryArt(mascot: prompt.reader, introduction: voiceOver ? .idle : intro.phase)
                         .accessibilityHidden(true)
                     VStack(spacing: DS.small) {
                         Text(personalizedTitle ?? prompt.title)
@@ -61,9 +58,7 @@ struct OnboardingPage<Artwork: View, Accessory: View>: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.24), value: intro.reply?.id)
-        .onAppear { if !voiceOver { intro.start(reduceMotion: reduceMotion) } }
         .onChange(of: scenePhase) { if scenePhase != .active { intro.clear() } }
-        .onChange(of: voiceOver) { intro.stop() }
     }
 }
 

@@ -124,7 +124,7 @@ struct OnboardingView: View {
             }
             Button("Not Now", role: .cancel) { advance() }
         } message: {
-            Text("Cloudflare asks a third-party AI provider for playful replies to all possible choices. Your answers stay on this iPhone. You can finish setup either way.")
+            Text("Cloudflare asks xAI’s Grok for playful replies to all possible choices. Your answers stay on this iPhone. You can finish setup either way.")
         }
         .task {
             #if IPHONE_PREVIEW
@@ -283,7 +283,6 @@ struct OnboardingView: View {
     }
 
     private func go(to next: Step) {
-        sprigIntro.clear()
         movingBack = (steps.firstIndex(of: next) ?? 0) < position
         if next == .done {
             Haptics.notify(.success)
@@ -292,7 +291,10 @@ struct OnboardingView: View {
         } else {
             Haptics.confirm()
         }
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.37)) { step = next }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.37)) {
+            sprigIntro.beginPage()
+            step = next
+        }
         if !movingBack {
             switch next {
             case .age: sprigIntro.replies.prepare(.meals)
@@ -315,7 +317,6 @@ struct OnboardingView: View {
             askForReplies = true
             return
         }
-        sprigIntro.stop()
         switch step {
         case .portions:
             skippedKitchen = false
@@ -381,11 +382,11 @@ struct OnboardingView: View {
         case .gender:
             OnboardingGenderView(gender: $gender)
         case .portions:
-            KitchenQuestion(kitchen: kitchen, scene: .portions) {
+            KitchenQuestion(prompt: .portions) {
                 KitchenPortions(kitchen: $kitchen)
             }
         case .food:
-            KitchenQuestion(kitchen: kitchen, scene: .food) {
+            KitchenQuestion(prompt: .food) {
                 KitRadioGroup(title: "Diet", selection: Binding(get: { kitchen.diet }, set: { value in
                     if value == kitchen.diet { sprigIntro.respond(String(describing: value), in: .meals) }
                     kitchen.diet = value
@@ -397,7 +398,7 @@ struct OnboardingView: View {
                     .foregroundStyle(Palette.muted)
             }
         case .cooking:
-            KitchenQuestion(kitchen: kitchen, scene: .cooking) {
+            KitchenQuestion(prompt: .cooking) {
                 KitchenSkill(kitchen: $kitchen) {
                     sprigIntro.respond(kitchen.confident ? "confident" : "beginner", in: .cooking)
                 }

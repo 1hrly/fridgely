@@ -3,8 +3,6 @@ import SwiftUI
 struct OnboardingScanIntroView: View {
     var body: some View {
         OnboardingPage(prompt: .scan) {
-            GroceryArt(mascot: .fridgeCamera)
-        } accessory: {
             Label("You can also add items by hand.", fridgeIcon: .kitEdit)
                 .font(FridgeType.detail)
                 .foregroundStyle(Palette.muted)

@@ -99,8 +99,8 @@ struct FridgelyApp: App {
                     let user = try? container.mainContext.fetch(FetchDescriptor<UserProfile>()).first {
                     AssistantView(profile: user, mode: .ask, archiveCheck: true).modelContainer(container)
                 } else if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
-                    ProcessInfo.processInfo.arguments.contains("-liveMistralCheck") {
-                    LiveMistralCheck().modelContainer(container)
+                    ProcessInfo.processInfo.arguments.contains("-liveGrokCheck") {
+                    LiveGrokCheck().modelContainer(container)
                 } else if ProcessInfo.processInfo.arguments.contains("-uiTesting") &&
                     ProcessInfo.processInfo.arguments.contains("-screenCheck") {
                     PreviewScreenCheck().modelContainer(container)

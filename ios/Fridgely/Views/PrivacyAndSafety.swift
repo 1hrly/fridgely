@@ -18,7 +18,7 @@ struct AIConsentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 FridgeMark(image: .fridgePrivacy).frame(height: 118).frame(maxWidth: .infinity)
                 Text("Share with Wherearound AI?").fridgeHeading()
-                Text("Wherearound AI sends requests through Cloudflare to a third-party AI provider for processing. What we share depends on the feature.")
+                Text("Wherearound AI sends requests through Cloudflare to xAI’s Grok for processing. What we share depends on the feature.")
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Fridge and plate photos", fridgeIcon: .kitCamera).cardCaption()
                     Text("Your chosen photo and local date help identify groceries, read visible dates or estimate a meal. Fridgely checks your grocery list for duplicates. Plate scans also share available groceries with Wherearound AI to match ingredients.")

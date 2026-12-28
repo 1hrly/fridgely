@@ -8,13 +8,6 @@ struct OnboardingAgeView: View {
 
     var body: some View {
         OnboardingPage(prompt: .age) {
-            GroceryArt(mascot: .fridgeBirthday)
-                .phaseAnimator([false, true], trigger: age) { art, raised in
-                    art.scaleEffect(raised && !reduceMotion ? 1.055 : 1, anchor: .bottom)
-                } animation: { raised in
-                    raised ? .easeOut(duration: 0.12) : .spring(duration: 0.28)
-                }
-        } accessory: {
             VStack(spacing: DS.itemSpacing) {
                 HStack {
                     changeButton("Decrease age", delta: -1)

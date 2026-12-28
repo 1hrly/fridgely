@@ -396,19 +396,19 @@ struct AssistantView: View {
             scanPreview = UIImage(named: "SampleFridge.jpg")
             scanStage = .matched(batch.edits.count)
             try await Task.sleep(for: .milliseconds(740))
-            try LiveMistralCheck.capture("Flight")
+            try LiveGrokCheck.capture("Flight")
             try await Task.sleep(for: .milliseconds(1160))
-            try LiveMistralCheck.capture("Catch")
+            try LiveGrokCheck.capture("Catch")
             try await Task.sleep(for: .milliseconds(1450))
-            try LiveMistralCheck.capture("Basket")
+            try LiveGrokCheck.capture("Basket")
             self.update?.setScanCount(5, for: batch.edits[3].id)
             toggleEdit(batch.edits[1].id)
             try await Task.sleep(for: .milliseconds(400))
-            try LiveMistralCheck.capture("Skipped")
+            try LiveGrokCheck.capture("Skipped")
             guard let corrected = self.update else { return }
             save(corrected)
             try await Task.sleep(for: .milliseconds(500))
-            try LiveMistralCheck.capture("Applied")
+            try LiveGrokCheck.capture("Applied")
             if saved { save(corrected, undo: true) }
         } catch { errorMessage = error.localizedDescription }
     }
@@ -434,7 +434,7 @@ struct AssistantView: View {
                 record("PASS " + reply)
                 return
             }
-            try LiveMistralCheck.capture(name + "Picker")
+            try LiveGrokCheck.capture(name + "Picker")
             let image: UIImage?
             if name == "GuestPhoto" {
                 let url = folder.appendingPathComponent("GuestPhoto.png")
@@ -449,14 +449,14 @@ struct AssistantView: View {
             await ask(photo: jpeg)
             let duration = start.duration(to: .now)
             try await Task.sleep(for: .milliseconds(450))
-            try LiveMistralCheck.capture(name + "Result")
+            try LiveGrokCheck.capture(name + "Result")
             guard let update, !update.isEmpty, errorMessage == nil,
                   before == items.map(\.id), !saved else {
                 record("FAIL " + (errorMessage ?? scanStage?.title ?? "no review"))
                 return
             }
             try await Task.sleep(for: .seconds(4))
-            try LiveMistralCheck.capture(name + "Review")
+            try LiveGrokCheck.capture(name + "Review")
             let names = update.edits.compactMap { edit in
                 let alternative = edit.alternateCount.map { " (or \($0))" } ?? ""
                 return edit.after.map { "\($0.food.name) × \($0.food.amount)" + alternative }
@@ -471,23 +471,23 @@ struct AssistantView: View {
             history = [ChatTurn(question: "Eggs?", answer: "Six.")]
             message = "What can I make with eggs and the vegetables in my fridge?"
             try await Task.sleep(for: .milliseconds(650))
-            try LiveMistralCheck.capture("draft")
+            try LiveGrokCheck.capture("draft")
             let question = message
             pendingQuestion = question
             message = ""
             activity = .reply
             for (name, delay) in [("sending", 95), ("rising", 130), ("waiting", 520)] {
                 try await Task.sleep(for: .milliseconds(delay))
-                try LiveMistralCheck.capture(name)
+                try LiveGrokCheck.capture(name)
             }
             animatedTurn = history.count
             history.append(ChatTurn(question: question, answer: "Try a **vegetable omelet**. Soften the vegetables in a pan, add the beaten eggs and cook until set."))
             pendingQuestion = nil
             activity = nil
             try await Task.sleep(for: .milliseconds(260))
-            try LiveMistralCheck.capture("arriving")
+            try LiveGrokCheck.capture("arriving")
             try await Task.sleep(for: .milliseconds(850))
-            try LiveMistralCheck.capture("settled")
+            try LiveGrokCheck.capture("settled")
         } catch { return }
     }
 
@@ -507,7 +507,7 @@ struct AssistantView: View {
                 if history.isEmpty {
                     for (name, delay) in [("send", 85), ("pop", 150), ("working", 470)] {
                         try? await Task.sleep(for: .milliseconds(delay))
-                        try? LiveMistralCheck.capture(name)
+                        try? LiveGrokCheck.capture(name)
                     }
                 }
                 await request.value
@@ -516,7 +516,7 @@ struct AssistantView: View {
                 }
                 try? await Task.sleep(for: .milliseconds(1450))
             }
-            try? LiveMistralCheck.capture("thread")
+            try? LiveGrokCheck.capture("thread")
             let answers = history.map(\.answer)
             guard Set(answers).count == 3 else { finish("FAIL duplicate"); return }
             message = "Continue this conversation"

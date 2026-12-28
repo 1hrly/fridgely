@@ -349,7 +349,8 @@ struct PreviewScreenCheck: View {
             let narration = ProcessInfo.processInfo.arguments.contains("-tourCheck")
             let tourPages = OnboardingView.Step.allCases.map { String(describing: $0) }
             let reactions = ProcessInfo.processInfo.arguments.contains("-reactionCheck")
-            for name in timing ? ["food"] : reactions ? ["portions", "food", "cooking", "notifications"] : narration ? tourPages : sequence {
+            let singleLive = reactions && ProcessInfo.processInfo.arguments.contains("-singleTourCheck")
+            for name in singleLive ? ["food"] : timing ? ["food"] : reactions ? ["portions", "food", "cooking", "notifications"] : narration ? tourPages : sequence {
                 if dashboardOnly && name == "Dashboard" {
                     context.insert(item)
                     try context.save()
@@ -365,9 +366,9 @@ struct PreviewScreenCheck: View {
                 if timing {
                     delays = [700, 1250, 850, 150, 180, 680, 1150, 1100]
                 } else if narration && name != "welcome" {
-                    delays = [360, 420, 1320] // thought, bend, settled reader
+                    delays = [360, 420, 1320, 1700] // thought, bend, settled reader, held pose
                 } else if reactions {
-                    delays = [ProcessInfo.processInfo.arguments.contains("-liveTourReplies") ? 9500 : 600, 650, 650, 650, 650, 3300]
+                    delays = [ProcessInfo.processInfo.arguments.contains("-liveTourReplies") ? 16000 : 1900, 650, 650, 650, 650, 3300]
                 } else if scanMotion && name == "Scanning" {
                     delays = [400, 650, 650, 650]
                 } else if welcomeOnly {

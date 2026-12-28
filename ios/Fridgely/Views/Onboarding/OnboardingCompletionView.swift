@@ -17,8 +17,6 @@ struct OnboardingCompletionView: View {
 
     var body: some View {
         OnboardingPage(prompt: .done(replay: replay), personalizedTitle: "You're all set, \(name)!") {
-            KitchenArt(kitchen: kitchen, scene: .done)
-        } accessory: {
             VStack(alignment: .leading, spacing: DS.itemSpacing) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {

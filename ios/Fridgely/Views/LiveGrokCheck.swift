@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 // Explicit device diagnostic. Only mounted with the in-memory test store.
-struct LiveMistralCheck: View {
+struct LiveGrokCheck: View {
     @Environment(\.modelContext) private var context
     @State private var lines: [String] = []
     @State private var running = "Starting"
@@ -51,7 +51,7 @@ struct LiveMistralCheck: View {
 
     private func record(_ status: String) {
         running = status
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("MistralCheck.txt")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("GrokCheck.txt")
         try? (lines + [status]).joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 

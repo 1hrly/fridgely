@@ -26,7 +26,7 @@ struct FridgeMark: View {
     let image: ImageResource
     var grounded = false
     var looping = false
-    var introduction: TourIntro.Phase = .idle
+    var introduction: TourIntro.Phase?
 
     // The catalog supplies the stills. Lottie loads its JSON by bundle name.
     private static let clips: [ImageResource: String] = [
@@ -144,11 +144,12 @@ struct FridgeMark: View {
         .fridgeUncertain: "FridgeUncertain",
     ]
 
-    private var playback: LottiePlaybackMode.PlaybackMode {
+    private var playback: LottiePlaybackMode {
         switch introduction {
-        case .reading: .fromFrame(0, toFrame: 72, loopMode: .playOnce)
-        case .speaking: .fromFrame(72, toFrame: 168, loopMode: .loop)
-        case .idle: .fromProgress(nil, toProgress: 1, loopMode: looping ? .loop : .playOnce)
+        case .reading?: .playing(.fromFrame(0, toFrame: 72, loopMode: .playOnce))
+        case .speaking?: .playing(.fromFrame(72, toFrame: 168, loopMode: .loop))
+        case .idle?: .paused(at: .frame(72))
+        case nil: .playing(.fromProgress(nil, toProgress: 1, loopMode: looping ? .loop : .playOnce))
         }
     }
 
@@ -156,7 +157,7 @@ struct FridgeMark: View {
         if !reduceMotion, let name = Self.clips[image], let clip = LottieAnimation.named(name) {
             LottieView(animation: clip)
                 .resizable()
-                .playing(playback)
+                .playbackMode(playback)
                 .aspectRatio(1, contentMode: .fit)
         } else {
             Image(image).resizable().scaledToFit()

@@ -11,13 +11,6 @@ struct CheckinTimePicker<Settings: View>: View {
     var body: some View {
         if isOnboarding {
             OnboardingPage(prompt: .checkin) {
-                GroceryArt(mascot: Daylight(hour: checkinHour).onboardingMascot)
-                    .phaseAnimator([false, true], trigger: checkinHour) { art, raised in
-                        art.scaleEffect(raised && !reduceMotion ? 1.04 : 1, anchor: .bottom)
-                    } animation: { raised in
-                        raised ? .easeOut(duration: 0.12) : .spring(duration: 0.26)
-                    }
-            } accessory: {
                 VStack(spacing: 0) { hours(wheelHeight: 146) }
             }
         } else {

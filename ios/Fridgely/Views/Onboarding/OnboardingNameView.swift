@@ -11,8 +11,6 @@ struct OnboardingNameView: View {
 
     var body: some View {
         OnboardingPage(prompt: .name) {
-            GroceryArt(mascot: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .fridgePencil : .fridgeAutograph)
-        } accessory: {
             HStack(spacing: DS.itemSpacing) {
                 KitAvatar(initials: initials, size: 40)
                 TextField("Your name", text: $name)

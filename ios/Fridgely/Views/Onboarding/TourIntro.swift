@@ -5,19 +5,18 @@ import SwiftUI
 @MainActor
 final class TourIntro: ObservableObject {
     nonisolated enum Phase: Sendable { case reading, speaking, idle }
-    @Published private var reading = false
+    @Published private var reading = true
     var phase: Phase {
         if reply?.text != nil { return .speaking }
         return reading ? .reading : .idle
     }
-    private var cue: Task<Void, Never>?
-
     @Published private(set) var reply: TourReply?
     let replies = TourReplies()
     private var reaction: Task<Void, Never>?
 
     func respond(_ key: String, in group: TourGroup, settling: Bool = false) {
-        clear()
+        reaction?.cancel()
+        reply = nil
         guard replies.consent != nil else { return }
         reaction = Task { [weak self, replies] in
             do {
@@ -60,22 +59,13 @@ final class TourIntro: ObservableObject {
         reply = nil
     }
 
-    func start(reduceMotion: Bool) {
-        stop()
-        guard reply == nil else { return }
+    func beginPage() {
+        reaction?.cancel()
         reading = true
-        cue = Task { [weak self] in
-            do {
-                // The reader looks up at frame 72 of a 60 fps clip.
-                try await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 1200))
-                self?.stop()
-            } catch { return }
-        }
+        reply = nil
     }
 
     func stop() {
-        cue?.cancel()
-        cue = nil
         if reading { reading = false }
     }
 }
