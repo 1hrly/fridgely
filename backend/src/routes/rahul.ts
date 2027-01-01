@@ -4,7 +4,7 @@ import { html } from "hono/html";
 import type { AppEnv } from "../types";
 import { ICON_LINKS, icons } from "./icons";
 
-// rahul.1hrl.com: a public, illustrated welcome postcard.
+// rahul.1hrl.com: a public welcome with three original shape mascots.
 export const rahul = new Hono<AppEnv>();
 rahul.use(Sentry.honoMiddleware(rahul));
 rahul.route("/", icons);
@@ -12,12 +12,12 @@ rahul.get("/", (c) => c.html(html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Welcome RAHUL</title>${ICON_LINKS}
 <style>
-:root{color-scheme:light;--paper:#f5f2e7;--ink:#24392e;--red:#b84129;--rule:#b9bcae}
+:root{color-scheme:light;--paper:#fffdf8;--ink:#24392e;--red:#b84129;--rule:#b9bcae}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{width:min(1180px,90%);min-height:100svh;margin:auto;display:flex;flex-direction:column}
-header,footer,.caption{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.06em}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:20px}
+header,.caption{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.06em}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px}
 header{padding:26px 0;border-bottom:1px solid var(--rule)}
 .brand{display:flex;align-items:center;gap:12px;font-family:"Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;font-size:21px}
 .brand b{display:grid;place-items:center;width:36px;height:36px;background:var(--ink);color:var(--paper);border-radius:50%;font:italic bold 29px/1 Georgia,serif}
@@ -28,96 +28,75 @@ input:focus-visible + label{outline:3px solid var(--red);outline-offset:6px}
 .motion i{height:16px;width:27px;background:var(--ink);border-radius:10px;display:flex;align-items:center;padding:3px}
 .motion i:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--paper);transition:transform .15s ease}
 #motion:checked + label i:after{transform:translateX(11px)}
-.scene{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:clamp(45px,7vw,108px) 2%}
+.scene{flex:1;display:grid;grid-template-columns:.84fr 1.16fr;gap:2%;align-items:center;padding:clamp(45px,7vw,108px) 2%}
 .intro{margin:0 0 16px;font:italic clamp(34px,4.2vw,62px)/1.15 Georgia,serif;letter-spacing:-.05em}
 h1{margin:0;font-size:clamp(86px,11vw,154px);font-weight:550;line-height:.94;letter-spacing:-.085em}
 h1 em{font-style:normal;color:var(--red)}
-.stamp-area{text-align:center}
-.stamp{display:block;position:relative;width:min(100%,510px);margin:auto;transform:rotate(4deg);transition:transform .22s cubic-bezier(.19,1,.22,1);filter:drop-shadow(2px 5px 2px #23382f1a)}
-.stamp svg{display:block;width:100%;height:auto}
-@media(hover:hover){.stamp:hover{transform:translateY(-3px) rotate(3deg)}}
-.stamp:active{transform:translateY(1px) rotate(3deg) scale(.985);transition-duration:.08s}
-.caption{margin:24px 0 0;font-weight:500;letter-spacing:.015em}
-.caption span:last-child,#flag:checked ~ .caption span:first-child{display:none}
-#flag:checked ~ .caption span:last-child{display:inline}
-.flag{transform-origin:278px 176px;transition:transform .22s cubic-bezier(.19,1,.22,1)}
-#flag:checked + .stamp .flag{transform:rotate(-77deg)}
-.letter{opacity:0;transform:translateY(13px);transition:opacity .15s ease,transform .2s ease}
-#flag:checked + .stamp .letter{opacity:1;transform:translateY(0);transition-delay:.10s}
-@keyframes settle{from{opacity:.4;transform:translateY(12px)}to{opacity:1;transform:none}}
-@keyframes sway{50%{transform:translateY(-3px) rotate(-1.3deg)}}
-@keyframes swing{50%{transform:rotate(1.5deg)}}
+.playground{position:relative}
+.crew{display:block;cursor:pointer;transition:transform .22s cubic-bezier(.19,1,.22,1)}
+.crew svg{display:block;width:100%;height:auto;overflow:visible}
+.limbs,.shoes,.shine,.smile{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.limbs{stroke:#29283d;stroke-width:9}.shoes{stroke-width:13}.shine{stroke-width:7}.smile{stroke:#29283d;stroke-width:4.5}
+.crescent,.arch,.diamond{transform-box:fill-box;transform-origin:50% 90%}
+.pose{display:block;transform-box:fill-box;transform-origin:50% 90%;transition:transform .22s cubic-bezier(.19,1,.22,1)}
+#play:checked + .crew .pose-blue{transform:rotate(-9deg) translateY(-6px)}
+#play:checked + .crew .pose-pink{transform:rotate(6deg) scale(1.04,.97)}
+#play:checked + .crew .pose-lime{transform:translateY(-12px) rotate(9deg)}
+.caption{text-align:center;font-weight:500;letter-spacing:.01em;color:#48594d;margin:10px 0 0}
+.caption span:last-child,#play:checked ~ .caption span:first-child{display:none}
+#play:checked ~ .caption span:last-child{display:inline}
+@keyframes breathe{50%{transform:translateY(-3px) rotate(1.4deg)}}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- main:has(#motion:checked) .stamp-area{animation:settle 1.3s cubic-bezier(.16,1,.6,1) both}
- main:has(#motion:checked) .carrier{transform-origin:210px 255px;animation:sway 3s cubic-bezier(.455,.03,.515,.955) infinite}
- main:has(#motion:checked) .airmail{transform-origin:30px 26px;animation:sway 3.6s -.9s ease-in-out infinite}
- main:has(#motion:checked) .reel{transform-origin:0 34px;animation:swing 3.2s -.4s ease-in-out infinite}
- main:has(#motion:checked) .arm{transform-origin:157px 190px;animation:swing 3s -.7s ease-in-out infinite}
+ main:has(#motion:checked) .playground{animation:arrive 1.3s cubic-bezier(.16,1,.6,1) both}
+ main:has(#motion:checked) .crescent{animation:breathe 3s -.8s ease-in-out infinite}
+ main:has(#motion:checked) .arch{animation:breathe 3.3s -2s ease-in-out infinite}
+ main:has(#motion:checked) .diamond{animation:breathe 3.6s -.3s ease-in-out infinite}
+ .crew:active{transform:scale(.99);transition-duration:.08s}
 }
 main:has(#motion:not(:checked)) *{transition:none!important}
-footer{border-top:1px solid var(--rule);padding:21px 0 28px;color:#536154}
-footer svg{width:72px;height:22px}
-@media(max-width:700px){main{width:88%}header{padding:14px 0}.scene{grid-template-columns:1fr;gap:36px;padding:38px 0 30px}.intro{margin-bottom:6px}.stamp{width:min(94%,360px)}.caption{margin-top:16px}footer{padding:16px 0}}
-@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}.motion,.motion-input{display:none}.stamp:hover,.stamp:active{transform:rotate(4deg)}}
+@media(max-width:700px){main{width:88%}header{padding:14px 0}.scene{grid-template-columns:1fr;align-content:center;gap:34px;padding:38px 0}.intro{margin-bottom:6px}.caption{margin-top:16px}}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}.motion,.motion-input{display:none}}
 </style></head><body><main>
 <header><div class="brand"><b aria-hidden="true">r</b>rahul.1hrl.com</div>
 <div><input class="motion-input" type="checkbox" id="motion" checked><label class="motion" for="motion"><i aria-hidden="true"></i>Motion</label></div></header>
-<section class="scene" aria-label="Welcome postcard"><div><p class="intro">Welcome,</p><h1>Rahul<em>.</em></h1></div>
-<div class="stamp-area"><input id="flag" type="checkbox" aria-label="Raise the mailbox flag"><label class="stamp" for="flag">
-<svg viewBox="0 0 420 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="art-title">
-<title id="art-title">Pip the bright red mailbox, a flying turquoise envelope and a violet tape roll on skates</title>
-<defs><pattern id="holes-x" width="16" height="352" patternUnits="userSpaceOnUse"><circle cx="8" r="4.6"/><circle cx="8" cy="352" r="4.6"/></pattern>
-<pattern id="holes-y" width="420" height="16" patternUnits="userSpaceOnUse"><circle cy="8" r="4.6"/><circle cx="420" cy="8" r="4.6"/></pattern>
-<mask id="perforation"><rect width="420" height="352" fill="white"/><rect width="420" height="352" fill="url(#holes-x)"/><rect width="420" height="352" fill="url(#holes-y)"/></mask>
-</defs>
-<g mask="url(#perforation)"><rect width="420" height="352" fill="#fffbee"/><rect x="14" y="14" width="392" height="324" fill="#d4f3ff"/>
-<path d="M14 270Q91 237 171 255T406 237V338H14Z" fill="#bde7ff"/>
-<g fill="#214d62" font-family="Georgia,serif"><text x="32" y="63" font-size="35" font-style="italic">Post</text><text x="388" y="62" text-anchor="end" font-size="32">1<tspan dy="-10" font-size="17">r</tspan></text></g>
-<!-- Airmail companion, banked left with folded paper wings. -->
-<g transform="translate(59 91) rotate(-17)"><g class="airmail">
-<path d="M4 18Q-15-6-22 0q-4 6 9 20-13-6-15-1-2 7 19 15l17-5z" fill="#fff"/>
-<path d="M53 10Q67-8 74-3q5 4-4 15 12-4 13 1 2 6-19 15z" fill="#fff"/>
-<rect x="-2" y="6" width="69" height="51" rx="12" fill="#00af9c"/>
-<rect x="-3" y="2" width="69" height="49" rx="11" fill="#00d9ad"/>
-<path d="M1 7l23 17q7 5 14 0L62 6" fill="#75f7cf" stroke="#00bfa1" stroke-width="3" stroke-linejoin="round"/>
-<path d="M4 10q0-4 6-4h11" fill="none" stroke="#d5fff1" stroke-width="3.5" stroke-linecap="round"/>
-<g fill="#222d38"><ellipse cx="19" cy="34" rx="3" ry="4"/><ellipse cx="44" cy="34" rx="3" ry="4"/></g>
-<path d="M27 39q4 5 9 0" fill="none" stroke="#222d38" stroke-width="3" stroke-linecap="round"/></g></g>
-<!-- Cancellation marks and a glint follow the envelope's flight. -->
-<path d="m27 152 11-4m-4 12 13-5" fill="none" stroke="#68bdd0" stroke-width="3" stroke-linecap="round"/>
-<g fill="#ffbf24"><path d="m116 57 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="m363 128 3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>
-<ellipse cx="211" cy="279" rx="90" ry="7" fill="#8ccbdc"/>
-<g class="carrier">
-<g fill="none" stroke="#323c31" stroke-width="12" stroke-linecap="round"><path d="M187 220q6 23-18 37l-13 10"/><path d="M227 219q-2 25 17 40l12 9"/></g>
-<g fill="#222e65"><path d="M159 252q10 1 15 13l-22 14q-14 7-20-1-4-7 5-14z"/><path d="M246 256q8-4 13 1l17 10q12 10 0 13l-35-4q-6-7 5-20z"/></g>
-<g class="arm"><path d="M159 187q-24 13-42-9" fill="none" stroke="#343b30" stroke-width="10" stroke-linecap="round"/><path d="M120 184q-12 5-20-9-7-13 0-15 5-2 10 8-3-15 4-14 5 0 6 14 8-5 10 1 2 4-10 15z" fill="#ffd54a"/></g>
-<path d="M151 145q0-47 44-50l56-4q45-2 48 46l3 73q0 9-11 11l-125 14z" fill="#e23830"/>
-<path d="M140 152q-2-49 40-54 39-4 43 46l5 83-84 9z" fill="#ff6133"/>
-<path d="m147 195 74-7 3 35-76 8z" fill="#ff492c"/>
-<path d="M149 137q5-24 25-28" fill="none" stroke="#ffbf86" stroke-width="7" stroke-linecap="round"/>
-<path d="M185 106l5 1" fill="none" stroke="#ffe6a6" stroke-width="5" stroke-linecap="round"/>
-<path d="m220 104 32-3q18-1 25 10" fill="none" stroke="#ff7a55" stroke-width="4" stroke-linecap="round"/>
-<g class="letter"><path d="m154 147 11-38 44 9-11 36z" fill="#fff7d8"/><path d="m165 110 16 22 27-14" fill="none" stroke="#aa8d65" stroke-width="2.5"/></g>
-<path d="m152 151 53-5" stroke="#723727" stroke-width="7" stroke-linecap="round"/>
-<g fill="#322f25"><ellipse cx="161" cy="172" rx="4.4" ry="6.2"/><ellipse cx="194" cy="169" rx="4.4" ry="6.2"/></g>
-<path d="M169 178q9 14 18-1" fill="none" stroke="#322f25" stroke-width="3.4" stroke-linecap="round"/>
-<g fill="#ffae78"><ellipse cx="151" cy="181" rx="5" ry="3.6"/><ellipse cx="205" cy="177" rx="5" ry="3.6"/></g>
-<g class="flag"><path d="m278 176 41-1" stroke="#493f30" stroke-width="6" stroke-linecap="round"/><path d="m309 174-1-20 23-1 1 20z" fill="#ffd92d"/></g>
-<circle cx="278" cy="176" r="6" fill="#f2ae76"/>
-</g>
-<!-- Tape reel on two mismatched skates. -->
-<g transform="translate(331 245) rotate(12)"><g class="reel">
-<path d="m-9 17-3 13m25-16 5 12" stroke="#293346" stroke-width="5" stroke-linecap="round"/>
-<path d="m-18 31 13 1m17-5 13-2" stroke="#ffab00" stroke-width="7" stroke-linecap="round"/>
-<g fill="#293346"><circle cx="-16" cy="36" r="2.5"/><circle cx="-6" cy="37" r="2.5"/><circle cx="14" cy="31" r="2.5"/><circle cx="24" cy="30" r="2.5"/></g>
-<path d="M12-18q12 3 20-9l10 6Q32-2 14-2z" fill="#a890ff"/>
-<circle r="24" fill="#653be5"/><circle cx="-3" cy="-3" r="23" fill="#966bff"/>
-<circle cx="-6" cy="-10" r="7.5" fill="#6746ce"/><circle cx="-5" cy="-11" r="4.5" fill="#d4f3ff"/>
-<path d="M-19-12q3-7 10-9" fill="none" stroke="#ecdbff" stroke-width="3.5" stroke-linecap="round"/>
-<path d="M-12 2q3-4 5 0m12-1q3-4 5 0m-12 5q4 5 8-1" fill="none" stroke="#29273a" stroke-width="2.7" stroke-linecap="round"/></g></g>
-<path d="M32 299H388" stroke="#87bbcb"/><text x="32" y="323" font-family="monospace" font-weight="bold" font-size="13" letter-spacing="2" fill="#214d62">PIP &amp; THE POST CREW</text>
-<path d="M359 317q5-6 11-2t16-2m-27 9q5-6 11-2t16-2" fill="none" stroke="#508397" stroke-width="1.5"/></g></svg></label>
-<p class="caption"><span>Tap the stamp to raise Pip’s flag.</span><span>Mail’s up! Tap to lower the flag.</span></p></div></section>
-<footer><span>Rahul’s post office</span><svg aria-hidden="true" viewBox="0 0 72 22" fill="none" stroke="currentColor"><path d="M1 6q9-7 18-2t18 0 18 0 16-1M1 12q9-7 18-2t18 0 18 0 16-1M1 18q9-7 18-2t18 0 18 0 16-1"/></svg></footer>
+<section class="scene" aria-label="Welcome"><div><p class="intro">Welcome,</p><h1>Rahul<em>.</em></h1></div>
+<div class="playground"><input id="play" type="checkbox" aria-label="Pose the shape mascots"><label class="crew" for="play">
+<svg viewBox="0 0 580 370" role="img" aria-labelledby="shape-title" xmlns="http://www.w3.org/2000/svg">
+<title id="shape-title">A blue crescent leans toward a raspberry arch while a lime diamond skips above them.</title>
+<!-- Offset feet and crank the crescent back slightly, like a dancer turning. -->
+<g transform="translate(39 117) rotate(-12 100 110)"><g class="pose pose-blue"><g class="crescent">
+<path d="M83 161q-8 26-32 29m67-24q9 21 6 40" class="limbs"/>
+<path d="m54 187-16 3m85 15 16 1" class="shoes" stroke="#ff713a"/>
+<path d="M54 120q-20 8-32-4m126 0q21-6 26-24" class="limbs"/>
+<path d="M114 15c7-7 17-2 14 7-12 36 0 71 39 80 13 3 16 13 7 28-23 38-69 51-105 28C20 127 30 66 72 36c14-10 29-15 42-21Z" fill="#188bff"/>
+<path d="M119 31c-10 42 9 72 48 79-13 8-36 5-49-6-20-16-21-48 1-73Z" fill="#0070ed"/>
+<path d="M54 83q8-25 34-40" class="shine" stroke="#a8e9ff"/><circle cx="98" cy="38" r="3.5" fill="#e6fbff"/>
+<g fill="#212556"><ellipse cx="62" cy="110" rx="5" ry="7"/><ellipse cx="96" cy="115" rx="5" ry="7"/></g>
+<path d="M71 122q7 11 17 2" class="smile"/><ellipse cx="52" cy="121" rx="7" ry="4.5" fill="#6ac8ff"/>
+</g></g></g>
+<!-- The arch has a through-hole, a wide stance and a single lifted hand. -->
+<g transform="translate(226 138) rotate(7 100 110)"><g class="pose pose-pink"><g class="arch">
+<path d="m51 141-6 32m99-30q-3 17 16 26" class="limbs"/>
+<path d="m44 173-18 3m133-8 16-7" class="shoes" stroke="#6432ec"/>
+<path d="M37 93q-22 8-33-15m153 20q23 4 35-13" class="limbs"/>
+<path d="M21 137V91C21 42 52 12 97 12c47 0 77 34 77 80v45q0 15-16 15h-24q-15 0-15-16V97c0-19-9-28-22-28-14 0-23 11-23 29v39q0 15-15 15H37q-16 0-16-15Z" fill="#ff4381"/>
+<path d="M74 119V98c0-19 9-29 23-29 13 0 22 9 22 28v37q4 7 11 7V96c0-24-13-38-32-38-22 0-34 16-34 40v30q0 8 10 11Z" fill="#e91c65"/>
+<path d="M38 66q8-27 37-37" class="shine" stroke="#ffb6d2"/><circle cx="86" cy="27" r="3.4" fill="#fff2f7"/>
+<path d="M70 47q5-8 11 0m29-1q6-9 12 0m-34 4q7 11 15-1" class="smile"/>
+</g></g></g>
+<!-- Soft diamond, tucked knees, and a face that looks down at the others. -->
+<g transform="translate(382 16) rotate(12 69 70)"><g class="pose pose-lime"><g class="diamond">
+<path d="m48 99-6 19 13 8m31-24 17 10 9-8M28 66q-14 1-19-11m99 9q15 0 22-14" class="limbs"/>
+<path d="m54 127 9-4m48-18 5-8" class="shoes" stroke="#007fba"/>
+<path d="M57 7Q68-3 79 7l42 40q14 13 3 27L83 117q-12 12-25 1L14 79Q0 67 12 52Z" fill="#a9e72d"/>
+<path d="M17 79l42 33q12 10 23-2l42-42q-1 7-6 12l-35 37q-13 12-25 1Z" fill="#77cc26"/>
+<path d="m23 56 30-31" class="shine" stroke="#efffb9"/><circle cx="62" cy="18" r="3" fill="#f9ffe9"/>
+<g fill="#274230"><ellipse cx="42" cy="67" rx="4.5" ry="6"/><ellipse cx="73" cy="68" rx="4.5" ry="6"/></g>
+<path d="M51 78q6 6 13 0" class="smile"/>
+</g></g></g>
+<g class="sparks" fill="#ffae22"><path d="m249 75 4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><circle cx="272" cy="68" r="4"/><path d="m488 202 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></g>
+</svg>
+</label><p class="caption"><span>Tap the shapes to play.</span><span>Tap again to reset.</span></p></div></section>
 </main></body></html>`));
 rahul.notFound((c) => c.redirect("/", 302));

@@ -412,12 +412,12 @@ describe("sign-in limit", () => {
 });
 
 describe("rahul.1hrl.com", () => {
-  it("serves the illustrated welcome postcard", async () => {
+  it("serves the illustrated welcome page", async () => {
     const page = await exports.default.fetch("https://rahul.1hrl.com/");
     expect(page.status).toBe(200);
     const body = await page.text();
     expect(body).toContain("Welcome RAHUL");
-    expect(body).toContain("Raise the mailbox flag");
+    expect(body).toContain("Pose the shape mascots");
     expect(body).toContain("prefers-reduced-motion:reduce");
     expect(body).not.toMatch(/fridgely|<script/i);
   });
