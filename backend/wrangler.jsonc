@@ -21,7 +21,8 @@
     "crons": ["0 * * * *"]
   },
   "ratelimits": [
-    { "name": "INBOX_LIMIT", "namespace_id": "46021", "simple": { "limit": 10, "period": 60 } }
+    { "name": "INBOX_LIMIT", "namespace_id": "46021", "simple": { "limit": 10, "period": 60 } },
+    { "name": "AI_LIMIT", "namespace_id": "46022", "simple": { "limit": 30, "period": 60 } }
   ],
   "d1_databases": [
     {

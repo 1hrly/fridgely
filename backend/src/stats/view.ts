@@ -667,7 +667,7 @@ export function dashboard(d: Collected) {
       ${d.errors.map((e) => html`<tr><td class="sub end" style="white-space:nowrap">${since(d.now, e.at)}</td><td class="code sub">${e.method} ${e.path}</td><td class="lead">${e.message}</td></tr>`)}</table></div>`
     : html`<div class="empty">No server errors.</div>`}
   </section>
-</main>`, PLAYER + CLIENT);
+</main>`, PANEL_SCRIPTS.join(""));
 }
 
 function connectCloudflare(reason: string) {
@@ -809,3 +809,5 @@ let current=0;addEventListener("scroll",()=>{let i=0;targets.forEach((s,k)=>{if(
  if(n.scrollWidth>n.clientWidth&&(a.offsetLeft<n.scrollLeft||a.offsetLeft+a.offsetWidth>n.scrollLeft+n.clientWidth))n.scrollTo({left:a.offsetLeft-24,behavior:"smooth"})},{passive:true});
 })();
 </script>`;
+/** The signed-in page's own scripts, which its Content-Security-Policy allows by hash. */
+export const PANEL_SCRIPTS = [PLAYER, CLIENT];

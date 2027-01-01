@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { caller } from "../lib/security";
 import type { AppEnv } from "../types";
 
 // Anonymous app health from the iOS app: daily opens and Apple MetricKit diagnostics.
@@ -28,8 +29,7 @@ const limit = bodyLimit({ maxSize: 340_000, onError: (c) => c.json({ error: "too
 
 telemetry.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
-  const ip = c.req.header("CF-Connecting-IP") ?? "local";
-  if (!(await c.env.INBOX_LIMIT.limit({ key: `telemetry:${ip}` })).success) return c.json({ error: "rate_limited" }, 429);
+  if (!(await c.env.INBOX_LIMIT.limit({ key: `telemetry:${caller(c)}` })).success) return c.json({ error: "rate_limited" }, 429);
   await next();
 });
 

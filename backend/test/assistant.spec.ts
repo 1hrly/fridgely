@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookalike } from "../src/lib/grocery";
 import { applyPlan, expiryHint, plan } from "../src/lib/inventory";
 import { issueSession } from "../src/routes/auth";
@@ -9,6 +9,9 @@ const eggs = { name: "Eggs", category: "Dairy", quantity: 6, unit: "", expiry: "
 const add = { ...eggs, operation: "add", target: -1 };
 const use = { ...add, operation: "use", quantity: 2, expiry: "" };
 const output = { message: "Eggs expire tomorrow.", checkinHour: -1, actions: [add, use] };
+// A new owner per test, because each account has a limit on AI requests per minute.
+let owner = "assistant-test";
+beforeEach(() => { owner = crypto.randomUUID(); });
 const request = { today: "2026-12-19", inventory: [], message: "Bought six eggs. Used two. They expire tomorrow." };
 const profile = {
   firstName: "Ari", age: 28, gender: "nonBinary", checkinHour: 18, checkinMinutes: 1065,
@@ -20,7 +23,7 @@ const profile = {
   },
 };
 
-async function post(path: string, body: object, sub = "assistant-test") {
+async function post(path: string, body: object, sub = owner) {
   const token = await issueSession(env, sub, "assistant");
   return exports.default.fetch(`http://api/v1/${path}`, {
     method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
@@ -584,5 +587,18 @@ describe("fridge assistant", () => {
     expect(expiryHint("expires tomorrow", "2026-12-31")).toBe("2027-01-01");
     expect(applyPlan([], plan.parse({ ...output, actions: [add] }), false, hint)?.changes[0].item?.expiry).toBe(hint);
     expect(applyPlan([eggs], plan.parse({ ...output, actions: [] }), false)?.changes).toEqual([]);
+  });
+});
+
+describe("AI request limit", () => {
+  it("refuses a flood from one account and leaves others alone", async () => {
+    const ask = async (sub: string) => (await exports.default.fetch("http://api/v1/assistant", {
+      method: "POST", headers: { Authorization: `Bearer ${await issueSession(env, sub, "assistant")}` }, body: "{}",
+    })).status;
+    const statuses = [];
+    for (let i = 0; i < 31; i++) statuses.push(await ask("flooder"));
+    expect(statuses.slice(0, 30)).not.toContain(429);
+    expect(statuses[30]).toBe(429);
+    expect(await ask("neighbor")).not.toBe(429);
   });
 });

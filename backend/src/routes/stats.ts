@@ -6,8 +6,9 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
 import { type Env, collect } from "../stats/data";
 import { jobPlans, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
-import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
+import { PANEL_SCRIPTS, dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
+import { caller, scriptCsp } from "../lib/security";
 import { icons } from "./icons";
 import type { AppEnv } from "../types";
 
@@ -15,8 +16,11 @@ import type { AppEnv } from "../types";
 export const stats = new Hono<AppEnv>();
 stats.use(Sentry.honoMiddleware(stats));
 
-const COOKIE = "fridgely_stats";
-const cookieKey = (env: Env) => env.JWT_SECRET + ":stats";
+// __Host-: browsers only accept it over HTTPS, for exactly this host.
+const COOKIE = "__Host-stats";
+// Includes the password, so changing it signs out every device.
+const cookieKey = (env: Env) => `${env.JWT_SECRET}:stats:${env.STATS_PASSWORD}`;
+let panelCsp: Promise<string> | undefined;
 const envOf = (c: Context<AppEnv>) => c.env as Env;
 
 stats.use("*", async (c, next) => {
@@ -71,8 +75,7 @@ stats.post("/login", bodyLimit({ maxSize: 4096 }), async (c) => {
   if (!env.STATS_PASSWORD) return c.html(setupPage(), 503);
   // Every refusal shows the sign-in page with its reason, never a bare text page.
   if (!fromThisSite(c)) return c.html(loginPage("blocked"), 403);
-  const ip = c.req.header("CF-Connecting-IP") ?? "local";
-  if (!(await env.INBOX_LIMIT.limit({ key: `stats-login:${ip}` })).success) return c.html(loginPage("busy"), 429);
+  if (!(await env.INBOX_LIMIT.limit({ key: `stats-login:${caller(c)}` })).success) return c.html(loginPage("busy"), 429);
   const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
   const password = typeof form.password === "string" ? form.password : "";
   if (!password || !(await passwordMatches(password, env.STATS_PASSWORD))) return c.redirect("/login?failed", 303);
@@ -93,6 +96,7 @@ stats.get("/", async (c) => {
   if (!envOf(c).STATS_PASSWORD) return c.html(setupPage(), 503);
   // Arriving straight from a correct password without the cookie means the browser refused to keep it: say so.
   if (!(await signedIn(c))) return c.redirect(c.req.query("signedin") !== undefined ? "/login?nocookie" : "/login", 302);
+  c.header("Content-Security-Policy", await (panelCsp ??= scriptCsp(PANEL_SCRIPTS, "'self' https://api.github.com")));
   return c.html(dashboard(await collect(envOf(c))));
 });
 
