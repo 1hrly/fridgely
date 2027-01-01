@@ -45,6 +45,6 @@
     "EXPIRY_WINDOW_DAYS": "2"
   },
   "secrets": {
-    "required": ["JWT_SECRET", "XAI_API_KEY", "SENTRY_DSN"]
+    "required": ["JWT_SECRET", "XAI_API_KEY", "SENTRY_DSN", "STATS_PASSWORD"]
   }
 }

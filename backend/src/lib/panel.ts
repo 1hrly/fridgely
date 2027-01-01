@@ -8,6 +8,7 @@ import type { Env } from "../stats/data";
 import { loginPage, setupPage } from "../stats/view";
 import type { AppEnv } from "../types";
 import { fromThisSite } from "./origin";
+import { passwordMatches } from "./password";
 import { caller } from "./security";
 
 // The lock for private pages, now only stats.1hrl.com: one password, a cookie per host.
@@ -17,12 +18,6 @@ const COOKIE = "__Host-stats";
 // Includes the password, so changing it signs out every device.
 const cookieKey = (env: Env) => `${env.JWT_SECRET}:stats:${env.STATS_PASSWORD}`;
 export const envOf = (c: Context<AppEnv>) => c.env as Env;
-
-const digest = async (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-// Phones can type the same characters in another Unicode form or paste a stray space, so both sides are normalized.
-const tidy = (value: string) => value.normalize("NFC").trim();
-const passwordMatches = async (given: string, expected: string) =>
-  crypto.subtle.timingSafeEqual(await digest(tidy(given)), await digest(tidy(expected)));
 
 const TRIES = 10, WINDOW = 15 * 60;
 const callerHash = async (c: Context<AppEnv>) => {
