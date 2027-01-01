@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
-import { ICON_LINKS } from "../routes/icons";
+import { STATS_ICON_LINKS } from "../routes/icons";
 import { PLAYER, type Pose, mascot } from "./art";
 import { TOKEN_URL } from "./cloudflare";
 import { type Collected, type DayMark, type Group, type Service, DAYS, ago, formatDuration, overall } from "./data";
@@ -237,13 +237,24 @@ export const shell = (title: string, body: H, script = "") => html`<!doctype htm
 <meta name="robots" content="noindex"><title>${title}</title>
 <meta name="theme-color" content="#fdfdfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="Fridgely"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-${ICON_LINKS}
+${STATS_ICON_LINKS}
 ${STYLE}</head><body>${body}
 <div class="tip" id="tip" role="tooltip"></div>${raw(script)}</body></html>`;
 
-export const setupPage = () => shell("Fridgely status", html`<main class="wrap"><div class="login">
-  ${mascot("privacy")}<h1>Fridgely status</h1>
-  <p>Locked until a password is set. In <code>backend/</code> run <code>npx wrangler secret put STATS_PASSWORD</code>.</p></div></main>`, PLAYER);
+/** The public face of the panel: only an enter-password prompt and a password box. */
+const gate = (title: string, body: H, script = "") => html`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>${title}</title>
+<meta name="theme-color" content="#fdfdfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+${STATS_ICON_LINKS}
+${STYLE}</head><body>${body}${raw(script)}</body></html>`;
+
+export const setupPage = () => gate("Enter password", html`<main class="wrap"><form class="login" method="post" action="/login">
+  <h1>Enter password</h1>
+  <label class="sr" for="password">Password</label>
+  <input id="password" type="password" name="password" required autofocus autocomplete="current-password"
+    autocapitalize="none" autocorrect="off" spellcheck="false">
+  <button class="btn" type="submit">Enter</button></form></main>`);
 
 /** Why the last sign-in didn't work, in words the owner can act on from a phone. */
 export type SignInProblem = "wrong" | "busy" | "blocked" | "nocookie";
@@ -257,13 +268,13 @@ const SIGN_IN_PROBLEM: Record<SignInProblem, string> = {
 const SHOW_PASSWORD = `<script>document.querySelector(".show").addEventListener("click",e=>{const i=document.getElementById("password"),b=e.currentTarget,on=i.type==="password";
 i.type=on?"text":"password";b.textContent=on?"Hide":"Show";b.setAttribute("aria-pressed",String(on));i.focus()})</script>`;
 
-export const loginPage = (problem?: SignInProblem) => shell("Sign in · Fridgely status", html`<main class="wrap"><form class="login" method="post" action="/login">
-  ${mascot("privacy")}<h1>Fridgely status</h1>
+export const loginPage = (problem?: SignInProblem) => gate("Enter password", html`<main class="wrap"><form class="login" method="post" action="/login">
+  <h1>Enter password</h1>
   <label class="sr" for="password">Password</label>
-  <div class="pw"><input id="password" type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password"
+  <div class="pw"><input id="password" type="password" name="password" required autofocus autocomplete="current-password"
     autocapitalize="none" autocorrect="off" spellcheck="false"><button class="show" type="button" aria-pressed="false" aria-controls="password">Show</button></div>
   ${problem ? html`<p class="err" role="alert">${SIGN_IN_PROBLEM[problem]}</p>` : ""}
-  <button class="btn" type="submit">Sign in</button></form></main>`, PLAYER + SHOW_PASSWORD);
+  <button class="btn" type="submit">Enter</button></form></main>`, SHOW_PASSWORD);
 
 // ---------- services ----------
 

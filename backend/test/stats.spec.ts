@@ -39,7 +39,10 @@ describe("stats.1hrl.com", () => {
   it("stays locked without a configured password", async () => {
     const response = await stats("/");
     expect(response.status).toBe(503);
-    expect(await response.text()).toContain("STATS_PASSWORD");
+    const body = await response.text();
+    expect(body).toContain("Enter password");
+    expect(body).not.toContain("Fridgely");
+    expect(body).not.toContain("STATS_PASSWORD");
   });
 
   it("requires sign-in and shows health once signed in", async () => {
@@ -47,8 +50,10 @@ describe("stats.1hrl.com", () => {
     const run = (path: string, init?: RequestInit) => statsApp.request("https://stats.1hrl.com" + path, init, withPassword);
     expect((await run("/")).headers.get("Location")).toBe("/login");
     const signIn = await (await run("/login")).text();
-    expect(signIn).toContain('data-lottie="lottie-privacy"');
-    expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">');
+    expect(signIn).toContain("Enter password");
+    expect(signIn).not.toContain("Fridgely");
+    expect(signIn).not.toContain('data-lottie="lottie-privacy"');
+    expect(signIn).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">');
     expect(signIn).toContain('autocapitalize="none" autocorrect="off" spellcheck="false"');
     expect(signIn).toContain('<button class="show" type="button"');
     expect(signIn).not.toContain('class="err"');
@@ -60,7 +65,9 @@ describe("stats.1hrl.com", () => {
     expect(wrong.headers.get("Location")).toBe("/login?failed");
     expect(wrong.headers.get("Set-Cookie")).toBeNull();
 
-    expect(await (await run("/login?failed")).text()).toContain('<p class="err" role="alert">Wrong password</p>');
+    const failed = await (await run("/login?failed")).text();
+    expect(failed).toContain('<p class="err" role="alert">Wrong password</p>');
+    expect(failed).not.toContain("Fridgely");
 
     const right = await login("correct horse");
     const cookie = right.headers.get("Set-Cookie") ?? "";
@@ -102,7 +109,7 @@ describe("stats.1hrl.com", () => {
     expect(body).not.toContain('id="traffic"');
     expect(body).not.toContain("<h3 title=\"Worker deploys per day\">");
 
-    // Sprig plays from the app's own Lottie file, and the 3D app icon is the header mark.
+    // Sprig plays from the app's own Lottie file, and the host icon is the header mark.
     expect(body).toMatch(/<canvas class="sprig"[^>]*data-lottie="lottie-(allClear|uncertain|repair|thinking)"/);
     expect(body).toContain('"nm":"Fridgely / ');
     expect(body).toContain('<img class="appicon" src="/icon-64.png"');
@@ -180,7 +187,7 @@ describe("1hrl.com", () => {
 });
 
 describe("app icon", () => {
-  it("serves each size on every host, with the 1 on 1hrl.com and the 3D Sprig elsewhere", async () => {
+  it("serves each size on every host, with the 1 on 1hrl.com and stats.1hrl.com and the 3D Sprig on the API", async () => {
     const sizes: [string, number][] = [["/icon-32.png", 32], ["/icon-64.png", 64], ["/apple-touch-icon.png", 180], ["/favicon.ico", 32]];
     for (const host of ["https://1hrl.com", "https://stats.1hrl.com", "http://api"]) {
       for (const [path, size] of sizes) {
@@ -194,8 +201,8 @@ describe("app icon", () => {
     }
     const icon = async (host: string) => new Uint8Array(await (await exports.default.fetch(host + "/icon-64.png")).arrayBuffer());
     const [one, panel, api] = await Promise.all(["https://1hrl.com", "https://stats.1hrl.com", "http://api"].map(icon));
-    expect(panel).toEqual(api);
-    expect(one).not.toEqual(panel);
+    expect(panel).toEqual(one);
+    expect(api).not.toEqual(one);
   });
 });
 

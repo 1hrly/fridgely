@@ -8,7 +8,8 @@ import { type Env, collect } from "../stats/data";
 import { jobPlans, loadGithub, recordEvent, stepEstimates, verifySignature, workflowStats } from "../stats/github";
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
-import { icons } from "./icons";
+import { passwordMatches } from "../lib/password";
+import { oneIcons } from "./icons";
 import type { AppEnv } from "../types";
 
 // stats.1hrl.com: private control panel. Password is the STATS_PASSWORD Worker secret.
@@ -43,13 +44,7 @@ stats.post("/hooks/github", bodyLimit({ maxSize: 2_000_000, onError: (c) => c.js
 });
 
 // Tab and home-screen icons. Public, because the sign-in page shows them too.
-stats.route("/", icons);
-
-const digest = async (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-// Phones can type the same characters in another Unicode form or paste a stray space, so both sides are normalized.
-const tidy = (value: string) => value.normalize("NFC").trim();
-const passwordMatches = async (given: string, expected: string) =>
-  crypto.subtle.timingSafeEqual(await digest(tidy(given)), await digest(tidy(expected)));
+stats.route("/", oneIcons);
 
 const signedIn = async (c: Context<AppEnv>) => {
   const token = getCookie(c, COOKIE);
