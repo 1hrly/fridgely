@@ -348,3 +348,49 @@ describe("control panel: statistics", () => {
     expect(plans.get("iOS/build")).toEqual([{ name: "Set up job", seconds: 2 }, { name: "Compile", seconds: 120 }, { name: "Complete job", seconds: 0 }]);
   });
 });
+
+describe("security", () => {
+  it("moves plain http to https at the edge and sends protective headers everywhere", async () => {
+    for (const host of ["1hrl.com", "stats.1hrl.com", "api"]) {
+      const plain = await exports.default.fetch(`http://${host}/login?a=1`, { headers: { "CF-Ray": "test" }, redirect: "manual" });
+      expect(plain.status).toBe(308);
+      expect(plain.headers.get("Location")).toBe(`https://${host}/login?a=1`);
+    }
+    for (const url of ["https://1hrl.com/", "https://1hrl.com/support", "https://stats.1hrl.com/login", "https://api/health"]) {
+      const { headers } = await exports.default.fetch(url);
+      expect(headers.get("Strict-Transport-Security"), url).toContain("max-age=");
+      expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+      expect(headers.get("Content-Security-Policy")).not.toContain("script-src");
+    }
+  });
+
+  it("signs out every device when the password changes, and allows only the panel's own scripts", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const login = await statsApp.request("https://stats.1hrl.com/login", {
+      method: "POST", body: new URLSearchParams({ password: "first one" }), headers: { "CF-Connecting-IP": "203.0.113.77" },
+    }, { ...env, STATS_PASSWORD: "first one" });
+    const Cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
+    const open = (password: string) => statsApp.request("https://stats.1hrl.com/", { headers: { Cookie } }, { ...env, STATS_PASSWORD: password });
+    const panel = await open("first one");
+    expect(panel.status).toBe(200);
+    expect((await open("second one")).headers.get("Location")).toBe("/login");
+
+    const csp = panel.headers.get("Content-Security-Policy") ?? "";
+    const scripts = [...(await panel.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    expect(scripts.length).toBe(2);
+    for (const script of scripts) {
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script)));
+      expect(csp).toContain(`'sha256-${btoa(String.fromCharCode(...hash))}'`);
+    }
+    expect(csp.split("script-src")[1]).not.toContain("unsafe-inline");
+  });
+
+  it("counts one IPv6 network as one caller", async () => {
+    const { caller } = await import("../src/lib/security");
+    const key = (ip: string) => caller({ req: { header: () => ip } } as never);
+    expect(key("2001:db8::1")).toBe(key("2001:0db8:0:0:ffff::2"));
+    expect(key("2001:db8:0:1::1")).not.toBe(key("2001:db8::1"));
+    expect(key("203.0.113.7")).toBe("203.0.113.7");
+  });
+});

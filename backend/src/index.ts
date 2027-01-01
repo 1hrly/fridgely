@@ -11,6 +11,7 @@ import { items } from "./routes/items";
 import { me } from "./routes/me";
 import { recipes } from "./routes/recipes";
 import { replies } from "./routes/replies";
+import { redirectToHttps, secured } from "./lib/security";
 import { icons } from "./routes/icons";
 import { information, reports } from "./routes/review";
 import { webhooks } from "./routes/webhooks";
@@ -34,6 +35,13 @@ app.route("/webhooks", webhooks);
 app.route("/telemetry", telemetry);
 
 app.use("/v1/*", requireAuth);
+// Each of these can call paid AI, so one account can't run up the bill. Guests have their own limits.
+for (const path of ["/v1/assistant", "/v1/scans", "/v1/recipes", "/v1/recipes/optimize"]) {
+  app.use(path, async (c, next) => {
+    if (!(await c.env.AI_LIMIT.limit({ key: c.get("userId") })).success) return c.json({ error: "rate_limited" }, 429);
+    await next();
+  });
+}
 app.route("/v1/me", me);
 app.route("/v1/reports", reports);
 app.route("/v1", assistant);
@@ -59,11 +67,12 @@ const heartbeat = (env: Env, ok: boolean, detail: string) => env.DB.batch([
 
 const worker = {
   // stats.1hrl.com is the private health dashboard, 1hrl.com the public homepage; anything else is the API.
-  fetch(request, env, ctx) {
+  async fetch(request, env, ctx) {
+    const redirect = redirectToHttps(request);
+    if (redirect) return redirect;
     const host = new URL(request.url).hostname;
-    if (host.startsWith("stats.")) return stats.fetch(request, env, ctx);
-    if (host === "1hrl.com" || host === "www.1hrl.com") return site.fetch(request, env, ctx);
-    return app.fetch(request, env, ctx);
+    const target = host.startsWith("stats.") ? stats : host === "1hrl.com" || host === "www.1hrl.com" ? site : app;
+    return secured(await target.fetch(request, env, ctx));
   },
   async scheduled(controller, env) {
     await env.DB.batch([

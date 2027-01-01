@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { html } from "hono/html";
 import { z } from "zod";
 import { fromThisSite } from "../lib/origin";
+import { caller } from "../lib/security";
 import type { AppEnv } from "../types";
 import { ICON_LINKS } from "./icons";
 
@@ -102,7 +103,7 @@ information.get("/support", (c) => c.html(page("Contact Support", html`
 
 information.post("/support", bodyLimit({ maxSize: 28000 }), async (c) => {
   if (!fromThisSite(c)) return c.text("Invalid origin", 403);
-  const limited = await c.env.INBOX_LIMIT.limit({ key: `support:${c.req.header("CF-Connecting-IP") ?? "local"}` });
+  const limited = await c.env.INBOX_LIMIT.limit({ key: `support:${caller(c)}` });
   if (!limited.success) return c.text("Too many requests. Please try again in a minute.", 429);
   const input = z.strictObject({ email: z.email().max(254), message: z.string().trim().min(1).max(2000) })
     .safeParse(await c.req.parseBody().catch(() => null));

@@ -1,5 +1,6 @@
 import { tour } from "./tour";
 import { Hono } from "hono";
+import { caller } from "../lib/security";
 import type { AppEnv } from "../types";
 import { assistant } from "./assistant";
 import { recipes } from "./recipes";
@@ -12,8 +13,7 @@ const paths = new Set(["/guest/tour", "/guest/assistant", "/guest/scans", "/gues
 guest.use("*", async (c, next) => {
   if (c.req.method !== "POST" || !paths.has(c.req.path)) return c.notFound();
   c.header("Cache-Control", "private, no-store");
-  const ip = c.req.header("CF-Connecting-IP") ?? "local";
-  if (!(await c.env.INBOX_LIMIT.limit({ key: `guest:${ip}` })).success) {
+  if (!(await c.env.INBOX_LIMIT.limit({ key: `guest:${caller(c)}` })).success) {
     return c.json({ error: "rate_limited" }, 429);
   }
   // A single atomic write caps requests across all edge locations. A failed
