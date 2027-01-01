@@ -9,6 +9,7 @@ import { guest } from "./routes/guest";
 import { household } from "./routes/household";
 import { items } from "./routes/items";
 import { me } from "./routes/me";
+import { rahul } from "./routes/rahul";
 import { recipes } from "./routes/recipes";
 import { replies } from "./routes/replies";
 import { redirectToHttps, secured } from "./lib/security";
@@ -66,12 +67,12 @@ const heartbeat = (env: Env, ok: boolean, detail: string) => env.DB.batch([
 ]);
 
 const worker = {
-  // stats.1hrl.com is the private health dashboard, 1hrl.com the public homepage; anything else is the API.
+  // stats.1hrl.com is the private health dashboard, rahul.1hrl.com a welcome page, 1hrl.com the public homepage; anything else is the API.
   async fetch(request, env, ctx) {
     const redirect = redirectToHttps(request);
     if (redirect) return redirect;
     const host = new URL(request.url).hostname;
-    const target = host.startsWith("stats.") ? stats : host === "1hrl.com" || host === "www.1hrl.com" ? site : app;
+    const target = host.startsWith("stats.") ? stats : host.startsWith("rahul.") ? rahul : host === "1hrl.com" || host === "www.1hrl.com" ? site : app;
     return secured(await target.fetch(request, env, ctx));
   },
   async scheduled(controller, env) {
@@ -82,6 +83,7 @@ const worker = {
       env.DB.prepare("DELETE FROM app_launches WHERE day < date('now', '-90 days')"),
       env.DB.prepare("DELETE FROM app_diagnostics WHERE received_at <= unixepoch() - 90 * 86400"),
       env.DB.prepare("DELETE FROM api_errors WHERE at <= unixepoch() - 30 * 86400"),
+      env.DB.prepare("DELETE FROM login_attempts WHERE at <= unixepoch() - 86400"),
       env.DB.prepare("DELETE FROM cron_runs WHERE at <= unixepoch() - 90 * 86400"),
       env.DB.prepare("DELETE FROM gh_jobs WHERE run_id IN (SELECT id FROM gh_runs WHERE created_at <= unixepoch() - 180 * 86400)"),
       env.DB.prepare("DELETE FROM gh_runs WHERE created_at <= unixepoch() - 180 * 86400"),

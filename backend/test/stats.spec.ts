@@ -394,3 +394,29 @@ describe("security", () => {
     expect(key("203.0.113.7")).toBe("203.0.113.7");
   });
 });
+
+describe("sign-in limit", () => {
+  it("refuses an eleventh wrong password, even when guesses arrive together", async () => {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const guess = (password: string, ip: string) => statsApp.request("https://stats.1hrl.com/login", {
+      method: "POST", body: new URLSearchParams({ password }), headers: { "CF-Connecting-IP": ip },
+    }, withPassword);
+    const statuses = (await Promise.all(Array.from({ length: 14 }, (_, i) => guess("guess" + i, "198.51.100.20")))).map((res) => res.status);
+    expect(statuses.filter((status) => status === 303).length).toBe(10);
+    expect(statuses.filter((status) => status === 429).length).toBe(4);
+    expect((await guess("correct horse", "198.51.100.20")).status).toBe(429);
+    expect((await guess("correct horse", "198.51.100.21")).headers.get("Location")).toBe("/?signedin");
+    const stored = await env.DB.prepare("SELECT caller FROM login_attempts").all<{ caller: string }>();
+    expect(JSON.stringify(stored.results)).not.toContain("198.51.100");
+  });
+});
+
+describe("rahul.1hrl.com", () => {
+  it("shows only the welcome", async () => {
+    const page = await exports.default.fetch("https://rahul.1hrl.com/");
+    expect(page.status).toBe(200);
+    const body = await page.text();
+    expect(body).toContain("<body><h1>Welcome RAHUL</h1></body>");
+    expect(body).not.toMatch(/fridgely|<script/i);
+  });
+});

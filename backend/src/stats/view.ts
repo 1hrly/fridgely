@@ -247,7 +247,7 @@ export const setupPage = () => shell("Locked", html`<main class="wrap"><div clas
 export type SignInProblem = "wrong" | "busy" | "blocked" | "nocookie";
 const SIGN_IN_PROBLEM: Record<SignInProblem, string> = {
   wrong: "Wrong password",
-  busy: "Too many tries. Wait a minute.",
+  busy: "Too many tries. Wait 15 minutes.",
   blocked: "Sign-in was blocked. Try again.",
   nocookie: "Your browser didn't keep the sign-in. Allow cookies for this site and try again.",
 };
