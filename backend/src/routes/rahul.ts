@@ -17,7 +17,7 @@ rahul.get("/", (c) => c.html(html`<!doctype html>
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{display:flex;flex-direction:column;min-height:100svh}
 input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-.scene{flex:1;position:relative;display:grid;place-items:center;isolation:isolate;min-height:100svh}
+.scene{-webkit-user-select:none;user-select:none;flex:1;position:relative;display:grid;place-items:center;isolation:isolate;min-height:100svh}
 .greeting{text-align:center;max-width:48%;z-index:1}
 h1{margin:0;font-size:clamp(48px,6.1vw,88px);font-weight:500;line-height:1.04;letter-spacing:-.066em;text-wrap:balance}
 h1 span{display:block}
