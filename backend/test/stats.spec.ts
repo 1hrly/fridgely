@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { app } from "../src/index";
 
 const install = "6f1c3c1e-8f7a-4b8e-9a51-1d6d2f0f6a11";
@@ -395,74 +395,10 @@ describe("security", () => {
   });
 });
 
-describe("rahul.1hrl.com", () => {
-  const signIn = (password: string, ip = "198.51.100.9") => exports.default.fetch("https://rahul.1hrl.com/login", {
-    method: "POST", redirect: "manual", body: new URLSearchParams({ password }), headers: { "CF-Connecting-IP": ip },
-  });
-
-  it("stays locked and unnamed until signed in, then shows real numbers", async () => {
-    const { rahul } = await import("../src/routes/rahul");
-    const locked = await rahul.request("https://rahul.1hrl.com/", {}, withPassword);
-    expect(locked.headers.get("Location")).toBe("/login");
-    expect(await (await rahul.request("https://rahul.1hrl.com/login", {}, withPassword)).text()).not.toMatch(/rahul|fridgely/i);
-
-    const login = await rahul.request("https://rahul.1hrl.com/login", { method: "POST", body: new URLSearchParams({ password: "correct horse" }) }, withPassword);
-    const Cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
-    vi.stubGlobal("fetch", async () => new Response("offline", { status: 503 }));
-    try {
-      const page = await rahul.request("https://rahul.1hrl.com/", { headers: { Cookie } }, withPassword);
-      const body = await page.text();
-      expect(page.status).toBe(200);
-      const model = JSON.parse(body.match(/id="data">(.*?)<\/script>/)![1]);
-      expect(model.site.registered).toBe(Date.parse("2026-12-17T15:00:58Z") / 1000); // the fallback when the registry can't be reached
-      expect(model.credit).toEqual({ key: "unknown", balance: null, problem: "no_key" });
-      const script = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
-      expect(script.length).toBe(1);
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script[0])));
-      expect(page.headers.get("Content-Security-Policy")).toContain(`'sha256-${btoa(String.fromCharCode(...hash))}'`);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("shows the balance once the management key is set, and never sends the keys to the page", async () => {
-    const { rahul } = await import("../src/routes/rahul");
-    const connected = { ...withPassword, XAI_API_KEY: "app-key-secret", XAI_MANAGEMENT_KEY: "management-secret" };
-    const login = await rahul.request("https://rahul.1hrl.com/login", { method: "POST", body: new URLSearchParams({ password: "correct horse" }) }, connected);
-    const seen: string[] = [];
-    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      seen.push(`${url} ${new Headers(init?.headers).get("Authorization")}`);
-      if (url.endsWith("/v1/api-key")) return Response.json({ team_id: "team-1" });
-      if (url.endsWith("/prepaid/balance")) return Response.json({ changes: [{ changeOrigin: "PURCHASE", amount: { val: "-2500" }, createTime: "2026-12-20T00:00:00Z" }], total: { val: "-2500" } });
-      if (url.endsWith("/invoice/preview")) return Response.json({ coreInvoice: { prepaidCreditsUsed: { val: "500" } } });
-      return new Response("", { status: 503 });
-    });
-    try {
-      const body = await (await rahul.request("https://rahul.1hrl.com/", { headers: { Cookie: (login.headers.get("Set-Cookie") ?? "").split(";")[0] } }, connected)).text();
-      expect(JSON.parse(body.match(/id="data">(.*?)<\/script>/)![1]).credit.balance).toMatchObject({ left: 20, added: 25, usedThisMonth: 5 });
-      expect(body).not.toContain("secret");
-      expect(seen).toContain("https://management-api.x.ai/v1/billing/teams/team-1/prepaid/balance Bearer management-secret");
-      expect(seen.filter((call) => call.includes("management-secret")).every((call) => call.startsWith("https://management-api.x.ai/"))).toBe(true);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("reads xAI's negative cents as credit and takes off this month's use", async () => {
-    const { readBalance } = await import("../src/stats/external");
-    expect(readBalance({
-      changes: [
-        { changeOrigin: "PURCHASE", topupStatus: "SUCCEEDED", amount: { val: "-5000" }, createTime: "2026-12-20T00:00:00Z" },
-        { changeOrigin: "PURCHASE", topupStatus: "FAILED_TO_CHARGE", amount: { val: "-9900" }, createTime: "2026-12-30T00:00:00Z" },
-        { changeOrigin: "SPEND", amount: { val: "500" }, createTime: "2026-12-31T00:00:00Z" },
-      ], total: { val: "-4500" },
-    }, { coreInvoice: { prepaidCreditsUsed: { val: "125" } } }))
-      .toEqual({ left: 43.75, added: 50, usedThisMonth: 1.25, toppedUpAt: Date.parse("2026-12-20T00:00:00Z") / 1000 });
-  });
-
+describe("sign-in limit", () => {
   it("refuses an eleventh wrong password, even when guesses arrive together", async () => {
-    const { rahul } = await import("../src/routes/rahul");
-    const guess = (password: string, ip: string) => rahul.request("https://rahul.1hrl.com/login", {
+    const { stats: statsApp } = await import("../src/routes/stats");
+    const guess = (password: string, ip: string) => statsApp.request("https://stats.1hrl.com/login", {
       method: "POST", body: new URLSearchParams({ password }), headers: { "CF-Connecting-IP": ip },
     }, withPassword);
     const statuses = (await Promise.all(Array.from({ length: 14 }, (_, i) => guess("guess" + i, "198.51.100.20")))).map((res) => res.status);
@@ -473,8 +409,14 @@ describe("rahul.1hrl.com", () => {
     const stored = await env.DB.prepare("SELECT caller FROM login_attempts").all<{ caller: string }>();
     expect(JSON.stringify(stored.results)).not.toContain("198.51.100");
   });
+});
 
-  it("is served on its own host", async () => {
-    expect((await signIn("x")).status).toBe(503); // no password in the test environment
+describe("rahul.1hrl.com", () => {
+  it("shows only the welcome", async () => {
+    const page = await exports.default.fetch("https://rahul.1hrl.com/");
+    expect(page.status).toBe(200);
+    const body = await page.text();
+    expect(body).toContain("<body><h1>Welcome RAHUL</h1></body>");
+    expect(body).not.toMatch(/fridgely|<script/i);
   });
 });

@@ -67,7 +67,7 @@ const heartbeat = (env: Env, ok: boolean, detail: string) => env.DB.batch([
 ]);
 
 const worker = {
-  // stats.1hrl.com is the private health dashboard, rahul.1hrl.com the owner's overview, 1hrl.com the public homepage; anything else is the API.
+  // stats.1hrl.com is the private health dashboard, rahul.1hrl.com a welcome page, 1hrl.com the public homepage; anything else is the API.
   async fetch(request, env, ctx) {
     const redirect = redirectToHttps(request);
     if (redirect) return redirect;

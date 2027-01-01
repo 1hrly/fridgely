@@ -10,7 +10,7 @@ import type { AppEnv } from "../types";
 import { fromThisSite } from "./origin";
 import { caller } from "./security";
 
-// The lock shared by the private pages, stats.1hrl.com and rahul.1hrl.com: one password, a cookie per host.
+// The lock for private pages, now only stats.1hrl.com: one password, a cookie per host.
 
 // __Host-: browsers only accept it over HTTPS, for exactly this host.
 const COOKIE = "__Host-stats";

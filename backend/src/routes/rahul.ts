@@ -1,23 +1,21 @@
-import { envOf, lockedPanel, requireSignIn } from "../lib/panel";
-import { scriptCsp } from "../lib/security";
-import { collect } from "../stats/data";
-import { loadCredit, loadDomain } from "../stats/external";
-import { OVERVIEW_FONTS, OVERVIEW_SCRIPT, overview } from "../stats/overview";
+import * as Sentry from "@sentry/cloudflare";
+import { Hono } from "hono";
+import { html } from "hono/html";
+import type { AppEnv } from "../types";
+import { ICON_LINKS, icons } from "./icons";
 
-// rahul.1hrl.com: the owner's overview of AI credit, site age, builds and health (owner's request, 2027-01-01).
-// Same password as stats.1hrl.com.
-export const rahul = lockedPanel();
-let csp: Promise<string> | undefined;
-
-rahul.get("/", async (c) => {
-  const refused = await requireSignIn(c);
-  if (refused) return refused;
-  const env = envOf(c);
-  const [data, credit, domain, guest] = await Promise.all([
-    collect(env), loadCredit(env), loadDomain(),
-    env.DB.prepare("SELECT requests FROM guest_usage WHERE id = 1 AND day = date('now')").first<{ requests: number }>(),
-  ]);
-  c.header("Content-Security-Policy", await (csp ??= scriptCsp([OVERVIEW_SCRIPT], "'none'").then((rules) =>
-    rules.replace("style-src 'unsafe-inline'", `style-src 'unsafe-inline' ${OVERVIEW_FONTS.style}; font-src ${OVERVIEW_FONTS.font}`))));
-  return c.html(overview({ data, credit, domain, guestRequests: guest?.requests ?? 0 }));
-});
+// rahul.1hrl.com: only a welcome (owner's request, 2027-01-01). Public, so never add private data here.
+export const rahul = new Hono<AppEnv>();
+rahul.use(Sentry.honoMiddleware(rahul));
+rahul.route("/", icons);
+rahul.get("/", (c) => c.html(html`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Welcome RAHUL</title>${ICON_LINKS}
+<style>
+html,body{height:100%}
+body{margin:0;display:grid;place-items:center;background:#fdfdfc;color:#171717;-webkit-font-smoothing:antialiased;
+font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif}
+@media(prefers-color-scheme:dark){body{background:#121110;color:#fafafa}}
+h1{margin:0;padding:24px;font-size:clamp(32px,7vw,72px);line-height:1.15;font-weight:600;text-align:center;text-wrap:balance}
+</style></head><body><h1>Welcome RAHUL</h1></body></html>`));
+rahul.notFound((c) => c.redirect("/", 302));
