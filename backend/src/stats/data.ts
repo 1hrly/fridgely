@@ -2,7 +2,7 @@ import type { AppEnv } from "../types";
 import { type Cloudflare, loadCloudflare } from "./cloudflare";
 import { type Run, type WorkflowStats, jobPlans, loadGithub, runDuration, stepEstimates, workflowStats } from "./github";
 
-export type Env = AppEnv["Bindings"] & { STATS_PASSWORD?: string; CF_STATS_TOKEN?: string; GITHUB_WEBHOOK_SECRET?: string };
+export type Env = AppEnv["Bindings"] & { STATS_PASSWORD?: string; CF_STATS_TOKEN?: string; GITHUB_WEBHOOK_SECRET?: string; XAI_MANAGEMENT_KEY?: string };
 
 export const DAYS = 90;
 

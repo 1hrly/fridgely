@@ -1,5 +1,6 @@
 import { tour } from "./tour";
 import { Hono } from "hono";
+import { GUEST_DAILY_LIMIT } from "../lib/limits";
 import { caller } from "../lib/security";
 import type { AppEnv } from "../types";
 import { assistant } from "./assistant";
@@ -22,7 +23,7 @@ guest.use("*", async (c, next) => {
     INSERT INTO guest_usage (id, day, requests) VALUES (1, date('now'), 1)
     ON CONFLICT(id) DO UPDATE SET day = excluded.day,
       requests = CASE WHEN day = excluded.day THEN requests + 1 ELSE 1 END
-    WHERE day <> excluded.day OR requests < 250
+    WHERE day <> excluded.day OR requests < ${GUEST_DAILY_LIMIT}
     RETURNING requests
   `).first();
   if (!allowed) return c.json({ error: "daily_limit" }, 429);
