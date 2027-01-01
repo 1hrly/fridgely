@@ -9,7 +9,7 @@ import { jobPlans, loadGithub, recordEvent, stepEstimates, verifySignature, work
 import { dashboard, liveSection, loginPage, setupPage } from "../stats/view";
 import { fromThisSite } from "../lib/origin";
 import { passwordMatches } from "../lib/password";
-import { oneIcons } from "./icons";
+import { icons } from "./icons";
 import type { AppEnv } from "../types";
 
 // stats.1hrl.com: private control panel. Password is the STATS_PASSWORD Worker secret.
@@ -44,7 +44,7 @@ stats.post("/hooks/github", bodyLimit({ maxSize: 2_000_000, onError: (c) => c.js
 });
 
 // Tab and home-screen icons. Public, because the sign-in page shows them too.
-stats.route("/", oneIcons);
+stats.route("/", icons);
 
 const signedIn = async (c: Context<AppEnv>) => {
   const token = getCookie(c, COOKIE);
