@@ -12,27 +12,25 @@ rahul.get("/", (c) => c.html(html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Welcome RAHUL</title>${ICON_LINKS}
 <style>
-:root{color-scheme:light;--paper:#fffdf8;--ink:#24392e;--red:#b84129;--rule:#b9bcae}
+:root{color-scheme:light;--paper:#fff;--ink:#111;--rule:#e6e6e6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{width:min(1180px,90%);min-height:100svh;margin:auto;display:flex;flex-direction:column}
-header,.caption{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.06em}
+header,.caption{font:500 15px/1.45 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em}
 header{display:flex;align-items:center;justify-content:space-between;gap:20px}
 header{padding:26px 0;border-bottom:1px solid var(--rule)}
 .brand{display:flex;align-items:center;gap:12px;font-family:"Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;font-size:21px}
-.brand b{display:grid;place-items:center;width:36px;height:36px;background:var(--ink);color:var(--paper);border-radius:50%;font:italic bold 29px/1 Georgia,serif}
+.brand b{display:grid;place-items:center;width:36px;height:36px;background:var(--ink);color:var(--paper);border-radius:50%;font:700 24px/1 "Helvetica Neue",Arial,sans-serif}
 input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 label{cursor:pointer;touch-action:manipulation}
-input:focus-visible + label{outline:3px solid var(--red);outline-offset:6px}
-.motion{display:flex;align-items:center;gap:8px;min-height:44px;text-transform:uppercase}
+input:focus-visible + label{outline:3px solid var(--ink);outline-offset:6px}
+.motion{display:flex;align-items:center;gap:8px;min-height:44px;text-transform:none}
 .motion i{height:16px;width:27px;background:var(--ink);border-radius:10px;display:flex;align-items:center;padding:3px}
 .motion i:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--paper);transition:transform .15s ease}
 #motion:checked + label i:after{transform:translateX(11px)}
-.scene{flex:1;display:grid;grid-template-columns:.84fr 1.16fr;gap:2%;align-items:center;padding:clamp(45px,7vw,108px) 2%}
-.intro{margin:0 0 16px;font:italic clamp(34px,4.2vw,62px)/1.15 Georgia,serif;letter-spacing:-.05em}
-h1{margin:0;font-size:clamp(86px,11vw,154px);font-weight:550;line-height:.94;letter-spacing:-.085em}
-h1 em{font-style:normal;color:var(--red)}
-.playground{position:relative}
+.scene{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,38px);padding:clamp(36px,6vh,80px) 0}
+h1{margin:0;text-align:center;font-size:clamp(48px,6.8vw,102px);font-weight:500;line-height:1.05;letter-spacing:-.066em}
+.playground{position:relative;width:min(100%,610px)}
 .crew{display:block;cursor:pointer;transition:transform .22s cubic-bezier(.19,1,.22,1)}
 .crew svg{display:block;width:100%;height:auto;overflow:visible}
 .limbs,.shoes,.shine,.smile{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -42,7 +40,7 @@ h1 em{font-style:normal;color:var(--red)}
 #play:checked + .crew .pose-blue{transform:rotate(-9deg) translateY(-6px)}
 #play:checked + .crew .pose-pink{transform:rotate(6deg) scale(1.04,.97)}
 #play:checked + .crew .pose-lime{transform:translateY(-12px) rotate(9deg)}
-.caption{text-align:center;font-weight:500;letter-spacing:.01em;color:#48594d;margin:10px 0 0}
+.caption{text-align:center;font-weight:500;letter-spacing:.01em;color:var(--ink);margin:4px 0 0}
 .caption span:last-child,#play:checked ~ .caption span:first-child{display:none}
 #play:checked ~ .caption span:last-child{display:inline}
 @keyframes breathe{50%{transform:translateY(-3px) rotate(1.4deg)}}
@@ -55,12 +53,12 @@ h1 em{font-style:normal;color:var(--red)}
  .crew:active{transform:scale(.99);transition-duration:.08s}
 }
 main:has(#motion:not(:checked)) *{transition:none!important}
-@media(max-width:700px){main{width:88%}header{padding:14px 0}.scene{grid-template-columns:1fr;align-content:center;gap:34px;padding:38px 0}.intro{margin-bottom:6px}.caption{margin-top:16px}}
+@media(max-width:700px){main{width:88%}header{padding:14px 0}.scene{gap:26px;padding:38px 0}.caption{margin-top:16px}}
 @media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}.motion,.motion-input{display:none}}
 </style></head><body><main>
 <header><div class="brand"><b aria-hidden="true">r</b>rahul.1hrl.com</div>
 <div><input class="motion-input" type="checkbox" id="motion" checked><label class="motion" for="motion"><i aria-hidden="true"></i>Motion</label></div></header>
-<section class="scene" aria-label="Welcome"><div><p class="intro">Welcome,</p><h1>Rahul<em>.</em></h1></div>
+<section class="scene" aria-label="Welcome"><h1>Welcome, Rahul.</h1>
 <div class="playground"><input id="play" type="checkbox" aria-label="Pose the shape mascots"><label class="crew" for="play">
 <svg viewBox="0 0 580 370" role="img" aria-labelledby="shape-title" xmlns="http://www.w3.org/2000/svg">
 <title id="shape-title">A blue crescent leans toward a raspberry arch while a lime diamond skips above them.</title>
