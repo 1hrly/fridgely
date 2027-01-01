@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
+import { HEADER_MARK } from "../lib/icon-data";
 import { ICON_LINKS } from "../routes/icons";
 import { PLAYER, type Pose, mascot } from "./art";
 import { TOKEN_URL } from "./cloudflare";
@@ -175,18 +176,15 @@ code,.code{font:12px/16px var(--code)}code{background:var(--fill);color:var(--te
 .empty p{margin:0 0 4px;max-width:44rem}
 .tip{position:fixed;z-index:60;pointer-events:none;background:var(--text-strong);color:var(--canvas);padding:6px 8px;border-radius:4px;font:400 13px/18px var(--sans);max-width:min(320px,calc(100vw - 16px));display:none}
 .tip b{display:block;font-weight:600}
-.login{max-width:320px;margin:10vh auto 0;display:flex;flex-direction:column;align-items:center;text-align:center}
-.login .sprig{width:168px;height:168px}
-.login h1{margin:8px 0 24px;font-size:24px;line-height:30px;font-weight:600;color:var(--text-strong)}
+.login{max-width:320px;margin:30vh auto 0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.login label{margin:0 0 12px;font-size:17px;line-height:24px;font-weight:600;color:var(--text-strong)}
 .login p{margin:0 0 16px;color:var(--text-subtle)}
 .login input{display:block;width:100%;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--base);color:var(--text);font:400 16px/24px var(--sans);transition:border-color .1s}
 .login input:hover{border-color:var(--interact)}.login input:focus{outline:2px solid var(--brand);outline-offset:-1px}
 .login .err{margin:10px 0 0;color:var(--danger-text)}
-.pw{position:relative;width:100%}.pw input{padding-right:72px}
-.show{position:absolute;top:4px;right:4px;height:36px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--text-subtle);font:500 13px/18px var(--sans);cursor:pointer}
-.show:hover,.show:active{color:var(--text);background:var(--recessed)}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin-top:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;font:600 15px/20px var(--sans);cursor:pointer;transition:background-color .1s}
-.btn:hover{background:var(--brand-hover)}
+.pw{position:relative;width:100%}.pw input{padding-right:52px}
+.go{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--text-subtle);cursor:pointer}
+.go:hover,.go:active{color:var(--text)}
 @media(max-width:639px){.hero .sprig{width:72px;height:72px}.hero h1{font-size:21px;line-height:27px}.runbody{padding-left:0}.bbody{margin-left:0}}
 @media(max-width:639px){code{white-space:normal;overflow-wrap:anywhere}}
 @media(pointer:coarse){.iconbtn{width:44px;height:44px}button.text,.navlink{min-height:44px}nav.main a{padding:8px 12px}
@@ -202,9 +200,10 @@ const ICON = {
   progress: raw(`<svg class="icon progress" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.5V8l2.4 1.6" fill="none" stroke="var(--base)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
   chevron: raw(`<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
   refresh: raw(`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3"/><path d="M13.25 2.25V5.5H10"/></svg>`),
+  go: raw(`<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M8.5 3.5L13 8l-4.5 4.5"/></svg>`),
   ext: raw(`<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5L3 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`),
 };
-const APP_ICON = raw(`<img class="appicon" src="/icon-64.png" width="28" height="28" alt="">`);
+const APP_ICON = raw(`<img class="appicon" src="data:image/png;base64,${HEADER_MARK}" width="28" height="28" alt="">`);
 
 /** Escapes text placed inside raw SVG strings. */
 const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -236,14 +235,13 @@ export const shell = (title: string, body: H, script = "") => html`<!doctype htm
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>${title}</title>
 <meta name="theme-color" content="#fdfdfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Fridgely"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="1hrl"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 ${ICON_LINKS}
 ${STYLE}</head><body>${body}
 <div class="tip" id="tip" role="tooltip"></div>${raw(script)}</body></html>`;
 
-export const setupPage = () => shell("Fridgely status", html`<main class="wrap"><div class="login">
-  ${mascot("privacy")}<h1>Fridgely status</h1>
-  <p>Locked until a password is set. In <code>backend/</code> run <code>npx wrangler secret put STATS_PASSWORD</code>.</p></div></main>`, PLAYER);
+export const setupPage = () => shell("Locked", html`<main class="wrap"><div class="login">
+  <p>Locked until a password is set. In <code>backend/</code> run <code>npx wrangler secret put STATS_PASSWORD</code>.</p></div></main>`);
 
 /** Why the last sign-in didn't work, in words the owner can act on from a phone. */
 export type SignInProblem = "wrong" | "busy" | "blocked" | "nocookie";
@@ -253,17 +251,12 @@ const SIGN_IN_PROBLEM: Record<SignInProblem, string> = {
   blocked: "Sign-in was blocked. Try again.",
   nocookie: "Your browser didn't keep the sign-in. Allow cookies for this site and try again.",
 };
-// A Show button, because a phone keyboard hides what was typed; typing is never capitalized or corrected.
-const SHOW_PASSWORD = `<script>document.querySelector(".show").addEventListener("click",e=>{const i=document.getElementById("password"),b=e.currentTarget,on=i.type==="password";
-i.type=on?"text":"password";b.textContent=on?"Hide":"Show";b.setAttribute("aria-pressed",String(on));i.focus()})</script>`;
-
-export const loginPage = (problem?: SignInProblem) => shell("Sign in · Fridgely status", html`<main class="wrap"><form class="login" method="post" action="/login">
-  ${mascot("privacy")}<h1>Fridgely status</h1>
-  <label class="sr" for="password">Password</label>
-  <div class="pw"><input id="password" type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password"
-    autocapitalize="none" autocorrect="off" spellcheck="false"><button class="show" type="button" aria-pressed="false" aria-controls="password">Show</button></div>
-  ${problem ? html`<p class="err" role="alert">${SIGN_IN_PROBLEM[problem]}</p>` : ""}
-  <button class="btn" type="submit">Sign in</button></form></main>`, PLAYER + SHOW_PASSWORD);
+// Public, so it never names the app: just "Enter password" and the box (owner's request, 2027-01-01).
+export const loginPage = (problem?: SignInProblem) => shell("Enter password", html`<main class="wrap"><form class="login" method="post" action="/login">
+  <label for="password">Enter password</label>
+  <div class="pw"><input id="password" type="password" name="password" required autofocus autocomplete="current-password"
+    autocapitalize="none" autocorrect="off" spellcheck="false"${problem ? raw(' aria-invalid="true" aria-describedby="problem"') : ""}><button class="go" type="submit" aria-label="Continue">${ICON.go}</button></div>
+  ${problem ? html`<p class="err" id="problem" role="alert">${SIGN_IN_PROBLEM[problem]}</p>` : ""}</form></main>`);
 
 // ---------- services ----------
 
