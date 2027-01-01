@@ -37,12 +37,19 @@ h1 span{display:block}
 #play:focus-visible ~ .crew .wing{outline:3px solid #222;outline-offset:-3px;border-radius:32px}
 .limbs,.shoes,.shine,.smile{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .limbs{stroke:#29283d;stroke-width:9}.shoes{stroke-width:13}.shine{stroke-width:7}.smile{stroke:#29283d;stroke-width:4.5}
-.crescent,.arch,.diamond{transform-box:fill-box;transform-origin:50% 90%}
 .pose{display:block;transform-box:fill-box;transform-origin:50% 90%;transition:transform .22s cubic-bezier(.19,1,.22,1)}
 #play:checked ~ .crew .pose-blue{transform:rotate(-9deg) translateY(-6px)}
 #play:checked ~ .crew .pose-pink{transform:rotate(6deg) scale(1.04,.97)}
 #play:checked ~ .crew .pose-lime{transform:translateY(-12px) rotate(9deg)}
-@keyframes breathe{50%{transform:translateY(-3px) rotate(1.4deg)}}
+/* Keep the shoulders and hips fixed. Each shoe travels with its leg. */
+.joint{transform-box:view-box}
+.eye{transform-box:fill-box;transform-origin:center}
+.crescent{--wave:3.8s;--step:4.4s;--blink:5.8s;--beat:1.05s}
+.arch{--wave:4.7s;--step:5.1s;--blink:6.3s;--beat:1.42s}
+.diamond{--wave:3.3s;--step:3.7s;--blink:4.9s;--beat:1.7s}
+@keyframes wave{0%,16%,80%,100%{transform:rotate(0)}38%{transform:rotate(var(--lift))}58%{transform:rotate(var(--return))}}
+@keyframes step{0%,20%,86%,100%{transform:rotate(0)}52%{transform:rotate(var(--lift))}}
+@keyframes glance{0%,35%,72%,100%{transform:none}45%,62%{transform:translateX(1.6px)}65%{transform:translateX(1.6px) scaleY(.16)}68%{transform:translateX(1.6px)}}
 /* Enter from near the group, briefly overshoot, then hold the resting pose. */
 @keyframes appear{
  0%{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.68) rotate(-7deg)}
@@ -61,10 +68,12 @@ h1 span{display:block}
  .spawn{animation:appear .9s var(--delay) cubic-bezier(.16,1,.6,1) both}
  .glint{animation:polish .72s calc(var(--delay) + .38s) ease-in-out both}
  .confetti{animation:scatter-in .72s var(--delay) cubic-bezier(.16,1,.6,1) both}
- .crescent{animation:breathe 3s .4s ease-in-out 1}
- .arch{animation:breathe 3.3s .1s ease-in-out 1}
- .diamond{animation:breathe 3.6s .65s ease-in-out 1}
-
+ .hand{--lift:12deg;--return:-3deg;animation:wave var(--wave) var(--beat) ease-in-out infinite}
+ .hand.right{--lift:-17deg;--return:4deg;animation-duration:calc(var(--wave) + .45s);animation-delay:calc(var(--beat) + .55s)}
+ .leg{--lift:8deg;animation:step var(--step) calc(var(--beat) + .25s) ease-in-out infinite}
+ .leg.right{--lift:-7deg;animation-duration:calc(var(--step) + .35s);animation-delay:calc(var(--beat) + 1.1s)}
+ .eye{animation:glance var(--blink) var(--beat) linear infinite}
+ .eye.right{animation-delay:calc(var(--beat) + .045s)}
 }
 @media(max-width:700px) and (orientation:portrait){
  .scene{min-height:max(440px,100svh)}
@@ -100,13 +109,14 @@ h1 span{display:block}
 </g>
 <!-- Offset feet and crank the crescent back slightly, like a dancer turning. -->
 <g transform="translate(12 58) rotate(-12 100 110)"><g class="spawn spawn-blue"><g class="pose pose-blue"><g class="crescent">
-<path d="M83 161q-8 26-32 29m67-24q9 21 6 40" class="limbs"/>
-<path d="m54 187-16 3m85 15 16 1" class="shoes" stroke="#ff713a"/>
-<path d="M54 120q-20 8-32-4m126 0q21-6 26-24" class="limbs"/>
+<g class="joint leg left" style="transform-origin:83px 161px"><path d="M83 161q-8 26-32 29" class="limbs"/><path d="m54 187-16 3" class="shoes" stroke="#ff713a"/></g>
+<g class="joint leg right" style="transform-origin:118px 166px"><path d="M118 166q9 21 6 40" class="limbs"/><path d="m123 205 16 1" class="shoes" stroke="#ff713a"/></g>
+<g class="joint hand left" style="transform-origin:54px 120px"><path d="M54 120q-20 8-32-4" class="limbs"/></g>
+<g class="joint hand right" style="transform-origin:148px 116px"><path d="M148 116q21-6 26-24" class="limbs"/></g>
 <path d="M114 15c7-7 17-2 14 7-12 36 0 71 39 80 13 3 16 13 7 28-23 38-69 51-105 28C20 127 30 66 72 36c14-10 29-15 42-21Z" fill="#188bff"/>
 <path d="M119 31c-10 42 9 72 48 79-13 8-36 5-49-6-20-16-21-48 1-73Z" fill="#0070ed"/>
 <path d="M54 83q8-25 34-40" class="shine" stroke="#a8e9ff"/><circle cx="98" cy="38" r="3.5" fill="#e6fbff"/>
-<g fill="#212556"><ellipse cx="62" cy="110" rx="5" ry="7"/><ellipse cx="96" cy="115" rx="5" ry="7"/></g>
+<g fill="#212556"><ellipse class="eye left" cx="62" cy="110" rx="5" ry="7"/><ellipse class="eye right" cx="96" cy="115" rx="5" ry="7"/></g>
 <path d="M71 122q7 11 17 2" class="smile"/><ellipse cx="52" cy="121" rx="7" ry="4.5" fill="#6ac8ff"/>
 <path class="glint" d="M54 83q8-25 34-40"/></g></g></g></g>
 <g transform="translate(38 48) rotate(-26)"><g class="confetti" style="--from-x:32px;--from-y:23px;--delay:100ms"><rect x="-10" y="-5" width="21" height="10" rx="5" fill="#ff8c4d"/><path d="M-5-2h7" class="sat-shine"/></g></g>
@@ -130,22 +140,26 @@ h1 span{display:block}
 </g>
 <!-- The arch has a through-hole, a wide stance and a single lifted hand. -->
 <g transform="translate(40 149) rotate(7 100 110)"><g class="spawn spawn-pink"><g class="pose pose-pink"><g class="arch">
-<path d="m51 141-6 32m99-30q-3 17 16 26" class="limbs"/>
-<path d="m44 173-18 3m133-8 16-7" class="shoes" stroke="#6432ec"/>
-<path d="M37 93q-22 8-33-15m153 20q23 4 35-13" class="limbs"/>
+<g class="joint leg left" style="transform-origin:51px 141px"><path d="M51 141l-6 32" class="limbs"/><path d="m44 173-18 3" class="shoes" stroke="#6432ec"/></g>
+<g class="joint leg right" style="transform-origin:144px 143px"><path d="M144 143q-3 17 16 26" class="limbs"/><path d="m159 168 16-7" class="shoes" stroke="#6432ec"/></g>
+<g class="joint hand left" style="transform-origin:37px 93px"><path d="M37 93q-22 8-33-15" class="limbs"/></g>
+<g class="joint hand right" style="transform-origin:157px 98px"><path d="M157 98q23 4 35-13" class="limbs"/></g>
 <path d="M21 137V91C21 42 52 12 97 12c47 0 77 34 77 80v45q0 15-16 15h-24q-15 0-15-16V97c0-19-9-28-22-28-14 0-23 11-23 29v39q0 15-15 15H37q-16 0-16-15Z" fill="#ff4381"/>
 <path d="M74 119V98c0-19 9-29 23-29 13 0 22 9 22 28v37q4 7 11 7V96c0-24-13-38-32-38-22 0-34 16-34 40v30q0 8 10 11Z" fill="#e91c65"/>
 <path d="M38 66q8-27 37-37" class="shine" stroke="#ffb6d2"/><circle cx="86" cy="27" r="3.4" fill="#fff2f7"/>
-<path d="M70 47q5-8 11 0m29-1q6-9 12 0m-34 4q7 11 15-1" class="smile"/>
+<path d="M70 47q5-8 11 0" class="smile eye left"/><path d="M110 46q6-9 12 0" class="smile eye right"/>
+<path d="M88 50q7 11 15-1" class="smile"/>
 <path class="glint" d="M38 66q8-27 37-37"/></g></g></g></g>
 <!-- Soft diamond, tucked knees, and a face that looks down at the others. -->
 <g transform="translate(137 12) scale(.78) rotate(12 69 70)"><g class="spawn spawn-lime"><g class="pose pose-lime"><g class="diamond">
-<path d="m48 99-6 19 13 8m31-24 17 10 9-8M28 66q-14 1-19-11m99 9q15 0 22-14" class="limbs"/>
-<path d="m54 127 9-4m48-18 5-8" class="shoes" stroke="#007fba"/>
+<g class="joint leg left" style="transform-origin:48px 99px"><path d="M48 99l-6 19 13 8" class="limbs"/><path d="m54 127 9-4" class="shoes" stroke="#007fba"/></g>
+<g class="joint leg right" style="transform-origin:86px 102px"><path d="M86 102l17 10 9-8" class="limbs"/><path d="m111 105 5-8" class="shoes" stroke="#007fba"/></g>
+<g class="joint hand left" style="transform-origin:28px 66px"><path d="M28 66q-14 1-19-11" class="limbs"/></g>
+<g class="joint hand right" style="transform-origin:108px 64px"><path d="M108 64q15 0 22-14" class="limbs"/></g>
 <path d="M57 7Q68-3 79 7l42 40q14 13 3 27L83 117q-12 12-25 1L14 79Q0 67 12 52Z" fill="#a9e72d"/>
 <path d="M17 79l42 33q12 10 23-2l42-42q-1 7-6 12l-35 37q-13 12-25 1Z" fill="#77cc26"/>
 <path d="m23 56 30-31" class="shine" stroke="#efffb9"/><circle cx="62" cy="18" r="3" fill="#f9ffe9"/>
-<g fill="#274230"><ellipse cx="42" cy="67" rx="4.5" ry="6"/><ellipse cx="73" cy="68" rx="4.5" ry="6"/></g>
+<g fill="#274230"><ellipse class="eye left" cx="42" cy="67" rx="4.5" ry="6"/><ellipse class="eye right" cx="73" cy="68" rx="4.5" ry="6"/></g>
 <path d="M51 78q6 6 13 0" class="smile"/>
 <path class="glint" d="m23 56 30-31"/></g></g></g></g>
 <g transform="translate(63 69) rotate(19)"><g class="confetti" style="--from-x:-10px;--from-y:23px;--delay:210ms"><rect x="-9" y="-9" width="18" height="18" rx="5" fill="#b890ff"/><path d="M-5-2v-2q0-1 2-1h4" class="sat-shine"/></g></g>
