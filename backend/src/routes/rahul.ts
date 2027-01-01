@@ -44,9 +44,28 @@ h1{margin:0;text-align:center;font-size:clamp(48px,6.8vw,102px);font-weight:500;
 .caption span:last-child,#play:checked ~ .caption span:first-child{display:none}
 #play:checked ~ .caption span:last-child{display:inline}
 @keyframes breathe{50%{transform:translateY(-3px) rotate(1.4deg)}}
-@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* Enter from near the group, briefly overshoot, then hold the resting pose. */
+@keyframes appear{
+ 0%{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.68) rotate(-7deg)}
+ 68%{opacity:1;transform:translate(0,-2px) scale(1.025) rotate(1deg)}
+ 100%{opacity:1;transform:none}
+}
+@keyframes polish{0%,100%{stroke-dashoffset:68;opacity:0}20%{opacity:.96}80%{opacity:.88}99%{stroke-dashoffset:-68;opacity:0}}
+@keyframes flash{from{stroke-dashoffset:68;opacity:0}25%{opacity:.95}to{stroke-dashoffset:-68;opacity:0}}
+@keyframes scatter-in{from{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.2)}72%{opacity:1;transform:scale(1.08)}to{opacity:1;transform:none}}
+@keyframes scatter-again{from{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.2) rotate(14deg)}72%{opacity:1;transform:scale(1.08)}to{opacity:1;transform:none}}
+.spawn,.confetti{transform-box:fill-box;transform-origin:center}
+.spawn-blue{--from-x:22px;--from-y:17px;--delay:50ms}
+.spawn-pink{--from-x:-8px;--from-y:22px;--delay:160ms}
+.spawn-lime{--from-x:-20px;--from-y:30px;--delay:280ms}
+.sat-shine{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:2;stroke-linecap:round}
+.glint{fill:none;stroke:white;stroke-width:4;stroke-linecap:round;stroke-dasharray:16 120;opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
- main:has(#motion:checked) .playground{animation:arrive 1.3s cubic-bezier(.16,1,.6,1) both}
+ main:has(#motion:checked) .spawn{animation:appear .9s var(--delay) cubic-bezier(.16,1,.6,1) both}
+ main:has(#motion:checked) .glint{animation:polish .72s calc(var(--delay) + .38s) ease-in-out both}
+ main:has(#motion:checked) #play:checked + .crew .glint{animation-name:flash;animation-delay:var(--delay)}
+ main:has(#motion:checked) .confetti{animation:scatter-in .72s var(--delay) cubic-bezier(.16,1,.6,1) both}
+ main:has(#motion:checked) #play:checked + .crew .confetti{animation-name:scatter-again}
  main:has(#motion:checked) .crescent{animation:breathe 3s -.8s ease-in-out infinite}
  main:has(#motion:checked) .arch{animation:breathe 3.3s -2s ease-in-out infinite}
  main:has(#motion:checked) .diamond{animation:breathe 3.6s -.3s ease-in-out infinite}
@@ -63,7 +82,7 @@ main:has(#motion:not(:checked)) *{transition:none!important}
 <svg viewBox="0 0 580 370" role="img" aria-labelledby="shape-title" xmlns="http://www.w3.org/2000/svg">
 <title id="shape-title">A blue crescent leans toward a raspberry arch while a lime diamond skips above them.</title>
 <!-- Offset feet and crank the crescent back slightly, like a dancer turning. -->
-<g transform="translate(39 117) rotate(-12 100 110)"><g class="pose pose-blue"><g class="crescent">
+<g transform="translate(39 117) rotate(-12 100 110)"><g class="spawn spawn-blue"><g class="pose pose-blue"><g class="crescent">
 <path d="M83 161q-8 26-32 29m67-24q9 21 6 40" class="limbs"/>
 <path d="m54 187-16 3m85 15 16 1" class="shoes" stroke="#ff713a"/>
 <path d="M54 120q-20 8-32-4m126 0q21-6 26-24" class="limbs"/>
@@ -72,9 +91,9 @@ main:has(#motion:not(:checked)) *{transition:none!important}
 <path d="M54 83q8-25 34-40" class="shine" stroke="#a8e9ff"/><circle cx="98" cy="38" r="3.5" fill="#e6fbff"/>
 <g fill="#212556"><ellipse cx="62" cy="110" rx="5" ry="7"/><ellipse cx="96" cy="115" rx="5" ry="7"/></g>
 <path d="M71 122q7 11 17 2" class="smile"/><ellipse cx="52" cy="121" rx="7" ry="4.5" fill="#6ac8ff"/>
-</g></g></g>
+<path class="glint" d="M54 83q8-25 34-40"/></g></g></g></g>
 <!-- The arch has a through-hole, a wide stance and a single lifted hand. -->
-<g transform="translate(226 138) rotate(7 100 110)"><g class="pose pose-pink"><g class="arch">
+<g transform="translate(226 138) rotate(7 100 110)"><g class="spawn spawn-pink"><g class="pose pose-pink"><g class="arch">
 <path d="m51 141-6 32m99-30q-3 17 16 26" class="limbs"/>
 <path d="m44 173-18 3m133-8 16-7" class="shoes" stroke="#6432ec"/>
 <path d="M37 93q-22 8-33-15m153 20q23 4 35-13" class="limbs"/>
@@ -82,9 +101,9 @@ main:has(#motion:not(:checked)) *{transition:none!important}
 <path d="M74 119V98c0-19 9-29 23-29 13 0 22 9 22 28v37q4 7 11 7V96c0-24-13-38-32-38-22 0-34 16-34 40v30q0 8 10 11Z" fill="#e91c65"/>
 <path d="M38 66q8-27 37-37" class="shine" stroke="#ffb6d2"/><circle cx="86" cy="27" r="3.4" fill="#fff2f7"/>
 <path d="M70 47q5-8 11 0m29-1q6-9 12 0m-34 4q7 11 15-1" class="smile"/>
-</g></g></g>
+<path class="glint" d="M38 66q8-27 37-37"/></g></g></g></g>
 <!-- Soft diamond, tucked knees, and a face that looks down at the others. -->
-<g transform="translate(382 16) rotate(12 69 70)"><g class="pose pose-lime"><g class="diamond">
+<g transform="translate(382 16) rotate(12 69 70)"><g class="spawn spawn-lime"><g class="pose pose-lime"><g class="diamond">
 <path d="m48 99-6 19 13 8m31-24 17 10 9-8M28 66q-14 1-19-11m99 9q15 0 22-14" class="limbs"/>
 <path d="m54 127 9-4m48-18 5-8" class="shoes" stroke="#007fba"/>
 <path d="M57 7Q68-3 79 7l42 40q14 13 3 27L83 117q-12 12-25 1L14 79Q0 67 12 52Z" fill="#a9e72d"/>
@@ -92,7 +111,12 @@ main:has(#motion:not(:checked)) *{transition:none!important}
 <path d="m23 56 30-31" class="shine" stroke="#efffb9"/><circle cx="62" cy="18" r="3" fill="#f9ffe9"/>
 <g fill="#274230"><ellipse cx="42" cy="67" rx="4.5" ry="6"/><ellipse cx="73" cy="68" rx="4.5" ry="6"/></g>
 <path d="M51 78q6 6 13 0" class="smile"/>
-</g></g></g>
+<path class="glint" d="m23 56 30-31"/></g></g></g></g>
+<!-- Each satellite has a fixed landing place inside the illustration bounds. -->
+<g transform="translate(54 110) rotate(-26)"><g class="confetti" style="--from-x:32px;--from-y:23px;--delay:100ms"><rect x="-10" y="-5" width="21" height="10" rx="5" fill="#ff8c4d"/><path d="M-5-2h7" class="sat-shine"/></g></g>
+<g transform="translate(336 64) rotate(19)"><g class="confetti" style="--from-x:-10px;--from-y:23px;--delay:210ms"><rect x="-9" y="-9" width="18" height="18" rx="5" fill="#b890ff"/><path d="M-5-2v-2q0-1 2-1h4" class="sat-shine"/></g></g>
+<g transform="translate(507 240) rotate(-19)"><g class="confetti" style="--from-x:-30px;--from-y:-12px;--delay:140ms"><path d="M-4-9q4-6 8 0l8 14q2 5-3 5H-9q-5 0-3-5z" fill="#ffb91e"/><path d="m-5 3 4-7" class="sat-shine"/></g></g>
+<g transform="translate(222 287)"><g class="confetti" style="--from-x:4px;--from-y:-20px;--delay:300ms"><circle r="7" fill="#1dd1c0"/><circle cx="-2" cy="-2" r="2" fill="#cffff2"/></g></g>
 <g class="sparks" fill="#ffae22"><path d="m249 75 4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><circle cx="272" cy="68" r="4"/><path d="m488 202 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></g>
 </svg>
 </label><p class="caption"><span>Tap the shapes to play.</span><span>Tap again to reset.</span></p></div></section>
