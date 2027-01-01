@@ -12,39 +12,28 @@ rahul.get("/", (c) => c.html(html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Welcome RAHUL</title>${ICON_LINKS}
 <style>
-:root{color-scheme:light;--paper:#fff;--ink:#111;--rule:#e6e6e6}
+:root{color-scheme:light;--paper:#fff;--ink:#111}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-main{width:min(1180px,90%);min-height:100svh;margin:auto;display:flex;flex-direction:column}
-header,.caption{font:500 15px/1.45 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em}
-header{display:flex;align-items:center;justify-content:space-between;gap:20px}
-header{padding:26px 0;border-bottom:1px solid var(--rule)}
-.brand{display:flex;align-items:center;gap:12px;font-family:"Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;font-size:21px}
-.brand b{display:grid;place-items:center;width:36px;height:36px;background:var(--ink);color:var(--paper);border-radius:50%;font:700 24px/1 "Helvetica Neue",Arial,sans-serif}
+main{display:flex;flex-direction:column;min-height:100svh}
 input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-label{cursor:pointer;touch-action:manipulation}
-input:focus-visible + label{outline:3px solid var(--ink);outline-offset:6px}
-.motion{display:flex;align-items:center;gap:8px;min-height:44px;text-transform:none}
-.motion i{height:16px;width:27px;background:var(--ink);border-radius:10px;display:flex;align-items:center;padding:3px}
-.motion i:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--paper);transition:transform .15s ease}
-#motion:checked + label i:after{transform:translateX(11px)}
 .scene{flex:1;position:relative;display:grid;place-items:center;isolation:isolate;min-height:440px}
 .greeting{text-align:center;max-width:48%;z-index:1}
 h1{margin:0;font-size:clamp(48px,6.1vw,88px);font-weight:500;line-height:1.04;letter-spacing:-.066em;text-wrap:balance}
 h1 span{display:block}
 .crew{position:absolute;inset:0;overflow:hidden;overflow:clip;pointer-events:none}
-.wing{position:absolute;width:25%;top:50%;display:block;cursor:pointer;pointer-events:auto;touch-action:manipulation;transform:translateY(-50%)}
-.wing-left{left:0;--edge:-115%}
-.wing-right{right:0;--edge:115%}
+.wing{position:absolute;width:min(37vw,550px);top:50%;display:block;cursor:pointer;pointer-events:auto;touch-action:manipulation;transform:translateY(-50%)}
+.wing-left{left:-2%;--edge:-115%}
+.wing-right{right:-2%;--edge:115%}
 .wing svg{display:block;width:100%;height:auto;overflow:visible}
 @keyframes enter-side{from{opacity:0;transform:translate3d(var(--edge),0,0)}to{opacity:1;transform:none}}
 @keyframes replay-side{from{opacity:0;transform:translate3d(var(--edge),0,0)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- main:has(#motion:checked) .wing svg{animation:enter-side 1.05s cubic-bezier(.22,.73,.19,1) both}
- main:has(#motion:checked) .wing-right svg{animation-delay:80ms}
- main:has(#motion:checked) #play:checked ~ .crew svg{animation-name:replay-side}
+ .wing svg{animation:enter-side 1.05s cubic-bezier(.22,.73,.19,1) both}
+ .wing-right svg{animation-delay:80ms}
+ #play:checked ~ .crew svg{animation-name:replay-side}
 }
-#play:focus-visible ~ .greeting .caption{outline:2px solid currentColor;outline-offset:4px}
+#play:focus-visible ~ .crew .wing{outline:3px solid #222;outline-offset:-3px;border-radius:32px}
 .limbs,.shoes,.shine,.smile{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .limbs{stroke:#29283d;stroke-width:9}.shoes{stroke-width:13}.shine{stroke-width:7}.smile{stroke:#29283d;stroke-width:4.5}
 .crescent,.arch,.diamond{transform-box:fill-box;transform-origin:50% 90%}
@@ -52,9 +41,6 @@ h1 span{display:block}
 #play:checked ~ .crew .pose-blue{transform:rotate(-9deg) translateY(-6px)}
 #play:checked ~ .crew .pose-pink{transform:rotate(6deg) scale(1.04,.97)}
 #play:checked ~ .crew .pose-lime{transform:translateY(-12px) rotate(9deg)}
-.caption{text-align:center;font-weight:500;letter-spacing:.01em;color:var(--ink);display:inline-block;margin:18px 0 0;padding:9px 15px;background:#f4f4f2;border-radius:24px;min-height:44px;align-content:center}
-.caption span:last-child,#play:checked ~ .greeting .caption span:first-child{display:none}
-#play:checked ~ .greeting .caption span:last-child{display:inline}
 @keyframes breathe{50%{transform:translateY(-3px) rotate(1.4deg)}}
 /* Enter from near the group, briefly overshoot, then hold the resting pose. */
 @keyframes appear{
@@ -73,34 +59,47 @@ h1 span{display:block}
 .sat-shine{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:2;stroke-linecap:round}
 .glint{fill:none;stroke:white;stroke-width:4;stroke-linecap:round;stroke-dasharray:16 120;opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
- main:has(#motion:checked) .spawn{animation:appear .9s var(--delay) cubic-bezier(.16,1,.6,1) both}
- main:has(#motion:checked) .glint{animation:polish .72s calc(var(--delay) + .38s) ease-in-out both}
- main:has(#motion:checked) #play:checked ~ .crew .glint{animation-name:flash;animation-delay:var(--delay)}
- main:has(#motion:checked) .confetti{animation:scatter-in .72s var(--delay) cubic-bezier(.16,1,.6,1) both}
- main:has(#motion:checked) #play:checked ~ .crew .confetti{animation-name:scatter-again}
- main:has(#motion:checked) .crescent{animation:breathe 3s -.8s ease-in-out infinite}
- main:has(#motion:checked) .arch{animation:breathe 3.3s -2s ease-in-out infinite}
- main:has(#motion:checked) .diamond{animation:breathe 3.6s -.3s ease-in-out infinite}
+ .spawn{animation:appear .9s var(--delay) cubic-bezier(.16,1,.6,1) both}
+ .glint{animation:polish .72s calc(var(--delay) + .38s) ease-in-out both}
+ #play:checked ~ .crew .glint{animation-name:flash;animation-delay:var(--delay)}
+ .confetti{animation:scatter-in .72s var(--delay) cubic-bezier(.16,1,.6,1) both}
+ #play:checked ~ .crew .confetti{animation-name:scatter-again}
+ .crescent{animation:breathe 3s .4s ease-in-out 1}
+ .arch{animation:breathe 3.3s .1s ease-in-out 1}
+ .diamond{animation:breathe 3.6s .65s ease-in-out 1}
 
 }
-main:has(#motion:not(:checked)) *{transition:none!important}
 @media(max-width:700px){
- main{width:100%}header{width:88%;margin:auto;padding:14px 0}
- .scene{min-height:clamp(520px,110vw,680px)}.greeting{max-width:80%}
- h1{font-size:clamp(46px,10vw,64px)}
- .wing{width:clamp(108px,32vw,172px);top:auto;transform:none}
- .wing-left{top:calc(50% - 104px);transform:translateY(-100%);left:2%}
- .wing-right{top:calc(50% + 104px);right:2%}
+ .scene{min-height:max(440px,100svh)}
+ .greeting{max-width:88%}
+ h1{font-size:clamp(48px,11vw,68px)}
+ .wing{width:min(66vw,34svh,340px)}
+ .wing-left{top:calc(50% - 65px);transform:translateY(-100%);left:-4%}
+ .wing-right{top:calc(50% + 66px);transform:none;right:-4%}
 }
-@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}.motion,.motion-input{display:none}}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<header><div class="brand"><b aria-hidden="true">r</b>rahul.1hrl.com</div>
-<div><input class="motion-input" type="checkbox" id="motion" checked><label class="motion" for="motion"><i aria-hidden="true"></i>Motion</label></div></header>
 <section class="scene" aria-label="Welcome">
 <input id="play" type="checkbox" aria-label="Pose the shape mascots">
-<div class="greeting"><h1>Welcome, <span>Rahul.</span></h1><label class="caption" for="play"><span>Play with the shapes</span><span>Play again</span></label></div>
+<div class="greeting"><h1>Welcome, <span>Rahul.</span></h1></div>
 <div class="crew"><label class="wing wing-left" for="play" aria-label="Play with the crescent">
 <svg viewBox="0 0 240 300" role="img" aria-label="A blue crescent in orange shoes">
+<!-- A violet loop and a folded amber tile balance the crescent. -->
+<g aria-hidden="true">
+<ellipse cx="44" cy="146" rx="98" ry="110" fill="#eef5ff"/>
+<ellipse cx="140" cy="300" rx="62" ry="41" fill="#fff3dc"/>
+<g transform="translate(102 3) rotate(-19)">
+<rect x="-25" y="-20" width="50" height="40" rx="12" fill="#ffb525"/>
+<path d="M-24-9q0-11 12-11h6l28 26q-1 12-10 13z" fill="#ffdb81"/>
+</g>
+<path d="M-4 76q19-8 21-28t23-23" fill="none" stroke="#00c99b" stroke-width="8" stroke-linecap="round"/>
+<g transform="translate(211 114) rotate(23)"><rect x="-17" y="-21" width="34" height="42" rx="14" fill="none" stroke="#b194ff" stroke-width="10"/></g>
+<g fill="#ffd055"><circle cx="138" cy="74" r="5"/><circle cx="151" cy="62" r="3"/><circle cx="148" cy="82" r="2.5"/></g>
+<g transform="translate(51 285) rotate(15)"><path d="M-16 12V-6m12 18v-27M8 12v-20" fill="none" stroke="#ff7151" stroke-width="7" stroke-linecap="round"/></g>
+<path d="M112 282q17-22 34-1t33-1" fill="none" stroke="#7297ff" stroke-width="6" stroke-linecap="round"/>
+<path d="m212 207 3 6 7 2-6 4-1 7-5-6-7 1 4-6-2-7z" fill="#ffc25c"/>
+<circle cx="13" cy="222" r="8" fill="#fff"/><circle cx="213" cy="40" r="4" fill="#ffa451"/>
+</g>
 <!-- Offset feet and crank the crescent back slightly, like a dancer turning. -->
 <g transform="translate(12 58) rotate(-12 100 110)"><g class="spawn spawn-blue"><g class="pose pose-blue"><g class="crescent">
 <path d="M83 161q-8 26-32 29m67-24q9 21 6 40" class="limbs"/>
@@ -118,6 +117,19 @@ main:has(#motion:not(:checked)) *{transition:none!important}
 </svg></label>
 <label class="wing wing-right" for="play" aria-label="Play with the arch and diamond">
 <svg viewBox="0 0 260 350" role="img" aria-label="A raspberry arch beside a skipping lime diamond">
+<!-- Offset warm and cool cut-paper fields behind the right pair. -->
+<g aria-hidden="true">
+<path d="M258 25c-57-31-112 7-100 58 11 46 71 57 107 46z" fill="#f2f7e4"/>
+<ellipse cx="199" cy="239" rx="91" ry="106" fill="#fff0f4"/>
+<g transform="translate(44 28) rotate(22)"><path d="M-22 10a23 23 0 0 1 46 0" fill="none" stroke="#ffae30" stroke-width="11"/><path d="M-20 9q0-10 8-16" fill="none" stroke="#ffe19b" stroke-width="3" stroke-linecap="round"/></g>
+<path d="m23 131 14-10 14 9 16-12" fill="none" stroke="#00c69e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="102" cy="98" r="11" fill="#71c9ff"/><circle cx="99" cy="95" r="2.5" fill="#c7edff"/>
+<g transform="translate(227 137) rotate(-22)"><rect x="-14" y="-5" width="28" height="10" rx="5" fill="#ff824a"/></g>
+<path d="M5 199q8 0 11-11 4 11 12 11-10 3-12 12-3-10-11-12z" fill="#c3a9ff"/>
+<g transform="translate(44 322) rotate(-24)"><rect x="-19" y="-14" width="38" height="28" rx="7" fill="#8164f5"/><path d="M-12-6h14" fill="none" stroke="#c5b6ff" stroke-width="4" stroke-linecap="round"/></g>
+<path d="M139 339q6-16 19-12t22-9" fill="none" stroke="#1ac5a1" stroke-width="6" stroke-linecap="round"/>
+<g fill="#ffb53e"><circle cx="211" cy="314" r="4"/><circle cx="223" cy="319" r="3"/><circle cx="220" cy="306" r="2"/></g>
+</g>
 <!-- The arch has a through-hole, a wide stance and a single lifted hand. -->
 <g transform="translate(40 149) rotate(7 100 110)"><g class="spawn spawn-pink"><g class="pose pose-pink"><g class="arch">
 <path d="m51 141-6 32m99-30q-3 17 16 26" class="limbs"/>
