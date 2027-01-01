@@ -17,21 +17,22 @@ rahul.get("/", (c) => c.html(html`<!doctype html>
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{display:flex;flex-direction:column;min-height:100svh}
 input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-.scene{flex:1;position:relative;display:grid;place-items:center;isolation:isolate;min-height:440px}
+.scene{flex:1;position:relative;display:grid;place-items:center;isolation:isolate;min-height:100svh}
 .greeting{text-align:center;max-width:48%;z-index:1}
 h1{margin:0;font-size:clamp(48px,6.1vw,88px);font-weight:500;line-height:1.04;letter-spacing:-.066em;text-wrap:balance}
 h1 span{display:block}
-.crew{position:absolute;inset:0;overflow:hidden;overflow:clip;pointer-events:none}
-.wing{position:absolute;width:min(37vw,550px);top:50%;display:block;cursor:pointer;pointer-events:auto;touch-action:manipulation;transform:translateY(-50%)}
-.wing-left{left:-2%;--edge:-115%}
-.wing-right{right:-2%;--edge:115%}
+@media(orientation:landscape) and (max-height:480px){h1{font-size:clamp(36px,6vw,60px)}}
+.crew{position:absolute;inset:0;overflow:hidden;overflow:clip;pointer-events:none;display:grid;
+ grid-template-columns:minmax(0,1fr) clamp(164px,30vw,490px) minmax(0,1fr);
+ align-items:center;padding-inline:clamp(12px,2.5vw,56px)}
+.wing{display:block;width:min(100%,53svh,540px);cursor:pointer;pointer-events:auto;touch-action:manipulation}
+.wing-left{grid-column:1;justify-self:end;--edge:-115%}
+.wing-right{grid-column:3;justify-self:start;--edge:115%}
 .wing svg{display:block;width:100%;height:auto;overflow:visible}
 @keyframes enter-side{from{opacity:0;transform:translate3d(var(--edge),0,0)}to{opacity:1;transform:none}}
-@keyframes replay-side{from{opacity:0;transform:translate3d(var(--edge),0,0)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
  .wing svg{animation:enter-side 1.05s cubic-bezier(.22,.73,.19,1) both}
  .wing-right svg{animation-delay:80ms}
- #play:checked ~ .crew svg{animation-name:replay-side}
 }
 #play:focus-visible ~ .crew .wing{outline:3px solid #222;outline-offset:-3px;border-radius:32px}
 .limbs,.shoes,.shine,.smile{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -49,9 +50,7 @@ h1 span{display:block}
  100%{opacity:1;transform:none}
 }
 @keyframes polish{0%,100%{stroke-dashoffset:68;opacity:0}20%{opacity:.96}80%{opacity:.88}99%{stroke-dashoffset:-68;opacity:0}}
-@keyframes flash{from{stroke-dashoffset:68;opacity:0}25%{opacity:.95}to{stroke-dashoffset:-68;opacity:0}}
 @keyframes scatter-in{from{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.2)}72%{opacity:1;transform:scale(1.08)}to{opacity:1;transform:none}}
-@keyframes scatter-again{from{opacity:0;transform:translate(var(--from-x),var(--from-y)) scale(.2) rotate(14deg)}72%{opacity:1;transform:scale(1.08)}to{opacity:1;transform:none}}
 .spawn,.confetti{transform-box:fill-box;transform-origin:center}
 .spawn-blue{--from-x:22px;--from-y:17px;--delay:50ms}
 .spawn-pink{--from-x:-8px;--from-y:22px;--delay:160ms}
@@ -61,21 +60,20 @@ h1 span{display:block}
 @media(prefers-reduced-motion:no-preference){
  .spawn{animation:appear .9s var(--delay) cubic-bezier(.16,1,.6,1) both}
  .glint{animation:polish .72s calc(var(--delay) + .38s) ease-in-out both}
- #play:checked ~ .crew .glint{animation-name:flash;animation-delay:var(--delay)}
  .confetti{animation:scatter-in .72s var(--delay) cubic-bezier(.16,1,.6,1) both}
- #play:checked ~ .crew .confetti{animation-name:scatter-again}
  .crescent{animation:breathe 3s .4s ease-in-out 1}
  .arch{animation:breathe 3.3s .1s ease-in-out 1}
  .diamond{animation:breathe 3.6s .65s ease-in-out 1}
 
 }
-@media(max-width:700px){
+@media(max-width:700px) and (orientation:portrait){
  .scene{min-height:max(440px,100svh)}
  .greeting{max-width:88%}
  h1{font-size:clamp(48px,11vw,68px)}
- .wing{width:min(66vw,34svh,340px)}
- .wing-left{top:calc(50% - 65px);transform:translateY(-100%);left:-4%}
- .wing-right{top:calc(50% + 66px);transform:none;right:-4%}
+ .crew{display:block;padding:0}
+ .wing{position:absolute;width:min(65vw,calc((50svh - 104px) * .68),340px)}
+ .wing-left{top:calc(50% - 88px);transform:translateY(-100%);left:4%}
+ .wing-right{top:calc(50% + 88px);transform:none;right:4%}
 }
 @media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}
 </style></head><body><main>
@@ -119,7 +117,7 @@ h1 span{display:block}
 <svg viewBox="0 0 260 350" role="img" aria-label="A raspberry arch beside a skipping lime diamond">
 <!-- Offset warm and cool cut-paper fields behind the right pair. -->
 <g aria-hidden="true">
-<path d="M258 25c-57-31-112 7-100 58 11 46 71 57 107 46z" fill="#f2f7e4"/>
+<path d="M251 27c-40-24-98-6-96 43 1 38 43 68 79 61 42-9 57-80 17-104z" fill="#f2f7e4"/>
 <ellipse cx="199" cy="239" rx="91" ry="106" fill="#fff0f4"/>
 <g transform="translate(44 28) rotate(22)"><path d="M-22 10a23 23 0 0 1 46 0" fill="none" stroke="#ffae30" stroke-width="11"/><path d="M-20 9q0-10 8-16" fill="none" stroke="#ffe19b" stroke-width="3" stroke-linecap="round"/></g>
 <path d="m23 131 14-10 14 9 16-12" fill="none" stroke="#00c69e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>

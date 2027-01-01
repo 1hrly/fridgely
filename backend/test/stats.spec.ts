@@ -418,6 +418,7 @@ describe("rahul.1hrl.com", () => {
     const body = await page.text();
     expect(body).toContain("Welcome RAHUL");
     expect(body).toContain("Pose the shape mascots");
+    expect(body).not.toMatch(/#play:checked[^{}]*\{[^{}]*animation[\s:-]/);
     expect(body).toContain("prefers-reduced-motion:reduce");
     expect(body).not.toMatch(/fridgely|<script/i);
   });
